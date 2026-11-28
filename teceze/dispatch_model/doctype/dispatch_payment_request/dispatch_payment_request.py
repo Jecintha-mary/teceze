@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
+import re
 from frappe.model.document import Document
 from teceze.dispatch_model.doctype.fso_engineer_alignment.fso_engineer_alignment import sync_ticket
 
@@ -13,6 +14,8 @@ allowed_states = [
 ]
 class DispatchPaymentRequest(Document):
 	def validate(self):
+		# if self.workflow_state=="Pending SDM Billing":
+		# 	self.apply_margin_workflow_routing()
 		if self.workflow_state == "Pending FSO Head Approval":
 			self.send_fso_head_approval()
 
@@ -21,7 +24,7 @@ class DispatchPaymentRequest(Document):
 				frappe.throw("Status is Mandatory!")
 			if not self. transaction:
 				frappe.throw("Transaction ID is Mandatory!")
-			
+			self.send_ticket_owner_closed_mail()
 		if self.workflow_state in allowed_states:
 			if self.workflow_state in allowed_states:
 			
@@ -80,6 +83,29 @@ class DispatchPaymentRequest(Document):
 					"Please fill in all mandatory fields:<br><br>• "
 					+ "<br>• ".join(missing_fields)
 				)
+	# def apply_margin_workflow_routing(self):
+
+	# 	if self.workflow_state != "Pending SDM Billing":
+	# 		return
+
+	# 	margin_text = self.get("margin") or ""
+
+	# 	match = re.search(
+	# 		r"\(([\d.]+)%\s*of billing\)",
+	# 		margin_text,
+	# 		re.IGNORECASE
+	# 	)
+
+	# 	if not match:
+	# 		frappe.throw(_("Unable to identify Margin Percentage."))
+		
+	# 	margin_percentage = float(match.group(1))
+
+	# 	if margin_percentage >= 50:
+	# 		self.workflow_state = "Pending Finance"
+	# 	else:
+	# 		self.workflow_state = "Pending FSO Head Approval"
+
 	def send_fso_head_approval(self):
 					subject = f" FSO Head Approval Required  - {self.name}"
 		            
@@ -216,6 +242,184 @@ class DispatchPaymentRequest(Document):
 						reference_doctype=self.doctype,
 						reference_name=self.name
 					)
+	
+	def send_ticket_owner_closed_mail(self):
+		# Fetch Ticket ID from Dispatch Payment Request
+		ticket_id = self.get("ticket")
+
+		if not ticket_id:
+			frappe.log_error(
+				"Ticket ID is missing in Dispatch Payment Request " + self.name,
+				"Ticket Owner Closure Notification"
+			)
+			return
+
+		# Fetch Ticket Owner from Ticket
+		ticket_owner = frappe.db.get_value(
+			"Ticket",
+			self.ticket,
+			"ticket_owner"
+		)
+
+		if not ticket_owner:
+			frappe.log_error(
+				"Ticket Owner not found for Ticket " + ticket_id,
+				"Ticket Owner Closure Notification"
+			)
+			return
+
+		# Fetch Ticket Owner Email
+		owner_email = frappe.db.get_value(
+			"User",
+			ticket_owner,
+			"email"
+		) or (ticket_owner if "@" in ticket_owner else None)
+
+		if not owner_email:
+			frappe.log_error(
+				"Email not found for Ticket Owner " + ticket_owner,
+				"Ticket Owner Closure Notification"
+			)
+			return
+
+		subject = f"Dispatch Payment Request {self.name} - Closed"
+
+		message = f"""
+		<div style="font-family: Arial, Helvetica, sans-serif;
+					background-color: #f5f7fa; padding: 30px 15px;">
+
+			<div style="max-width: 650px; margin: 0 auto;
+						background-color: #ffffff;
+						border: 1px solid #e2e8f0;
+						border-radius: 8px; overflow: hidden;">
+
+				<!-- Header -->
+				<div style="background-color: #12344d; padding: 20px 25px;">
+					<h2 style="margin: 0; color: #ffffff; font-size: 20px;">
+						Dispatch Payment Request - Closed
+					</h2>
+				</div>
+
+				<!-- Body -->
+				<div style="padding: 25px; color: #334155;
+							font-size: 14px; line-height: 1.6;">
+
+					<p>Dear Ticket Owner,</p>
+
+					<p>
+						The Dispatch Payment Request
+						<strong>{self.name}</strong>
+						related to your ticket
+						<strong>{ticket_id}</strong>
+						has been successfully closed.
+					</p>
+
+					<p>
+						This is to inform you that the payment request process
+						has been completed.
+					</p>
+
+					<!-- Details Heading -->
+					<div style="background-color: #eef6f8;
+								border-left: 4px solid #168aad;
+								padding: 10px 14px; margin: 22px 0 12px;">
+						<strong style="color: #12344d; font-size: 15px;">
+							Closure Details
+						</strong>
+					</div>
+
+					<!-- Details Table -->
+					<table style="width: 100%; border-collapse: collapse;
+								font-size: 14px; margin-bottom: 22px;">
+
+						<tr>
+							<td width="40%" style="padding: 10px 12px;
+								background-color: #f8fafc;
+								border-bottom: 1px solid #e2e8f0;">
+								<strong>Payment Request ID</strong>
+							</td>
+							<td style="padding: 10px 12px;
+								border-bottom: 1px solid #e2e8f0;">
+								{self.name}
+							</td>
+						</tr>
+
+						<tr>
+							<td style="padding: 10px 12px;
+								background-color: #f8fafc;
+								border-bottom: 1px solid #e2e8f0;">
+								<strong>Ticket ID</strong>
+							</td>
+							<td style="padding: 10px 12px;
+								border-bottom: 1px solid #e2e8f0;">
+								{ticket_id}
+							</td>
+						</tr>
+
+						<tr>
+							<td style="padding: 10px 12px;
+								background-color: #f8fafc;
+								border-bottom: 1px solid #e2e8f0;">
+								<strong>Current Status</strong>
+							</td>
+							<td style="padding: 10px 12px;
+								border-bottom: 1px solid #e2e8f0;">
+								Closed
+							</td>
+						</tr>
+
+					</table>
+
+					<!-- View Document Button -->
+					<div style="text-align: center; margin: 25px 0;">
+						<a href="{frappe.utils.get_url_to_form(self.doctype, self.name)}"
+						   style="display: inline-block;
+								  background-color: #168aad;
+								  color: #ffffff;
+								  text-decoration: none;
+								  padding: 12px 24px;
+								  border-radius: 5px;
+								  font-size: 14px;
+								  font-weight: 600;">
+							View Payment Request
+						</a>
+					</div>
+
+					<!-- Signature -->
+					<p style="margin-bottom: 0;">
+						Regards,<br>
+						<strong style="color: #12344d;">
+							Teceze Support Team
+						</strong><br>
+						<span style="color: #94a3b8; font-size: 12px;">
+							TECEZE Portal
+						</span>
+					</p>
+
+				</div>
+
+				<!-- Footer -->
+				<div style="background-color: #f8fafc;
+							border-top: 1px solid #e2e8f0;
+							padding: 12px 25px; text-align: center;">
+					<span style="font-size: 11px; color: #94a3b8;">
+						This is an automated notification from TECEZE Portal.
+						Please do not reply to this email.
+					</span>
+				</div>
+
+			</div>
+		</div>
+		"""
+
+		frappe.sendmail(
+			recipients=[ticket_owner],
+			subject=subject,
+			message=message,
+			reference_doctype=self.doctype,
+			reference_name=self.name
+		)
+    
 	def on_update(self):
 		sync_ticket(self, self.workflow_state)
 	
