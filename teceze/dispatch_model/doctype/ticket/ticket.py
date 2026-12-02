@@ -214,8 +214,6 @@ class Ticket(Document):
 		fso_assignment.spoc = self.spoc_name
 		fso_assignment.location = self.location_address
 		fso_assignment.scope = self.scope_of_work
-		fso_assignment.sdc=self.sdc
-		fso_assignment.sdc_email=self.sdc_email
 		fso_assignment.sdm=self.sdm
 		fso_assignment.sdm_email=self.sdm_email
 		fso_assignment.scheduled_date=self.activity_date
