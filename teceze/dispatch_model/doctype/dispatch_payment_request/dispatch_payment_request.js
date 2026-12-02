@@ -35,7 +35,8 @@ function get_margin_data(frm) {
     const bill_cost = flt(frm.doc.billing_cost);
     const travel_cost = flt(frm.doc.tot_cost);
     const ot_cost = flt(frm.doc.ot_cost);
-    const engineer_cost = flt(frm.doc.engineer_total);
+    const engineer_cost = flt(frm.doc.total_cost);
+
 
     const billing_total = bill_cost + travel_cost + ot_cost;
     const margin_value = billing_total - engineer_cost;
@@ -49,6 +50,7 @@ function get_margin_data(frm) {
         `Margin ${format_currency(margin_value, currency)} ` +
         `(${margin_percentage.toFixed(1)}% of billing). ` +
         `Engineer cost ${format_currency(engineer_cost, currency)}`;
+
 
     return { billing_total, margin_value, margin_text };
 }

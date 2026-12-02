@@ -4,6 +4,19 @@ from frappe.utils import getdate
 from frappe.utils import getdate, flt
 from hrms.hr.doctype.leave_encashment.leave_encashment import LeaveEncashment
 
+
+EXCLUDED_LOCATIONS = ["jaffna"]
+EMPLOYEE_LOCATION_FIELD = "custom_work_location" 
+
+def get_employee_location(employee):
+    location = frappe.db.get_value("Employee", employee, EMPLOYEE_LOCATION_FIELD)
+    return (location or "").strip().lower()
+
+
+def is_excluded_location(employee):
+    location = get_employee_location(employee)
+    return any(x in location for x in EXCLUDED_LOCATIONS)
+
 class CustomLeaveEncashment(LeaveEncashment):
 
     def set_actual_encashable_days(self):
@@ -45,8 +58,12 @@ class CustomLeaveEncashment(LeaveEncashment):
                 )
             )
         self._salary_structure = ssa.salary_structure
-
+    
     def set_encashment_amount(self):
+        if is_excluded_location(self.employee):
+            self.encashment_amount = 0
+            return
+
         if flt(self.encashment_days) <= 0:
             self.encashment_amount = 0
             return

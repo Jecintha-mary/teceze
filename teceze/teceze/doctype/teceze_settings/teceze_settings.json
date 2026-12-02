@@ -34,7 +34,11 @@
   "workplace_etiquette",
   "column_break_hpjr",
   "tenant_id",
-  "male_accomodation"
+  "male_accomodation",
+  "policy_and_agreement_section",
+  "is_show_policy",
+  "column_break_cjba",
+  "threshold_allowed_hours"
  ],
  "fields": [
   {
@@ -195,13 +199,33 @@
    "fieldname": "male_accomodation",
    "fieldtype": "Small Text",
    "label": "Male Accomodation"
+  },
+  {
+   "fieldname": "policy_and_agreement_section",
+   "fieldtype": "Section Break",
+   "label": "Policy And Agreement"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_show_policy",
+   "fieldtype": "Check",
+   "label": "Is show Policy"
+  },
+  {
+   "fieldname": "column_break_cjba",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "threshold_allowed_hours",
+   "fieldtype": "Float",
+   "label": "Threshold Allowed Hours"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-19 18:59:23.044451",
+ "modified": "2026-11-26 15:51:00.723405",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Teceze Settings",

@@ -13,7 +13,7 @@
  "label": "Dispatch",
  "link_type": "DocType",
  "links": [],
- "modified": "2026-11-24 18:15:00.324530",
+ "modified": "2026-11-27 17:54:07.340987",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Dispatch",
@@ -36,6 +36,9 @@
   },
   {
    "role": "FSO Head"
+  },
+  {
+   "role": "FSO Owner"
   }
  ],
  "sequence_id": 0.0,

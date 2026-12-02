@@ -589,16 +589,64 @@ class ActivityAndSignOff(Document):
 				reference_name=self.name
 			)
 							
+# def get_sign_off_permission_query(user):
+
+#     if not user:
+#         user = frappe.session.user
+
+#     # System Manager can view all tickets
+#     if any(role in frappe.get_roles(user) for role in ["System Manager"]):
+#         return ""
+
+#     # Other users can view tickets owned by them
+#     return "`tabActivity And Sign-Off`.sdc_email = {}".format(
+#         frappe.db.escape(user)
+#     )
 def get_sign_off_permission_query(user):
 
     if not user:
         user = frappe.session.user
 
-    # System Manager can view all tickets
-    if any(role in frappe.get_roles(user) for role in ["System Manager"]):
+    # System Manager can view all records
+    if "System Manager" in frappe.get_roles(user):
         return ""
 
-    # Other users can view tickets owned by them
-    return "`tabActivity And Sign-Off`.sdc_email = {}".format(
-        frappe.db.escape(user)
+    user_email = frappe.db.escape(user)
+
+    # Get child DocType dynamically from Project field
+    child_field = frappe.get_meta("Project").get_field(
+        "custom_sdc_members"
     )
+
+    child_doctype = child_field.options
+
+    child_table = "`tab{}`".format(
+        child_doctype.replace("`", "``")
+    )
+
+    return f"""
+        (
+            `tabActivity And Sign-Off`.sdc_email = {user_email}
+
+            OR EXISTS (
+                SELECT 1
+                FROM `tabTicket` t
+
+                INNER JOIN `tabProject` p
+                    ON p.name = t.project_name
+
+                INNER JOIN {child_table} sdc
+                    ON sdc.parent = p.name
+                    AND sdc.parenttype = 'Project'
+                    AND sdc.parentfield = 'custom_sdc_members'
+
+                INNER JOIN `tabService Delivery Team` sdt
+                    ON sdt.name = sdc.sdc_name
+
+                WHERE t.name = `tabActivity And Sign-Off`.ticket
+                    AND sdt.email = {user_email}
+                    AND sdt.service_team = 'SDC'
+                    AND sdt.is_active = 1
+            )
+        )
+    """

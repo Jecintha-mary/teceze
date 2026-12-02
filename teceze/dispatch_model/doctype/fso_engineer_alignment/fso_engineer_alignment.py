@@ -18,9 +18,13 @@ class FSOEngineerAlignment(Document):
 	def validate(self):
 		if self.workflow_state == "In Progress":
 			self.send_mail_for_assign_user()
+		if self.workflow_state == "Pending SDC Validation" and not self.progress_update:
+			self.send_sdc_validation_email()
+		if self.workflow_state == "Pending SDC Validation" and self.progress_update:
+			self.send_rework_sdc_validation_email()	
 		if self.workflow_state == "In Progress" and not self.fso_assign_owner:
 			frappe.throw("FSO Assign Owner is Mandatory!")
-
+        
 		#mark fso work complete_feild updation to activity and sign off
 		if self.workflow_state == "Pending SDC Validation" and self.note_sdc:	
 			frappe.db.set_value(
@@ -140,15 +144,382 @@ class FSOEngineerAlignment(Document):
 					)
 	def on_update(self):
 		sync_ticket(self, self.workflow_state)
+	def get_sdc_recipients(self):
+			if not self.ticket:
+				return []
+			project_name = frappe.db.get_value("Ticket", self.ticket, "project_name")
+			if not project_name:
+				return []
+			members = frappe.get_all("SDC Users",
+			filters={
+				"parent": project_name,
+				"parenttype": "Project",
+				"parentfield": "custom_sdc_members"
+			},
+			fields=["email"]
+		)
+			recipients = list(dict.fromkeys(
+				row.email.strip()
+				for row in members
+				if row.email and row.email.strip()
+			))
+			return recipients	
+	def send_rework_sdc_validation_email(self):
+		recipients = self.get_sdc_recipients()
+		if not recipients:
+			return 
+		else:
+			subject =f"Rework SDC Validation Required - {self.name}"
+			comments = self.get("_comments") or []
+			message =  f"""
+            <div style="font-family: Arial, Helvetica, sans-serif;
+                        background-color: #f5f7fa; padding: 30px 15px;">
 
-		
+                <div style="max-width: 650px; margin: 0 auto;
+                            background-color: #ffffff;
+                            border: 1px solid #e2e8f0;
+                            border-radius: 8px; overflow: hidden;">
+
+                <!-- Header -->
+                <div style="background-color: #12344d; padding: 20px 25px;">
+                    <h2 style="margin: 0; color: #ffffff; font-size: 20px;">
+                        Rework SDC Validation Required
+                    </h2>
+                </div>
+
+                <!-- Body -->
+                <div style="padding: 25px; color: #334155;
+                            font-size: 14px; line-height: 1.6;">
+
+                    <p>Dear SDC Team,</p>
+
+                    <p>
+                        Dispatch record {self.name} is pending your validation.
+                        Please review the details below and take the necessary action.
+                    </p>
+
+                    <!-- Last Comment -->
+                    {f'''
+                    <div style="background-color: #fff8e6;
+                                border-left: 4px solid #f59e0b;
+                                padding: 10px 14px; margin: 18px 0;">
+                        <strong style="color: #12344d;">Last comment:</strong>
+                        {comments[-1].get("comment", "")}
+                        by {comments[-1].get("by", "")}
+                    </div>
+                    ''' if comments else ''}
+
+                    <!-- Details Heading -->
+                    <div style="background-color: #eef6f8;
+                                border-left: 4px solid #168aad;
+                                padding: 10px 14px; margin: 22px 0 12px;">
+                        <strong style="color: #12344d; font-size: 15px;">
+                            Details
+                        </strong>
+                    </div>
+
+                    <!-- Details Table -->
+                    <table style="width: 100%; border-collapse: collapse;
+                                font-size: 14px; margin-bottom: 22px;">
+
+                        <tr>
+                            <td width="40%" style="padding: 10px 12px;
+                                background-color: #f8fafc;
+                                border-bottom: 1px solid #e2e8f0;">
+                                <strong>Reference ID</strong>
+                            </td>
+                            <td style="padding: 10px 12px;
+                                border-bottom: 1px solid #e2e8f0;">
+                                {self.name}
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td style="padding: 10px 12px;
+                                background-color: #f8fafc;
+                                border-bottom: 1px solid #e2e8f0;">
+                                <strong>Engineer Name</strong>
+                            </td>
+                            <td style="padding: 10px 12px;
+                                border-bottom: 1px solid #e2e8f0;">
+                                {self.engineer or ''}
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td style="padding: 10px 12px;
+                                background-color: #f8fafc;
+                                border-bottom: 1px solid #e2e8f0;">
+                                <strong>Country</strong>
+                            </td>
+                            <td style="padding: 10px 12px;
+                                border-bottom: 1px solid #e2e8f0;">
+                                {self.country or ''}
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td style="padding: 10px 12px;
+                                background-color: #f8fafc;
+                                border-bottom: 1px solid #e2e8f0;">
+                                <strong>Region</strong>
+                            </td>
+                            <td style="padding: 10px 12px;
+                                border-bottom: 1px solid #e2e8f0;">
+                                {self.region or ''}
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td style="padding: 10px 12px;
+                                background-color: #f8fafc;
+                                border-bottom: 1px solid #e2e8f0;">
+                                <strong>Progress Update</strong>
+                            </td>
+                            <td style="padding: 10px 12px;
+                                border-bottom: 1px solid #e2e8f0;">
+                                {self.progress_update or ''}
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td style="padding: 10px 12px;
+                                background-color: #f8fafc;
+                                border-bottom: 1px solid #e2e8f0;">
+                                <strong>Current Status</strong>
+                            </td>
+                            <td style="padding: 10px 12px;
+                                border-bottom: 1px solid #e2e8f0;">
+                                {self.workflow_state or ''}
+                            </td>
+                        </tr>
+
+                    </table>
+
+                    <!-- Button -->
+                    <div style="text-align: center; margin: 25px 0;">
+                        <a href="{frappe.utils.get_url_to_form(self.doctype, self.name)}"
+                            style="display: inline-block;
+                                   background-color: #168aad;
+                                   color: #ffffff;
+                                   text-decoration: none;
+                                   padding: 12px 24px;
+                                   border-radius: 5px;
+                                   font-size: 14px;
+                                   font-weight: 600;">
+                                   Validate Now
+                        </a>
+                    </div>
+
+                    <!-- Signature -->
+                    <p style="margin-bottom: 0;">
+                       Regards,<br>
+                       <strong style="color: #12344d;">
+                            Teceze Support Team
+                        </strong><br>
+                        <span style="color: #94a3b8; font-size: 12px;">
+                            TECEZE Portal
+                        </span>
+                    </p>
+
+                </div>
+
+                <!-- Footer -->
+                <div style="background-color: #f8fafc;
+                            border-top: 1px solid #e2e8f0;
+                            padding: 12px 25px; text-align: center;">
+                    <span style="font-size: 11px; color: #94a3b8;">
+                        This is an automated notification from TECEZE Portal.
+                        Please do not reply to this email.
+                    </span>
+                </div>
+            </div>
+        </div>
+        """
+			
+		frappe.sendmail(
+			recipients=recipients,
+			subject=subject,
+			message=message,
+			reference_doctype=self.doctype,
+			reference_name=self.name,)
+ 
+	def send_sdc_validation_email(self):
+		recipients = self.get_sdc_recipients()
+		if not recipients:
+			return 
+		else:
+
+			subject =  (f"SDC Validation Required - {self.name}")
+			comments = self.get("_comments") or []
+
+			message = f"""
+			<div style="font-family: Arial, Helvetica, sans-serif;
+                        background-color: #f5f7fa; padding: 30px 15px;">
+
+                <div style="max-width: 650px; margin: 0 auto;
+                            background-color: #ffffff;
+                            border: 1px solid #e2e8f0;
+                            border-radius: 8px; overflow: hidden;">
+
+                    <!-- Header -->
+                    <div style="background-color: #12344d; padding: 20px 25px;">
+                        <h2 style="margin: 0; color: #ffffff; font-size: 20px;">
+                            SDC Validation Required
+                        </h2>
+                    </div>
+
+                    <!-- Body -->
+                    <div style="padding: 25px; color: #334155;
+                                font-size: 14px; line-height: 1.6;">
+
+                        <p>Dear SDC Team,</p>
+
+                        <p>
+                            Dispatch record {self.name} is pending your validation.
+                            Please review the details below and take the necessary action.
+                        </p>
+
+                        <!-- Last Comment -->
+                        {f'''
+                        <div style="background-color: #fff8e6;
+                                    border-left: 4px solid #f59e0b;
+                                    padding: 10px 14px; margin: 18px 0;">
+                            <strong style="color: #12344d;">Last comment:</strong>
+                            {comments[-1].get("comment", "")}
+                            by {comments[-1].get("by", "")}
+                        </div>
+                        ''' if comments else ''}
+
+                        <!-- Details Heading -->
+                        <div style="background-color: #eef6f8;
+                                    border-left: 4px solid #168aad;
+                                    padding: 10px 14px; margin: 22px 0 12px;">
+                            <strong style="color: #12344d; font-size: 15px;">
+                                Details
+                            </strong>
+                        </div>
+
+                        <!-- Details Table -->
+                        <table style="width: 100%; border-collapse: collapse;
+                                    font-size: 14px; margin-bottom: 22px;">
+
+                            <tr>
+                                <td width="40%" style="padding: 10px 12px;
+                                    background-color: #f8fafc;
+                                    border-bottom: 1px solid #e2e8f0;">
+                                    <strong>Reference ID</strong>
+                                </td>
+                                <td style="padding: 10px 12px;
+                                    border-bottom: 1px solid #e2e8f0;">
+                                    {self.name}
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td style="padding: 10px 12px;
+                                    background-color: #f8fafc;
+                                    border-bottom: 1px solid #e2e8f0;">
+                                    <strong>Engineer Name</strong>
+                                </td>
+                                <td style="padding: 10px 12px;
+                                    border-bottom: 1px solid #e2e8f0;">
+                                    {self.engineer or ''}
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td style="padding: 10px 12px;
+                                    background-color: #f8fafc;
+                                    border-bottom: 1px solid #e2e8f0;">
+                                    <strong>Country</strong>
+                                </td>
+                                <td style="padding: 10px 12px;
+                                    border-bottom: 1px solid #e2e8f0;">
+                                    {self.country or ''}
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td style="padding: 10px 12px;
+                                    background-color: #f8fafc;
+                                    border-bottom: 1px solid #e2e8f0;">
+                                    <strong>Region</strong>
+                                </td>
+                                <td style="padding: 10px 12px;
+                                    border-bottom: 1px solid #e2e8f0;">
+                                    {self.region or ''}
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td style="padding: 10px 12px;
+                                    background-color: #f8fafc;
+                                    border-bottom: 1px solid #e2e8f0;">
+                                    <strong>Current Status</strong>
+                                </td>
+                                <td style="padding: 10px 12px;
+                                    border-bottom: 1px solid #e2e8f0;">
+                                    {self.workflow_state or ''}
+                                </td>
+                            </tr>
+
+                        </table>
+
+                        <!-- Button -->
+                        <div style="text-align: center; margin: 25px 0;">
+                            <a href="{frappe.utils.get_url_to_form(self.doctype, self.name)}"
+                                style="display: inline-block;
+                                    background-color: #168aad;
+                                    color: #ffffff;
+                                    text-decoration: none;
+                                    padding: 12px 24px;
+                                    border-radius: 5px;
+                                    font-size: 14px;
+                                    font-weight: 600;">
+                                Validate Now
+                            </a>
+                        </div>
+
+                        <!-- Signature -->
+                        <p style="margin-bottom: 0;">
+                            Regards,<br>
+                            <strong style="color: #12344d;">
+                                Teceze Support Team
+                            </strong><br>
+                            <span style="color: #94a3b8; font-size: 12px;">
+                                TECEZE Portal
+                            </span>
+                        </p>
+
+                    </div>
+
+                    <!-- Footer -->
+                    <div style="background-color: #f8fafc;
+                                border-top: 1px solid #e2e8f0;
+                                padding: 12px 25px; text-align: center;">
+                        <span style="font-size: 11px; color: #94a3b8;">
+                            This is an automated notification from TECEZE Portal.
+                            Please do not reply to this email.
+                        </span>
+                    </div>
+
+                </div>
+            </div>
+            """
+			
+			frappe.sendmail(
+				recipients=recipients,
+                subject=subject,
+                message=message,
+                reference_doctype=self.doctype,
+                reference_name=self.name,)	
 	def send_mail_for_assign_user(self):
 		if not self.fso_assign_owner:
 			return 
 		else:
 			fso_owner_name = frappe.db.get_value("User", self.fso_assign_owner, "full_name") or "User"
 			subject = f" FSO - New Ticket Has Been Assigned - {self.name}"
-
 			message = f"""
 			<div style="font-family: Arial, Helvetica, sans-serif;
 						background-color: #f5f7fa; padding: 30px 15px;">
@@ -268,7 +639,6 @@ class FSOEngineerAlignment(Document):
 				reference_doctype=self.doctype,
 				reference_name=self.name
 			)
-
 	def create_payment(self):
 		payment = frappe.new_doc("Dispatch Payment Request")
 		#Engineer Details
@@ -296,8 +666,6 @@ class FSOEngineerAlignment(Document):
 		payment.other_cost = self.other_cost
 		payment.total_cost = self.total_cost
 		payment.note = self.note
-		payment.sdc = self.sdc
-		payment.sdc_email = self.sdc_email
 		payment.sdm = self.sdm
 		payment.sdm_email = self.sdm_email
 		payment.time_in= self.time_in
@@ -361,7 +729,7 @@ class FSOEngineerAlignment(Document):
 		sign_off.category = self.category
 		sign_off.activity = self.activity
 		sign_off.activity_time = self.activity_time
-		#sign_off.activity_date = self.activity_date
+		sign_off.activity_date = self.activity_date
 		sign_off.activity_data_ = self.activity_date
 		sign_off.service_level = self.service_level
 		sign_off.duration = self.duration
@@ -393,8 +761,6 @@ class FSOEngineerAlignment(Document):
 		sign_off.bank_name = self.bank_name
 		sign_off.iban = self.iban
 		sign_off.bank_address = self.bank_address
-		sign_off.sdc=self.sdc
-		sign_off.sdc_email=self.sdc_email
 		sign_off.sdm=self.sdm
 		sign_off.sdm_email=self.sdm_email
 		#Visit Schedule

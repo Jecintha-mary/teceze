@@ -20,8 +20,7 @@
   "fso_owner",
   "currency",
   "section_break_cyhe",
-  "sdc",
-  "sdc_email",
+  "column_break_ldit",
   "column_break_tgiq",
   "sdm",
   "sdm_email",
@@ -77,7 +76,9 @@
   "column_break_acvq",
   "ot_cost",
   "section_break_bauk",
+  "margin_percentage",
   "margin",
+  "gross_profit",
   "section_break_pofo",
   "sdm_note",
   "remarks",
@@ -300,8 +301,7 @@
   {
    "fieldname": "tot_cost",
    "fieldtype": "Float",
-   "label": "Travel Cost (billed)",
-   "mandatory_depends_on": "eval:doc.workflow_state==\"Pending SDM Billing\""
+   "label": "Travel Cost (billed)"
   },
   {
    "fieldname": "billing_total",
@@ -435,18 +435,6 @@
    "hidden": 1
   },
   {
-   "fieldname": "sdc",
-   "fieldtype": "Data",
-   "label": "SDC",
-   "read_only": 1
-  },
-  {
-   "fieldname": "sdc_email",
-   "fieldtype": "Data",
-   "label": "SDC Email",
-   "read_only": 1
-  },
-  {
    "fieldname": "column_break_tgiq",
    "fieldtype": "Column Break"
   },
@@ -559,12 +547,28 @@
    "fieldname": "attachment",
    "fieldtype": "Attach",
    "label": "Attachment"
+  },
+  {
+   "fieldname": "margin_percentage",
+   "fieldtype": "Percent",
+   "label": "Margin %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_ldit",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "gross_profit",
+   "fieldtype": "Float",
+   "hidden": 1,
+   "label": "Gross Profit"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 11:57:27.762134",
+ "modified": "2026-12-02 12:18:10.850582",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Dispatch Payment Request",

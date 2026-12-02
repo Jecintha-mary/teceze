@@ -4,7 +4,7 @@
  "docstatus": 0,
  "doctype": "Page",
  "idx": 0,
- "modified": "2026-11-24 11:21:21.832313",
+ "modified": "2026-11-27 16:02:13.082742",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "service-delivery",
@@ -18,9 +18,6 @@
    "role": "Service Desk"
   },
   {
-   "role": "FSO Owner"
-  },
-  {
    "role": "FSO"
   },
   {
@@ -31,6 +28,9 @@
   },
   {
    "role": "FSO Head"
+  },
+  {
+   "role": "FSO Owner"
   }
  ],
  "script": null,

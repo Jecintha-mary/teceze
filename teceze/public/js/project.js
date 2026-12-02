@@ -9,7 +9,7 @@ frappe.ui.form.on('Project', {
                 }
             };
         });
-        frm.set_query('custom_sdc', function() {
+        frm.set_query('custom_sdc_members', function() {
             return {
                 filters: {
                     is_active: 1,
@@ -17,5 +17,6 @@ frappe.ui.form.on('Project', {
                 }
             };
         });
+        
     }
 });

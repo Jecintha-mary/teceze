@@ -1,0 +1,75 @@
+{
+ "add_total_row": 0,
+ "add_translate_data": 0,
+ "columns": [],
+ "creation": "2026-11-26 17:15:14.874787",
+ "disable_prepared_report_automation": 0,
+ "disabled": 0,
+ "docstatus": 0,
+ "doctype": "Report",
+ "filters": [
+  {
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "label": "Country",
+   "mandatory": 0,
+   "options": "Country",
+   "wildcard_filter": 0
+  },
+  {
+   "fieldname": "work_location",
+   "fieldtype": "Link",
+   "label": "Work Location",
+   "mandatory": 0,
+   "options": "Location",
+   "wildcard_filter": 0
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "mandatory": 0,
+   "options": "Employee",
+   "wildcard_filter": 0
+  },
+  {
+   "fieldname": "policy",
+   "fieldtype": "Link",
+   "label": "Policy",
+   "mandatory": 0,
+   "options": "Policy and agreement",
+   "wildcard_filter": 0
+  },
+  {
+   "fieldname": "viewing_status",
+   "fieldtype": "Select",
+   "label": "Viewing Status",
+   "mandatory": 0,
+   "options": "All, Viewed, Not Viewed",
+   "wildcard_filter": 0
+  }
+ ],
+ "idx": 0,
+ "is_standard": "Yes",
+ "javascript": "frappe.query_reports[\"Policy and Agreement Tracking\"] = {\r\n\r\n    formatter: function (value, row, column, data, default_formatter) {\r\n\r\n        // Total row: plain bold text, no links\r\n        if (data && data.employee === \"Total\") {\r\n            if (column.fieldname === \"employee\") {\r\n                return `<b>Total</b>`;\r\n            }\r\n            if (value === null || value === undefined || value === \"\") {\r\n                return \"\";\r\n            }\r\n            return `<b>${value}</b>`;\r\n        }\r\n\r\n        value = default_formatter(value, row, column, data);\r\n\r\n        // Tick / cross / dash for policy columns\r\n        if (column.fieldname.startsWith(\"policy_\")) {\r\n\r\n            if (data[column.fieldname] === \"\u2713\") {\r\n                return `<span style=\"color: #16a34a; font-weight: bold;\">\u2713</span>`;\r\n            }\r\n\r\n            if (data[column.fieldname] === \"\u2717\") {\r\n                return `<span style=\"color: #dc2626; font-weight: bold;\">\u2717</span>`;\r\n            }\r\n\r\n            if (data[column.fieldname] === \"-\") {\r\n                return `<span style=\"color: #94a3b8;\">-</span>`;\r\n            }\r\n        }\r\n\r\n        if (column.fieldname === \"total_viewed\") {\r\n            return `<span style=\"color: #16a34a; font-weight: bold;\">${value}</span>`;\r\n        }\r\n\r\n        if (column.fieldname === \"total_not_viewed\") {\r\n            return `<span style=\"color: #dc2626; font-weight: bold;\">${value}</span>`;\r\n        }\r\n\r\n        return value;\r\n    },\r\n\r\n    onload: function (report) {\r\n        report.page.set_title(\"Policy and Agreement Tracking\");\r\n    }\r\n};",
+ "letter_head": null,
+ "modified": "2026-11-26 17:45:35.940782",
+ "modified_by": "Administrator",
+ "module": "Teceze",
+ "name": "Policy and Agreement Tracking",
+ "owner": "Administrator",
+ "prepared_report": 0,
+ "ref_doctype": "Employee",
+ "report_name": "Policy and Agreement Tracking",
+ "report_script": "# ==========================================================\r\n# POLICY AND AGREEMENT TRACKING REPORT\r\n# ==========================================================\r\n\r\nfilters = filters or {}\r\n\r\n# Set to True later if you want \"-\" for policies whose country/location\r\n# don't match the employee. False = every policy is shown for everyone.\r\nMATCH_COUNTRY_LOCATION = False\r\n\r\n# 1. EMPLOYEES\r\nemployee_filters = {}\r\nif filters.get(\"country\"):\r\n    employee_filters[\"custom_country\"] = filters.get(\"country\")\r\nif filters.get(\"work_location\"):\r\n    employee_filters[\"custom_work_location\"] = filters.get(\"work_location\")\r\nif filters.get(\"employee\"):\r\n    employee_filters[\"name\"] = filters.get(\"employee\")\r\n\r\nemployees = frappe.get_list(\r\n    \"Employee\",\r\n    filters=employee_filters,\r\n    fields=[\"name\", \"employee_name\", \"custom_work_location\", \"custom_country\"],\r\n    order_by=\"employee_name asc\",\r\n    limit_page_length=0\r\n)\r\n\r\n# 2. ALL POLICIES\r\npolicy_filters = {}\r\nif filters.get(\"policy\"):\r\n    policy_filters[\"name\"] = filters.get(\"policy\")\r\n\r\npolicies = frappe.get_list(\r\n    \"Policy and agreement\",\r\n    filters=policy_filters,\r\n    fields=[\"name\", \"title\", \"country\", \"location\"],\r\n    order_by=\"title asc\",\r\n    limit_page_length=0\r\n)\r\n\r\n# 3. VIEWED POLICIES (Employee child table)\r\nviewed_map = {}\r\nemployee_names = [e.name for e in employees]\r\n\r\nif employee_names:\r\n    viewed_records = frappe.get_all(\r\n        \"Employee Policy Agreement\",\r\n        filters={\r\n            \"parent\": [\"in\", employee_names],\r\n            \"parenttype\": \"Employee\",\r\n            \"parentfield\": \"custom_policy_and_agreements\"\r\n        },\r\n        fields=[\"parent\", \"policy_and_agreement\"],\r\n        limit_page_length=0\r\n    )\r\n    for rec in viewed_records:\r\n        viewed_map.setdefault(rec.parent, []).append(rec.policy_and_agreement)\r\n\r\n# 4. COLUMNS\r\ncolumns = [\r\n    {\"fieldname\": \"employee\", \"label\": \"Employee ID\", \"fieldtype\": \"Link\", \"options\": \"Employee\", \"width\": 140},\r\n    {\"fieldname\": \"employee_name\", \"label\": \"Employee Name\", \"fieldtype\": \"Data\", \"width\": 180},\r\n    {\"fieldname\": \"work_location\", \"label\": \"Work Location\", \"fieldtype\": \"Link\", \"options\": \"Location\", \"width\": 140},\r\n    {\"fieldname\": \"country\", \"label\": \"Country\", \"fieldtype\": \"Link\", \"options\": \"Country\", \"width\": 110},\r\n]\r\n\r\npolicy_columns = []\r\ncounter = 0\r\nfor policy in policies:\r\n    counter += 1\r\n    fieldname = \"policy_\" + str(counter)\r\n    policy_columns.append({\"fieldname\": fieldname, \"policy\": policy})\r\n    columns.append({\r\n        \"fieldname\": fieldname,\r\n        \"label\": policy.title or policy.name,\r\n        \"fieldtype\": \"Data\",\r\n        \"width\": 160\r\n    })\r\n\r\ncolumns.extend([\r\n    {\"fieldname\": \"total_applicable\", \"label\": \"Total Policies\", \"fieldtype\": \"Int\", \"width\": 110},\r\n    {\"fieldname\": \"total_viewed\", \"label\": \"Total Viewed\", \"fieldtype\": \"Int\", \"width\": 110},\r\n    {\"fieldname\": \"total_not_viewed\", \"label\": \"Not Viewed\", \"fieldtype\": \"Int\", \"width\": 110},\r\n    {\"fieldname\": \"viewing_percentage\", \"label\": \"Viewing %\", \"fieldtype\": \"Percent\", \"width\": 100},\r\n])\r\n\r\n# 5. ROWS\r\ndata = []\r\ntotal_applicable = 0\r\ntotal_viewed = 0\r\ntotal_not_viewed = 0\r\nviewing_status = filters.get(\"viewing_status\") or \"All\"\r\n\r\nfor emp in employees:\r\n    emp_viewed = viewed_map.get(emp.name, [])\r\n\r\n    row = {\r\n        \"employee\": emp.name,\r\n        \"employee_name\": emp.employee_name,\r\n        \"work_location\": emp.custom_work_location,\r\n        \"country\": emp.custom_country\r\n    }\r\n\r\n    applicable_count = 0\r\n    viewed_count = 0\r\n    not_viewed_count = 0\r\n\r\n    for pc in policy_columns:\r\n        policy = pc[\"policy\"]\r\n        fieldname = pc[\"fieldname\"]\r\n\r\n        if MATCH_COUNTRY_LOCATION:\r\n            is_applicable = (\r\n                emp.custom_country and emp.custom_work_location\r\n                and policy.country == emp.custom_country\r\n                and policy.location == emp.custom_work_location\r\n            )\r\n        else:\r\n            is_applicable = True\r\n\r\n        if not is_applicable:\r\n            row[fieldname] = \"-\"\r\n            continue\r\n\r\n        applicable_count += 1\r\n        if policy.name in emp_viewed:\r\n            row[fieldname] = \"\u2713\"\r\n            viewed_count += 1\r\n        else:\r\n            row[fieldname] = \"\u2717\"\r\n            not_viewed_count += 1\r\n\r\n    # Viewing status filter\r\n    if viewing_status == \"Viewed\":\r\n        if applicable_count == 0 or not_viewed_count > 0:\r\n            continue\r\n    elif viewing_status == \"Not Viewed\":\r\n        if not_viewed_count == 0:\r\n            continue\r\n\r\n    row[\"total_applicable\"] = applicable_count\r\n    row[\"total_viewed\"] = viewed_count\r\n    row[\"total_not_viewed\"] = not_viewed_count\r\n    row[\"viewing_percentage\"] = round((viewed_count / applicable_count) * 100, 2) if applicable_count else 0\r\n\r\n    data.append(row)\r\n    total_applicable += applicable_count\r\n    total_viewed += viewed_count\r\n    total_not_viewed += not_viewed_count\r\n\r\n# 6. SUMMARY CARDS\r\nviewing_percentage = 0\r\nif total_applicable:\r\n    viewing_percentage = round((total_viewed / total_applicable) * 100, 2)\r\n\r\nreport_summary = [\r\n    {\"label\": \"Total Policies Checked\", \"value\": total_applicable, \"datatype\": \"Int\"},\r\n    {\"label\": \"Total Viewed\", \"value\": total_viewed, \"datatype\": \"Int\", \"indicator\": \"Green\"},\r\n    {\"label\": \"Total Not Viewed\", \"value\": total_not_viewed, \"datatype\": \"Int\", \"indicator\": \"Red\"},\r\n    {\"label\": \"Viewing Percentage\", \"value\": viewing_percentage, \"datatype\": \"Percent\"},\r\n]\r\n\r\n# 7. TOTAL ROW (viewed / total per policy)\r\nif data:\r\n    total_row = {\r\n        \"employee\": \"Total\",\r\n        \"employee_name\": \"\",\r\n        \"work_location\": \"\",\r\n        \"country\": \"\",\r\n        \"total_applicable\": total_applicable,\r\n        \"total_viewed\": total_viewed,\r\n        \"total_not_viewed\": total_not_viewed,\r\n        \"viewing_percentage\": viewing_percentage\r\n    }\r\n    for pc in policy_columns:\r\n        fn = pc[\"fieldname\"]\r\n        v = len([r for r in data if r.get(fn) == \"\u2713\"])\r\n        a = len([r for r in data if r.get(fn) in (\"\u2713\", \"\u2717\")])\r\n        total_row[fn] = str(v) + \" / \" + str(a)\r\n    data.append(total_row)\r\n\r\n# 8. RETURN\r\nmessage = None\r\nchart = None\r\nskip_total_row = 1\r\n\r\ndata = columns, data, message, chart, report_summary, skip_total_row",
+ "report_type": "Script Report",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "HR Manager"
+  }
+ ],
+ "timeout": 0
+}

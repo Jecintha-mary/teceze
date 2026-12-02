@@ -3,6 +3,7 @@
 
 import frappe
 import re
+from frappe.utils import flt
 from frappe.model.document import Document
 from teceze.dispatch_model.doctype.fso_engineer_alignment.fso_engineer_alignment import sync_ticket
 
@@ -14,8 +15,15 @@ allowed_states = [
 ]
 class DispatchPaymentRequest(Document):
 	def validate(self):
-		# if self.workflow_state=="Pending SDM Billing":
-		# 	self.apply_margin_workflow_routing()
+		
+		billing_total = (flt(self.billing_cost)+ flt(self.tot_cost)+ flt(self.ot_cost))
+		engineer_cost = flt(self.total_cost)
+		self.gross_profit =billing_total - engineer_cost
+		self.margin_percentage = (
+        ((billing_total - engineer_cost) / billing_total) * 100
+        if billing_total > 0 else 0)
+
+
 		if self.workflow_state == "Pending FSO Head Approval":
 			self.send_fso_head_approval()
 
@@ -82,29 +90,9 @@ class DispatchPaymentRequest(Document):
 				frappe.throw(
 					"Please fill in all mandatory fields:<br><br>• "
 					+ "<br>• ".join(missing_fields)
-				)
-	# def apply_margin_workflow_routing(self):
+	 			)
 
-	# 	if self.workflow_state != "Pending SDM Billing":
-	# 		return
 
-	# 	margin_text = self.get("margin") or ""
-
-	# 	match = re.search(
-	# 		r"\(([\d.]+)%\s*of billing\)",
-	# 		margin_text,
-	# 		re.IGNORECASE
-	# 	)
-
-	# 	if not match:
-	# 		frappe.throw(_("Unable to identify Margin Percentage."))
-		
-	# 	margin_percentage = float(match.group(1))
-
-	# 	if margin_percentage >= 50:
-	# 		self.workflow_state = "Pending Finance"
-	# 	else:
-	# 		self.workflow_state = "Pending FSO Head Approval"
 
 	def send_fso_head_approval(self):
 					subject = f" FSO Head Approval Required  - {self.name}"

@@ -1,0 +1,257 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "creation": "2026-12-01 14:09:54.517803",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tenth_mark_sheet",
+  "twelfth_mark_sheet",
+  "graduation_marksheets",
+  "graduation_provisional_certificate",
+  "graduation_degree_certificate",
+  "post_graduation_marksheets",
+  "post_graduation_provisional_certificate",
+  "post_graduation_degree_certificate",
+  "professional_certifications",
+  "candidate_name",
+  "email",
+  "phone_number",
+  "pan_card",
+  "aadhaar_front",
+  "aadhaar_back",
+  "passport",
+  "present_address_proof",
+  "permanent_address_proof",
+  "job_applicant",
+  "token",
+  "link_sent_on",
+  "submitted_on",
+  "verified_by",
+  "remarks",
+  "status",
+  "expires_on",
+  "work_type",
+  "job_title",
+  "visa",
+  "bank_details",
+  "other_documents"
+ ],
+ "fields": [
+  {
+   "depends_on": "eval:doc.work_type == \"Internal\"",
+   "fieldname": "tenth_mark_sheet",
+   "fieldtype": "Attach",
+   "label": "10th Mark Sheet"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"Internal\"",
+   "fieldname": "twelfth_mark_sheet",
+   "fieldtype": "Attach",
+   "label": "12th Mark Sheet"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"Internal\"",
+   "fieldname": "graduation_marksheets",
+   "fieldtype": "Attach",
+   "label": "Graduation All Semester Mark Sheets"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"Internal\"",
+   "fieldname": "graduation_provisional_certificate",
+   "fieldtype": "Attach",
+   "label": "Graduation Provisional Certificate"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"Internal\"",
+   "fieldname": "graduation_degree_certificate",
+   "fieldtype": "Attach",
+   "label": "Graduation Degree / Convocation Certificate"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"Internal\"",
+   "fieldname": "post_graduation_marksheets",
+   "fieldtype": "Attach",
+   "label": "Post-Graduation All Semester Mark Sheets"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"Internal\"",
+   "fieldname": "post_graduation_provisional_certificate",
+   "fieldtype": "Attach",
+   "label": "Post-Graduation Provisional Certificate"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"Internal\"",
+   "fieldname": "post_graduation_degree_certificate",
+   "fieldtype": "Attach",
+   "label": "Post-Graduation Degree / Convocation Certificate"
+  },
+  {
+   "fieldname": "professional_certifications",
+   "fieldtype": "Attach",
+   "label": "Professional Certifications"
+  },
+  {
+   "fieldname": "candidate_name",
+   "fieldtype": "Data",
+   "label": "Candidate Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "read_only": 1
+  },
+  {
+   "fieldname": "phone_number",
+   "fieldtype": "Data",
+   "label": "Phone Number",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"Internal\"",
+   "fieldname": "pan_card",
+   "fieldtype": "Attach",
+   "label": "PAN Card"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"Internal\"",
+   "fieldname": "aadhaar_front",
+   "fieldtype": "Attach",
+   "label": "Aadhaar Front Side"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"Internal\"",
+   "fieldname": "aadhaar_back",
+   "fieldtype": "Attach",
+   "label": "Aadhaar Back Side"
+  },
+  {
+   "fieldname": "passport",
+   "fieldtype": "Attach",
+   "label": "Passport"
+  },
+  {
+   "fieldname": "present_address_proof",
+   "fieldtype": "Attach",
+   "label": "Present Address Proof"
+  },
+  {
+   "fieldname": "permanent_address_proof",
+   "fieldtype": "Attach",
+   "label": "Permanent Address Proof"
+  },
+  {
+   "fieldname": "job_applicant",
+   "fieldtype": "Link",
+   "label": "Job Applicant",
+   "options": "Job Applicant",
+   "read_only": 1
+  },
+  {
+   "fieldname": "token",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Token",
+   "read_only": 1
+  },
+  {
+   "fieldname": "link_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Link Sent On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Datetime",
+   "label": "Submitted_on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verified_by",
+   "fieldtype": "Link",
+   "label": "Verified By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Data",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Pending\nLink Sent\nSubmitted\nUnder Review\nVerified\nRejected\nExpired\nCancelled",
+   "read_only": 1
+  },
+  {
+   "fieldname": "expires_on",
+   "fieldtype": "Datetime",
+   "label": "Expires On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "work_type",
+   "fieldtype": "Select",
+   "label": "Work Type",
+   "options": "External\nInternal",
+   "read_only": 1
+  },
+  {
+   "fieldname": "job_title",
+   "fieldtype": "Data",
+   "label": "Job Title",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"External\"",
+   "fieldname": "visa",
+   "fieldtype": "Attach",
+   "label": "Visa"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"External\"",
+   "fieldname": "bank_details",
+   "fieldtype": "Small Text",
+   "label": "Bank Details"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"External\"",
+   "fieldname": "other_documents",
+   "fieldtype": "Table",
+   "label": "Other Documents",
+   "options": "Support Document File"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-02 13:00:29.394511",
+ "modified_by": "Administrator",
+ "module": "Teceze",
+ "name": "Support Documents",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -9,6 +9,7 @@
  "field_order": [
   "ticket_details_tab",
   "ticket",
+  "column_break_rljs",
   "ticket_at_a_glance_section",
   "category",
   "service_level",
@@ -22,8 +23,7 @@
   "activity_time",
   "spoc_contact",
   "section_break_fdtg",
-  "sdc",
-  "sdc_email",
+  "column_break_hyvb",
   "column_break_icjl",
   "sdm",
   "sdm_email",
@@ -551,19 +551,6 @@
    "hidden": 1
   },
   {
-   "fieldname": "sdc",
-   "fieldtype": "Data",
-   "label": "SDC",
-   "read_only": 1
-  },
-  {
-   "fieldname": "sdc_email",
-   "fieldtype": "Data",
-   "label": "SDC Email",
-   "options": "Email",
-   "read_only": 1
-  },
-  {
    "fieldname": "column_break_icjl",
    "fieldtype": "Column Break"
   },
@@ -583,13 +570,21 @@
    "fieldname": "rescheduled_date",
    "fieldtype": "Date",
    "label": "Rescheduled Date"
+  },
+  {
+   "fieldname": "column_break_rljs",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_hyvb",
+   "fieldtype": "Column Break"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-26 17:57:19.640237",
+ "modified": "2026-12-01 12:34:05.632245",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Activity And Sign-Off",

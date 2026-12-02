@@ -4,11 +4,18 @@ frappe.ui.form.on("Leave Encashment", {
 			return {
 				filters: {
 					status: "Active",
-					employment_type: "Full-Time",
+					employment_type: "Full Time",
 				},
 			};
 		});
 	},
+	refresh: function (frm) {
+        check_employee_location(frm);
+    },
+
+    employee: function (frm) {
+        check_employee_location(frm);
+    },
 	
 	encashment_date: function (frm) {
 		if (!frm.doc.encashment_date) return;
@@ -25,3 +32,22 @@ frappe.ui.form.on("Leave Encashment", {
 		}
 	},
 });
+function check_employee_location(frm) {
+    if (!frm.doc.employee) {
+        frm.toggle_display("encashment_amount", true);
+        return;
+    }
+
+    frappe.db.get_value(
+        "Employee",
+        frm.doc.employee,
+        "custom_work_location"
+    ).then(r => {
+        let location =
+            (r.message.custom_work_location || "").trim().toLowerCase();
+
+        let is_sri_lanka = location.includes("jaffna");
+
+        frm.toggle_display("encashment_amount", !is_sri_lanka);
+    });
+}
