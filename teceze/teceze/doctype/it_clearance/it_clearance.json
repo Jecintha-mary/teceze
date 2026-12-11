@@ -1,0 +1,227 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "IT-CLR-.YYYY.-.#####",
+ "creation": "2026-12-03 15:07:23.968117",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "workflow_state",
+  "tab_2_tab",
+  "employee_separation",
+  "employee_name",
+  "designation",
+  "custom_last_working_date",
+  "column_break_mpgu",
+  "employee",
+  "department",
+  "custom_employee_mail",
+  "revised_lwd",
+  "details_tab",
+  "laptop__desktop_returned",
+  "mobile__sim_returned",
+  "column_break_agdb",
+  "id__access_card_returned",
+  "software__system_access_revoked",
+  "section_break_hqsy",
+  "cleared_by",
+  "it_team",
+  "column_break_hugy",
+  "it_clearance_status",
+  "hr_team",
+  "section_break_vccy",
+  "other_assets_returned",
+  "it_comments",
+  "it_clearance_attachment"
+ ],
+ "fields": [
+  {
+   "default": "0",
+   "fieldname": "laptop__desktop_returned",
+   "fieldtype": "Check",
+   "label": "Laptop / Desktop Returned"
+  },
+  {
+   "default": "0",
+   "fieldname": "mobile__sim_returned",
+   "fieldtype": "Check",
+   "label": "Mobile / SIM Returned"
+  },
+  {
+   "default": "0",
+   "fieldname": "id__access_card_returned",
+   "fieldtype": "Check",
+   "label": "ID / Access Card Returned"
+  },
+  {
+   "default": "0",
+   "fieldname": "software__system_access_revoked",
+   "fieldtype": "Check",
+   "label": "Software / System Access Revoked"
+  },
+  {
+   "fieldname": "other_assets_returned",
+   "fieldtype": "Small Text",
+   "label": "Other Assets Returned",
+   "mandatory_depends_on": "eval:doc.workflow_state == \"Pending IT Clearance\""
+  },
+  {
+   "default": "Pending",
+   "fieldname": "it_clearance_status",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "in_list_view": 1,
+   "label": "IT Clearance Status",
+   "options": "Pending\nCompleted"
+  },
+  {
+   "fieldname": "it_comments",
+   "fieldtype": "Small Text",
+   "label": "IT Comments",
+   "mandatory_depends_on": "eval:doc.workflow_state == \"Pending IT Clearance\""
+  },
+  {
+   "fieldname": "it_team",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "IT Team",
+   "options": "Email",
+   "read_only": 1
+  },
+  {
+   "fieldname": "hr_team",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "HR Team",
+   "options": "Email",
+   "read_only": 1
+  },
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "<b style=\"color:#555555;font-size:15px\">Clearance Form</b>"
+  },
+  {
+   "fieldname": "column_break_agdb",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tab_2_tab",
+   "fieldtype": "Tab Break",
+   "label": "<b style=\"color:#555555;font-size:15px\">Employee Details</b>"
+  },
+  {
+   "fieldname": "employee_separation",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "ignore_user_permissions": 1,
+   "in_list_view": 1,
+   "label": "Employee Separation",
+   "options": "Employee Separation",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.employee_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.designation",
+   "fieldname": "designation",
+   "fieldtype": "Data",
+   "label": "Designation",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee_separation.custom_last_working_date",
+   "fieldname": "custom_last_working_date",
+   "fieldtype": "Date",
+   "label": "Last Working Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_mpgu",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "ignore_user_permissions": 1,
+   "in_list_view": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.department",
+   "fieldname": "department",
+   "fieldtype": "Data",
+   "label": "Department",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.company_email",
+   "fieldname": "custom_employee_mail",
+   "fieldtype": "Data",
+   "label": "Employee Mail"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "workflow_state",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Workflow State",
+   "no_copy": 1,
+   "options": "Workflow State"
+  },
+  {
+   "fieldname": "cleared_by",
+   "fieldtype": "Link",
+   "label": "Cleared By",
+   "mandatory_depends_on": "eval:doc.workflow_state == \"Pending IT Clearance\"",
+   "options": "User"
+  },
+  {
+   "fieldname": "section_break_hqsy",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_hugy",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_vccy",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fetch_from": "employee_separation.custom_revised_lwd",
+   "fieldname": "revised_lwd",
+   "fieldtype": "Date",
+   "label": "Revised Last Working Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "it_clearance_attachment",
+   "fieldtype": "Attach",
+   "label": "IT Clearance Attachment"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-10 19:05:37.807969",
+ "modified_by": "Administrator",
+ "module": "Teceze",
+ "name": "IT Clearance",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

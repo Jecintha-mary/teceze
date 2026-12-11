@@ -19,7 +19,9 @@ frappe.ui.form.on("Shift Request", {
         });
      },
      refresh (frm){
-    
+
+            // frm.wrapper.classList.add("lead-lightning");
+
         //Hide Submit button for employees and HR
 		if(has_common(frappe.user_roles, ["System Manager","HR Manager"])){
 		}else{
@@ -32,17 +34,12 @@ frappe.ui.form.on("Shift Request", {
                 .hide();
                 }
 		}
-     },
-     
-    validate(frm) {
+        
+        },
+    validate(frm){
     const today = frappe.datetime.get_today();
 
-    // Validate From Date
-    if (frm.doc.from_date && frm.doc.from_date < today) {
-        frappe.throw(
-            __("From Date cannot be in the past. Please select today or a future date.")
-        );
-    }
+  
 
     // Confirm before creating a new Shift Request
     if (frm.is_new() && !frm._create_confirmed) {
@@ -64,5 +61,5 @@ frappe.ui.form.on("Shift Request", {
             }
         );
     }
-},
+}
 });

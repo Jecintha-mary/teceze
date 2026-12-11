@@ -12,8 +12,13 @@ frappe.ui.form.on("Timesheet", {
     },
 
     employee(frm) {
+        set_project_query(frm);
         set_timesheet_type(frm);
         update_fields_after(frm, 300);
+    },
+
+    customer(frm) {
+        set_project_query(frm);
     },
 
     department(frm) {
@@ -24,8 +29,23 @@ frappe.ui.form.on("Timesheet", {
 
     custom_timesheet_type_2(frm) {
         update_fields_after(frm, 300);
-    }
+    },
+
+    onload(frm) {
+        set_project_query(frm);
+    },
 });
+
+function set_project_query(frm) {
+    frm.set_query("project", "time_logs", function (doc) {
+        return {
+            query: "teceze.teceze.overrides.timesheet.get_projects_for_employee",
+            filters: {
+                employee: doc.employee,
+            },
+        };
+    });
+}
 
 function update_fields_after(frm, delay = 300) {
     setTimeout(() => update_timesheet_type_fields(frm), delay);
@@ -36,7 +56,7 @@ const PROJECT_DEPARTMENTS = new Set([
 function set_timesheet_type(frm) {
     if (!frm.doc.department) return;
 
-   frm.set_value(
+    frm.set_value(
         "custom_timesheet_type_2",
         PROJECT_DEPARTMENTS.has(frm.doc.department)
             ? "Project"
@@ -95,7 +115,7 @@ function update_timesheet_type_fields(frm) {
 
     fields.forEach(field => {
         $wrapper.find(`[data-fieldname="${field}"]`)
-            [isActivity ? "hide" : "show"]();
+        [isActivity ? "hide" : "show"]();
     });
 
     grid.update_docfield_property("project", "reqd", isProject ? 1 : 0);
@@ -110,7 +130,7 @@ function update_timesheet_type_fields(frm) {
 
         fields.forEach(field => {
             $newWrapper.find(`[data-fieldname="${field}"]`)
-                [isActivity ? "hide" : "show"]();
+            [isActivity ? "hide" : "show"]();
         });
     }, 200);
 }

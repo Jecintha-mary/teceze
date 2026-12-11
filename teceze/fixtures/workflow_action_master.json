@@ -219,13 +219,6 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-27 11:40:31.577089",
-  "name": "Schedule L2",
-  "workflow_action_name": "Schedule L2"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
   "modified": "2026-11-29 23:56:05.556118",
   "name": "Send Email",
   "workflow_action_name": "Send Email"
@@ -261,13 +254,6 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-30 11:35:57.781270",
-  "name": "Offer Accept",
-  "workflow_action_name": "Offer Accept"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
   "modified": "2026-12-01 13:53:14.434575",
   "name": "Document Collection Initiated",
   "workflow_action_name": "Document Collection Initiated"
@@ -282,37 +268,9 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-12-01 16:07:21.716737",
-  "name": "Initiate Document Collection",
-  "workflow_action_name": "Initiate Document Collection"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
   "modified": "2026-12-01 16:10:52.707436",
   "name": "Support Docs Receivied",
   "workflow_action_name": "Support Docs Receivied"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
-  "modified": "2026-12-01 16:52:44.555701",
-  "name": "Support Docs Received",
-  "workflow_action_name": "Support Docs Received"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
-  "modified": "2026-12-01 17:20:38.750394",
-  "name": "Submit Resignation",
-  "workflow_action_name": "Submit Resignation"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
-  "modified": "2026-12-01 17:22:16.036469",
-  "name": "Send Back",
-  "workflow_action_name": "Send Back"
  },
  {
   "docstatus": 0,
@@ -324,23 +282,114 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-12-01 17:26:05.909781",
-  "name": "Interview Done",
-  "workflow_action_name": "Interview Done"
+  "modified": "2026-12-02 15:35:58.825404",
+  "name": "Mark as Received",
+  "workflow_action_name": "Mark as Received"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-12-01 17:26:29.332434",
-  "name": "Close Exit",
-  "workflow_action_name": "Close Exit"
+  "modified": "2026-12-02 16:54:43.512503",
+  "name": "Proceed to Exit Interview",
+  "workflow_action_name": "Proceed to Exit Interview"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-12-01 17:28:23.843528",
-  "name": "Approve with KT",
-  "workflow_action_name": "Approve with KT"
+  "modified": "2026-12-02 17:03:44.479806",
+  "name": "Approve IT Clearance",
+  "workflow_action_name": "Approve IT Clearance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-02 17:04:17.190508",
+  "name": "Approve Finance Clearance",
+  "workflow_action_name": "Approve Finance Clearance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:36:09.363292",
+  "name": "Initiate IT Clearance",
+  "workflow_action_name": "Initiate IT Clearance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:38:34.167786",
+  "name": "Complete Clearance",
+  "workflow_action_name": "Complete Clearance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:39:01.364488",
+  "name": "Reject Clearance",
+  "workflow_action_name": "Reject Clearance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:39:17.258591",
+  "name": "Reopen Clearance",
+  "workflow_action_name": "Reopen Clearance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:40:38.647701",
+  "name": "Initiate Department Clearances",
+  "workflow_action_name": "Initiate Department Clearances"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 16:01:59.427048",
+  "name": "Complete Finance Clearance",
+  "workflow_action_name": "Complete Finance Clearance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 16:02:35.581151",
+  "name": "Reject Finance Clearance",
+  "workflow_action_name": "Reject Finance Clearance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 16:03:26.639880",
+  "name": "Reopen Finance Clearance",
+  "workflow_action_name": "Reopen Finance Clearance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-08 15:59:17.004197",
+  "name": "Screening",
+  "workflow_action_name": "Screening"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-11 12:28:16.388004",
+  "name": "Initiate Exit Process",
+  "workflow_action_name": "Initiate Exit Process"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-11 12:58:04.791326",
+  "name": "Complete Process",
+  "workflow_action_name": "Complete Process"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-11 13:54:00.818203",
+  "name": "Submit Exit Interview & Feedback",
+  "workflow_action_name": "Submit Exit Interview & Feedback"
  },
  {
   "docstatus": 0,
@@ -422,16 +471,16 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-25 23:37:03.535396",
-  "name": "Schedule L1",
-  "workflow_action_name": "Schedule L1"
+  "modified": "2026-11-25 23:38:02.508588",
+  "name": "Schedule Interview",
+  "workflow_action_name": "Schedule Interview"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-25 23:38:02.508588",
-  "name": "Schedule Interview",
-  "workflow_action_name": "Schedule Interview"
+  "modified": "2026-11-27 11:40:31.577089",
+  "name": "Schedule L2",
+  "workflow_action_name": "Schedule L2"
  },
  {
   "docstatus": 0,
@@ -443,37 +492,23 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-30 11:37:48.849463",
-  "name": "Joined",
-  "workflow_action_name": "Joined"
+  "modified": "2026-12-01 16:07:21.716737",
+  "name": "Initiate Document Collection",
+  "workflow_action_name": "Initiate Document Collection"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-30 11:41:43.476360",
-  "name": "No show",
-  "workflow_action_name": "No show"
+  "modified": "2026-12-01 16:52:44.555701",
+  "name": "Support Docs Received",
+  "workflow_action_name": "Support Docs Received"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-12-01 12:25:08.309897",
-  "name": "All Round Clear",
-  "workflow_action_name": "All Round Clear"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
-  "modified": "2026-12-01 17:23:20.296992",
-  "name": "Finalize & Initiate Clearance",
-  "workflow_action_name": "Finalize & Initiate Clearance"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
-  "modified": "2026-09-15 11:45:41.108631",
-  "name": "Revoke",
-  "workflow_action_name": "Revoke"
+  "modified": "2026-12-06 21:08:01.453049",
+  "name": "Cancel Interview",
+  "workflow_action_name": "Cancel Interview"
  },
  {
   "docstatus": 0,
@@ -492,13 +527,6 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-29 23:36:38.843322",
-  "name": "BGV Procressed",
-  "workflow_action_name": "BGV Procressed"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
   "modified": "2026-12-01 11:32:43.923486",
   "name": "Create Interview",
   "workflow_action_name": "Create Interview"
@@ -506,16 +534,65 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-06-10 15:03:44.699021",
-  "name": "Approve",
-  "workflow_action_name": "Approve"
+  "modified": "2026-12-01 12:25:08.309897",
+  "name": "All Round Clear",
+  "workflow_action_name": "All Round Clear"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-06-11 13:31:29.383315",
-  "name": "Submit",
-  "workflow_action_name": "Submit"
+  "modified": "2026-12-01 17:20:38.750394",
+  "name": "Submit Resignation",
+  "workflow_action_name": "Submit Resignation"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-01 17:23:20.296992",
+  "name": "Finalize & Initiate Clearance",
+  "workflow_action_name": "Finalize & Initiate Clearance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-01 17:26:05.909781",
+  "name": "Interview Done",
+  "workflow_action_name": "Interview Done"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:41:27.919593",
+  "name": "Complete Department Clearances",
+  "workflow_action_name": "Complete Department Clearances"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-04 12:22:48.083746",
+  "name": "Cancel Resignation",
+  "workflow_action_name": "Cancel Resignation"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-06 21:07:16.294492",
+  "name": "Reschedule Interview",
+  "workflow_action_name": "Reschedule Interview"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-08 18:04:32.158825",
+  "name": "Start Screening",
+  "workflow_action_name": "Start Screening"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-09-15 11:45:41.108631",
+  "name": "Revoke",
+  "workflow_action_name": "Revoke"
  },
  {
   "docstatus": 0,
@@ -534,16 +611,37 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-29 23:38:46.554859",
-  "name": "BGV On Hold",
-  "workflow_action_name": "BGV On Hold"
+  "modified": "2026-11-29 23:36:38.843322",
+  "name": "BGV Procressed",
+  "workflow_action_name": "BGV Procressed"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-29 23:40:15.887620",
-  "name": "Offer Send to Applicant",
-  "workflow_action_name": "Offer Send to Applicant"
+  "modified": "2026-12-01 17:22:16.036469",
+  "name": "Send Back",
+  "workflow_action_name": "Send Back"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-01 17:26:29.332434",
+  "name": "Close Exit",
+  "workflow_action_name": "Close Exit"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-01 17:28:23.843528",
+  "name": "Approve with KT",
+  "workflow_action_name": "Approve with KT"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-08 18:37:56.014171",
+  "name": "Resume Screening",
+  "workflow_action_name": "Resume Screening"
  },
  {
   "docstatus": 0,
@@ -555,16 +653,44 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-30 11:35:32.790573",
-  "name": "Offer Reject",
-  "workflow_action_name": "Offer Reject"
+  "modified": "2026-06-11 13:31:29.383315",
+  "name": "Submit",
+  "workflow_action_name": "Submit"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-26 16:16:42.200945",
-  "name": "Request Offer Letter to HR",
-  "workflow_action_name": "Request Offer Letter to HR"
+  "modified": "2026-11-25 23:37:03.535396",
+  "name": "Schedule L1",
+  "workflow_action_name": "Schedule L1"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-11-29 23:40:15.887620",
+  "name": "Offer Send to Applicant",
+  "workflow_action_name": "Offer Send to Applicant"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-11-30 11:35:57.781270",
+  "name": "Offer Accept",
+  "workflow_action_name": "Offer Accept"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-11-30 11:41:43.476360",
+  "name": "No show",
+  "workflow_action_name": "No show"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-06-10 15:03:44.699021",
+  "name": "Approve",
+  "workflow_action_name": "Approve"
  },
  {
   "docstatus": 0,
@@ -576,6 +702,27 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
+  "modified": "2026-11-30 11:37:48.849463",
+  "name": "Joined",
+  "workflow_action_name": "Joined"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-11-29 23:38:46.554859",
+  "name": "BGV On Hold",
+  "workflow_action_name": "BGV On Hold"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-11-30 11:35:32.790573",
+  "name": "Offer Reject",
+  "workflow_action_name": "Offer Reject"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
   "modified": "2026-11-26 15:43:37.413364",
   "name": "Shortlist",
   "workflow_action_name": "Shortlist"
@@ -583,9 +730,9 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-06-10 15:03:44.700673",
-  "name": "Reject",
-  "workflow_action_name": "Reject"
+  "modified": "2026-11-26 16:16:42.200945",
+  "name": "Request Offer Letter to HR",
+  "workflow_action_name": "Request Offer Letter to HR"
  },
  {
   "docstatus": 0,
@@ -600,5 +747,12 @@
   "modified": "2026-11-25 23:39:02.759674",
   "name": "Select",
   "workflow_action_name": "Select"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-06-10 15:03:44.700673",
+  "name": "Reject",
+  "workflow_action_name": "Reject"
  }
 ]

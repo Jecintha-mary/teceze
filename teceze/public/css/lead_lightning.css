@@ -1,0 +1,1260 @@
+
+    /* ============================================================
+    PREMIUM CRM DESIGN SYSTEM
+    Frappe / ERPNext v16
+    Lead & Opportunity Forms
+    Light + Pure Black Dark Theme
+    Form + Child Tables
+    ============================================================ */
+
+
+    /* ============================================================
+    01. LIGHT THEME DESIGN TOKENS
+    ============================================================ */
+
+    .editable-form.lead-lightning {
+
+        /* Brand */
+        --crm-primary: #16845b;
+        --crm-primary-hover: #116b49;
+        --crm-primary-soft: #eaf5ef;
+
+        /* Typography */
+        --crm-text: #26352f;
+        --crm-heading: #172b24;
+        --crm-muted: #718078;
+
+        /* Surfaces */
+        --crm-background: #f5f7f6;
+        --crm-surface: #ffffff;
+        --crm-input-bg: #ffffff;
+        --crm-readonly-bg: #f1f4f2;
+
+        /* Borders */
+        --crm-border: #e3e9e5;
+        --crm-border-strong: #d5dfd8;
+        --crm-heading-border: #e8ede9;
+
+        /* Tables */
+        --table-bg: #ffffff;
+        --table-header-bg: #f4f7f5;
+        --table-row-bg: #ffffff;
+        --table-row-alt: #fafcfb;
+        --table-hover: #f0f7f3;
+        --table-selected: #e8f4ed;
+
+        --table-text: #34443b;
+        --table-muted: #78877e;
+        --table-heading: #415148;
+
+        --table-border: #e7ece8;
+        --table-border-strong: #dce5df;
+
+        --table-input-bg: #ffffff;
+
+        /* Effects */
+        --crm-focus: rgba(22, 132, 91, 0.13);
+        --crm-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+    }
+
+
+    /* ============================================================
+    02. DARK THEME DESIGN TOKENS
+    ============================================================ */
+
+    html[data-theme="dark"] .editable-form.lead-lightning {
+
+        /* Brand */
+        --crm-primary: #65b891;
+        --crm-primary-hover: #8ad0ad;
+        --crm-primary-soft: #20372c;
+
+        /* Typography */
+        --crm-text: #e5e7e5;
+        --crm-heading: #f5f5f5;
+        --crm-muted: #a1aaa4;
+
+        /* Surfaces */
+        --crm-background: #090909;
+        --crm-surface: #171717;
+        --crm-input-bg: #101010;
+        --crm-readonly-bg: #222222;
+
+        /* Borders */
+        --crm-border: #303030;
+        --crm-border-strong: #3b3b3b;
+        --crm-heading-border: #303030;
+
+        /* Tables */
+        --table-bg: #171717;
+        --table-header-bg: #222222;
+        --table-row-bg: #171717;
+        --table-row-alt: #1b1b1b;
+        --table-hover: #252b27;
+        --table-selected: #26372e;
+
+        --table-text: #e5e7e5;
+        --table-muted: #a1aaa4;
+        --table-heading: #f0f2f0;
+
+        --table-border: #303030;
+        --table-border-strong: #414141;
+
+        --table-input-bg: #101010;
+
+        /* Effects */
+        --crm-focus: rgba(101, 184, 145, 0.15);
+        --crm-shadow: 0 3px 12px rgba(0, 0, 0, 0.25);
+    }
+
+
+    /* ============================================================
+    03. MAIN FORM LAYOUT
+    ============================================================ */
+
+    .editable-form.lead-lightning .form-layout {
+
+        background: var(--crm-background) !important;
+
+        padding: 12px !important;
+
+        border-radius: 10px !important;
+    }
+
+
+    /* ============================================================
+    04. FORM SECTIONS
+    ============================================================ */
+
+    .editable-form.lead-lightning .form-section {
+
+        background: var(--crm-surface) !important;
+
+        border: 1px solid var(--crm-border) !important;
+
+        border-radius: 12px !important;
+
+        padding: 20px 22px !important;
+
+        margin-bottom: 14px !important;
+
+        box-shadow: var(--crm-shadow);
+
+        transition: border-color 0.2s ease;
+    }
+
+
+    /* Section body */
+
+    .editable-form.lead-lightning .form-section .section-body {
+        background: transparent !important;
+    }
+
+
+    /* ============================================================
+    05. SECTION HEADINGS
+    ============================================================ */
+
+    .editable-form.lead-lightning .section-head {
+
+        color: var(--crm-heading) !important;
+
+        font-size: 15px !important;
+
+        font-weight: 650 !important;
+
+        letter-spacing: -0.25px;
+
+        padding-bottom: 12px !important;
+
+        margin-bottom: 16px !important;
+
+        border-bottom: 1px solid var(--crm-heading-border) !important;
+    }
+
+
+    /* ============================================================
+    06. FIELD LABELS
+    ============================================================ */
+
+    .editable-form.lead-lightning .control-label {
+
+        color: var(--crm-muted) !important;
+
+        font-size: 12px !important;
+
+        font-weight: 600 !important;
+
+        margin-bottom: 6px !important;
+
+        letter-spacing: 0.1px;
+    }
+
+
+    /* Required indicator */
+
+    .editable-form.lead-lightning .reqd .control-label::after {
+        color: #e05252 !important;
+    }
+
+
+    /* ============================================================
+    07. FORM INPUTS
+    ============================================================ */
+
+    .editable-form.lead-lightning .form-control,
+    .editable-form.lead-lightning .like-disabled-input {
+
+        min-height: 38px !important;
+
+        background: var(--crm-input-bg) !important;
+
+        color: var(--crm-text) !important;
+
+        border: 1px solid var(--crm-border) !important;
+
+        border-radius: 7px !important;
+
+        font-size: 13px !important;
+
+        font-weight: 500 !important;
+
+        padding: 8px 11px !important;
+
+        box-shadow: none !important;
+
+        transition:
+            border-color 0.2s ease,
+            box-shadow 0.2s ease,
+            background 0.2s ease;
+    }
+
+
+    /* Placeholder */
+
+    .editable-form.lead-lightning .form-control::placeholder {
+        color: var(--crm-muted) !important;
+        opacity: 0.7;
+    }
+
+
+    /* Focus */
+
+    .editable-form.lead-lightning .form-control:focus {
+
+        border-color: var(--crm-primary) !important;
+
+        box-shadow: 0 0 0 3px var(--crm-focus) !important;
+
+        outline: none !important;
+    }
+
+
+    /* Readonly fields */
+
+    .editable-form.lead-lightning .like-disabled-input {
+
+        background: var(--crm-readonly-bg) !important;
+
+        color: var(--crm-muted) !important;
+    }
+
+
+    /* Select */
+
+    .editable-form.lead-lightning select.form-control {
+        cursor: pointer;
+    }
+
+
+    /* ============================================================
+    08. FIELD SPACING
+    ============================================================ */
+
+    .editable-form.lead-lightning .frappe-control {
+        margin-bottom: 14px !important;
+    }
+
+    .editable-form.lead-lightning .form-column {
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+    }
+
+    .editable-form.lead-lightning
+    .form-section .frappe-control[data-fieldtype="HTML"] {
+        margin-bottom: 4px !important;
+    }
+
+
+    /* ============================================================
+    09. CHECKBOX & RADIO
+    ============================================================ */
+
+    .editable-form.lead-lightning input[type="checkbox"],
+    .editable-form.lead-lightning input[type="radio"] {
+        accent-color: var(--crm-primary);
+    }
+
+
+    /* ============================================================
+    10. PRIMARY BUTTONS
+    ============================================================ */
+
+    .editable-form.lead-lightning .btn-primary {
+
+        background: var(--crm-primary) !important;
+
+        border: 1px solid var(--crm-primary) !important;
+
+        color: #ffffff !important;
+
+        border-radius: 7px !important;
+
+        font-weight: 600 !important;
+
+        box-shadow: 0 2px 5px rgba(22, 132, 91, 0.14);
+
+        transition: all 0.2s ease;
+    }
+
+    .editable-form.lead-lightning .btn-primary:hover {
+
+        background: var(--crm-primary-hover) !important;
+
+        border-color: var(--crm-primary-hover) !important;
+    }
+
+
+    /* ============================================================
+    11. LINKS
+    ============================================================ */
+
+
+
+
+    /* ============================================================
+    12. CHILD TABLE - MAIN CONTAINER
+    ============================================================ */
+
+    .editable-form.lead-lightning .form-grid {
+
+        background: var(--table-bg) !important;
+
+        border: 1px solid var(--table-border) !important;
+
+        border-radius: 10px !important;
+
+        overflow: hidden !important;
+
+        box-shadow: var(--crm-shadow);
+    }
+
+
+    /* Grid wrapper */
+
+    .editable-form.lead-lightning .grid-wrapper {
+
+        background: var(--table-bg) !important;
+
+        border-radius: 10px !important;
+    }
+
+
+    /* Grid body */
+
+    .editable-form.lead-lightning .grid-body {
+
+        background: var(--table-bg) !important;
+
+        border-color: var(--table-border) !important;
+    }
+
+
+    /* ============================================================
+    13. CHILD TABLE - HEADER
+    ============================================================ */
+
+    .editable-form.lead-lightning .grid-heading-row {
+
+        background: var(--table-header-bg) !important;
+
+        border-bottom: 1px solid var(--table-border-strong) !important;
+
+    }
+
+
+    /* Header cells */
+
+    .editable-form.lead-lightning
+    .grid-heading-row .grid-static-col,
+
+    .editable-form.lead-lightning
+    .grid-heading-row .static-area {
+
+        /* background: var(--table-header-bg) !important; */
+
+        color: var(--table-heading) !important;
+
+        font-size: 11px !important;
+
+        font-weight: 700 !important;
+
+        text-transform: uppercase;
+
+        letter-spacing: 0.4px;
+
+        /* padding: 12px 10px !important; */
+
+        border-right: 1px solid var(--table-border) !important;
+    }
+
+
+    /* ============================================================
+    14. CHILD TABLE - ROWS
+    ============================================================ */
+
+    .editable-form.lead-lightning .grid-row {
+
+        /* background: var(--table-row-bg) !important; */
+
+        color: var(--table-text) !important;
+
+        border-bottom: 1px solid var(--table-border) !important;
+
+        /* min-height: 45px !important; */
+
+        transition: background 0.18s ease;
+    }
+
+
+    /* Alternating rows */
+
+    .editable-form.lead-lightning
+    .grid-row:nth-child(even) {
+
+        background: var(--table-row-alt) !important;
+    }
+
+
+    /* Hover */
+
+    .editable-form.lead-lightning .grid-row:hover {
+
+        background: var(--table-hover) !important;
+    }
+
+
+    /* Selected row */
+
+    .editable-form.lead-lightning
+    .grid-row.grid-row-open,
+
+    .editable-form.lead-lightning
+    .grid-row.active-row {
+
+        background: var(--table-selected) !important;
+    }
+
+
+    /* ============================================================
+    15. CHILD TABLE - CELLS
+    ============================================================ */
+
+    .editable-form.lead-lightning
+    .grid-row .grid-static-col,
+
+    .editable-form.lead-lightning
+    .grid-row .data-row {
+
+        background: transparent !important;
+
+        color: var(--table-text) !important;
+
+        font-size: 12.5px !important;
+
+        font-weight: 500 !important;
+
+        /* padding: 10px 12px !important; */
+
+        border-right: 1px solid var(--table-border) !important;
+    }
+
+
+    /* ============================================================
+    16. CHILD TABLE - CHECKBOX & ROW INDEX
+    ============================================================ */
+
+    .editable-form.lead-lightning .row-index,
+
+    .editable-form.lead-lightning .grid-row-check {
+
+        background: var(--table-header-bg) !important;
+
+        color: var(--table-muted) !important;
+
+        border-color: var(--table-border) !important;
+    }
+
+
+    /* ============================================================
+    17. CHILD TABLE - INLINE INPUTS
+    ============================================================ */
+
+    .editable-form.lead-lightning
+    .grid-row .form-control,
+
+    .editable-form.lead-lightning
+    .grid-row input,
+
+    .editable-form.lead-lightning
+    .grid-row select,
+
+    .editable-form.lead-lightning
+    .grid-row textarea {
+
+        background: var(--table-input-bg) !important;
+
+        color: var(--table-text) !important;
+
+        border: 1px solid var(--table-border) !important;
+
+        border-radius: 5px !important;
+
+        font-size: 12px !important;
+
+        box-shadow: none !important;
+    }
+
+
+    /* Inline focus */
+
+    .editable-form.lead-lightning
+    .grid-row .form-control:focus,
+
+    .editable-form.lead-lightning
+    .grid-row input:focus {
+
+        border-color: var(--crm-primary) !important;
+
+        box-shadow: 0 0 0 2px var(--crm-focus) !important;
+    }
+
+
+    /* ============================================================
+    18. CHILD TABLE - ADD ROW
+    ============================================================ */
+
+    .editable-form.lead-lightning .grid-add-row {
+
+        background: var(--table-bg) !important;
+
+        border-top: 1px solid var(--table-border) !important;
+
+        /* padding: 11px !important; */
+    }
+
+
+    .editable-form.lead-lightning .grid-add-row .btn {
+
+        color: var(--crm-primary) !important;
+
+        background: transparent !important;
+
+        border: 1px solid var(--table-border-strong) !important;
+
+        border-radius: 6px !important;
+
+        font-size: 12px !important;
+
+        font-weight: 650 !important;
+
+        /* padding: 7px 14px !important; */
+
+        transition: all 0.2s ease;
+    }
+
+
+    .editable-form.lead-lightning .grid-add-row .btn:hover {
+
+        background: var(--crm-primary-soft) !important;
+
+        border-color: var(--crm-primary) !important;
+    }
+
+
+    /* ============================================================
+    19. CHILD TABLE - FOOTER
+    ============================================================ */
+
+    .editable-form.lead-lightning .grid-footer {
+
+        background: var(--table-header-bg) !important;
+
+        color: var(--table-muted) !important;
+
+        border-top: 1px solid var(--table-border) !important;
+
+        font-size: 11px !important;
+    }
+
+
+    /* ============================================================
+    20. CHILD TABLE - EMPTY STATE
+    ============================================================ */
+
+    .editable-form.lead-lightning .grid-empty {
+
+        background: var(--table-bg) !important;
+
+        color: var(--table-muted) !important;
+
+        padding: 25px !important;
+
+        font-size: 12px !important;
+    }
+
+
+    /* ============================================================
+    21. DARK THEME TABLE TEXT FIX
+    ============================================================ */
+
+    html[data-theme="dark"]
+    .editable-form.lead-lightning .grid-row,
+
+    html[data-theme="dark"]
+    .editable-form.lead-lightning .grid-heading-row,
+
+    html[data-theme="dark"]
+    .editable-form.lead-lightning .grid-body {
+
+        border-color: var(--table-border) !important;
+        
+    }
+
+
+    html[data-theme="dark"]
+    .editable-form.lead-lightning .grid-row .text-muted {
+
+        color: var(--table-muted) !important;
+    }
+
+
+    /* ============================================================
+    22. SECTION SEPARATORS
+    ============================================================ */
+
+    .editable-form.lead-lightning
+    .form-section + .form-section {
+
+        margin-top: 0 !important;
+    }
+
+
+    /* ============================================================
+    23. MOBILE RESPONSIVENESS
+    ============================================================ */
+
+    @media (max-width: 768px) {
+
+        .editable-form.lead-lightning .form-layout {
+            padding: 6px !important;
+        }
+
+        .editable-form.lead-lightning .form-section {
+
+            padding: 14px !important;
+
+            border-radius: 9px !important;
+        }
+
+        .editable-form.lead-lightning .form-column {
+
+            padding-left: 5px !important;
+
+            padding-right: 5px !important;
+        }
+
+        .editable-form.lead-lightning .form-grid {
+            overflow-x: auto !important;
+        }
+
+        .editable-form.lead-lightning .grid-heading-row,
+        .editable-form.lead-lightning .grid-row {
+            min-width: 650px;
+        }
+    }
+
+    /* ============================================================
+    PREMIUM CRM - OPPORTUNITY LIST VIEW
+    Version 2 - Enterprise Graphite Design
+    ONLY affects Opportunity List View
+    Does NOT affect forms or dashboard cards
+    ============================================================ */
+
+
+    /* ============================================================
+    01. LIGHT THEME
+    ============================================================ */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"] {
+
+        --list-bg: #ffffff;
+        --list-header: #f3f6f4;
+        --list-row: #ffffff;
+        --list-row-alt: #fafcfb;
+        --list-hover: #f0f6f2;
+
+        --list-text: #34443b;
+        --list-heading: #25372d;
+        --list-muted: #7b8980;
+
+        --list-border: #e8ede9;
+        --list-border-strong: #dce5df;
+
+        --list-input: #ffffff;
+        --list-input-text: #34443b;
+
+        --list-accent: #16845b;
+        --list-link: #2563a6;
+
+        --list-shadow: 0 2px 8px rgba(15, 23, 42, 0.025);
+    }
+
+
+    /* ============================================================
+    02. DARK THEME
+    ============================================================ */
+
+    html[data-theme="dark"]
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"] {
+
+        --list-bg: #111111;
+        --list-header: #202020;
+        --list-row: #141414;
+        --list-row-alt: #181818;
+        --list-hover: #242824;
+
+        --list-text: #e5e7e5;
+        --list-heading: #f5f5f5;
+        --list-muted: #999f9b;
+
+        --list-border: #292929;
+        --list-border-strong: #383838;
+
+        --list-input: #171717;
+        --list-input-text: #eeeeee;
+
+        --list-accent: #75bd98;
+        --list-link: #8ab4f8;
+
+        --list-shadow: 0 2px 10px rgba(0,0,0,0.2);
+    }
+
+
+    /* ============================================================
+    03. TABLE CONTAINER
+    ============================================================ */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-view {
+
+        background: var(--list-bg) !important;
+
+        border-radius: 10px !important;
+    }
+
+
+    /* ============================================================
+    04. TABLE HEADER
+    ============================================================ */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row-head {
+
+        background: var(--list-header) !important;
+
+        border-top: 1px solid var(--list-border) !important;
+
+        border-bottom: 1px solid var(--list-border-strong) !important;
+
+        min-height: 43px !important;
+
+        border-radius: 7px 7px 0 0 !important;
+    }
+
+
+    /* Header columns */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row-head .list-row-col {
+
+        background: var(--list-header) !important;
+
+        color: var(--list-heading) !important;
+
+        font-size: 11px !important;
+
+        font-weight: 700 !important;
+
+        text-transform: uppercase;
+
+        letter-spacing: 0.45px;
+
+        padding-top: 13px !important;
+        padding-bottom: 13px !important;
+    }
+
+
+    /* Header checkbox */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row-head input[type="checkbox"] {
+
+        accent-color: var(--list-accent);
+    }
+
+
+    /* ============================================================
+    05. TABLE ROWS
+    ============================================================ */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row-container {
+
+        background: var(--list-row) !important;
+
+        border-bottom: 1px solid var(--list-border) !important;
+
+        transition: background 0.18s ease;
+    }
+
+
+    /* Alternating rows */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row-container:nth-child(even) {
+
+        background: var(--list-row-alt) !important;
+    }
+
+
+    /* Actual row */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row {
+
+        background: transparent !important;
+
+        min-height: 49px !important;
+    }
+
+
+    /* Hover */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row-container:hover {
+
+        background: var(--list-hover) !important;
+    }
+
+
+    /* ============================================================
+    06. TABLE CELL TYPOGRAPHY
+    ============================================================ */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .list-row-col {
+
+        color: var(--list-text) !important;
+
+        font-size: 12.5px !important;
+
+        font-weight: 500 !important;
+
+        padding-top: 12px !important;
+        padding-bottom: 12px !important;
+    }
+
+
+    /* Subject / Opportunity title */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .list-subject {
+
+        font-size: 13px !important;
+
+        font-weight: 600 !important;
+    }
+
+
+    /* Links */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row a {
+
+        color: var(--list-link) !important;
+
+        text-decoration: none !important;
+
+        transition: color 0.2s ease;
+    }
+
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row a:hover {
+
+        color: var(--list-accent) !important;
+    }
+
+
+    /* Muted text */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .text-muted {
+
+        color: var(--list-muted) !important;
+    }
+
+
+    /* ============================================================
+    07. FILTER INPUTS
+    ============================================================ */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .filter-section input,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .filter-section select,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .filter-section .form-control {
+
+        background: var(--list-input) !important;
+
+        color: var(--list-input-text) !important;
+
+        border: 1px solid var(--list-border-strong) !important;
+
+        border-radius: 7px !important;
+
+        min-height: 37px !important;
+
+        font-size: 12px !important;
+
+        box-shadow: none !important;
+    }
+
+
+    /* Filter focus */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .filter-section input:focus,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .filter-section select:focus {
+
+        border-color: var(--list-accent) !important;
+
+        box-shadow: 0 0 0 2px rgba(22,132,91,0.10) !important;
+    }
+
+
+    /* Filter placeholders */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .filter-section input::placeholder {
+
+        color: var(--list-muted) !important;
+
+        opacity: 0.8;
+    }
+
+
+    /* ============================================================
+    08. CHECKBOXES
+    ============================================================ */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row input[type="checkbox"],
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row-head input[type="checkbox"] {
+
+        accent-color: var(--list-accent);
+
+        cursor: pointer;
+    }
+
+
+    /* ============================================================
+    09. STATUS INDICATORS
+    ============================================================ */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .indicator-pill {
+
+        border-radius: 5px !important;
+
+        font-size: 11px !important;
+
+        font-weight: 650 !important;
+
+        padding: 4px 9px !important;
+    }
+
+
+    /* ============================================================
+    10. PROBABILITY / PROGRESS BAR
+    ============================================================ */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .progress {
+
+        background: var(--list-border-strong) !important;
+
+        border-radius: 20px !important;
+
+        overflow: hidden;
+    }
+
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .progress-bar {
+
+        border-radius: 20px !important;
+    }
+
+
+    /* ============================================================
+    11. TABLE ACTIONS
+    ============================================================ */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .list-row-col .btn,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .list-row-col button {
+
+        border-radius: 5px !important;
+
+        box-shadow: none !important;
+    }
+
+
+    /* ============================================================
+    12. PAGINATION
+    ============================================================ */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-paging-area {
+
+        background: var(--list-bg) !important;
+
+        color: var(--list-muted) !important;
+
+        border-top: 1px solid var(--list-border) !important;
+
+        padding: 12px !important;
+    }
+
+
+    /* ============================================================
+    13. SCROLLBAR
+    ============================================================ */
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-view ::-webkit-scrollbar {
+
+        height: 7px;
+        width: 7px;
+    }
+
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-view ::-webkit-scrollbar-thumb {
+
+        background: var(--list-border-strong);
+
+        border-radius: 10px;
+    }
+
+
+    /* ============================================================
+    14. DARK THEME ADDITIONAL FIXES
+    ============================================================ */
+
+    html[data-theme="dark"]
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row-container,
+
+    html[data-theme="dark"]
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row {
+
+        background-color: var(--list-row) !important;
+    }
+
+
+    html[data-theme="dark"]
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row-container:nth-child(even) {
+
+        background-color: var(--list-row-alt) !important;
+    }
+
+
+    html[data-theme="dark"]
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row-container:hover {
+
+        background-color: var(--list-hover) !important;
+    }
+
+
+    /* ============================================================
+    15. RESPONSIVE
+    ============================================================ */
+
+    @media (max-width: 768px) {
+
+        .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+        .list-row .list-row-col {
+
+            font-size: 11px !important;
+        }
+
+        .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+        .list-row {
+
+            min-height: 44px !important;
+        }
+
+    }
+    /* =====================================================
+    OPPORTUNITY LIST - REMOVE BLUE LINK COLORS
+    ===================================================== */
+
+    /* Normal state */
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row a,
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row a .ellipsis {
+
+        color: var(--list-text) !important;
+
+        text-decoration: none !important;
+    }
+
+    /* Hover state */
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row a:hover,
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row a:hover .ellipsis {
+
+        color: var(--list-heading) !important;
+
+        text-decoration: none !important;
+    }
+
+    /* Dark theme */
+    html[data-theme="dark"]
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row a {
+
+        color: #e5e7e5 !important;
+    }
+
+    html[data-theme="dark"]
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row a:hover {
+
+        color: #ffffff !important;
+    }
+
+    /* =====================================================
+    OPPORTUNITY LIST - NORMALIZE FIELD TEXT COLORS
+    Targets actual Frappe List View DOM
+    ===================================================== */
+
+    /* Opportunity title and normal data fields */
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .list-subject,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .custom_service_vertical,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .region,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .opportunity_amount,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .name {
+
+        color: var(--list-text) !important;
+        font-weight: 500 !important;
+    }
+
+    /* Nested links and text */
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .list-subject a,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .custom_service_vertical a,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .region a,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .opportunity_amount a,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .name a {
+
+        color: inherit !important;
+        text-decoration: none !important;
+    }
+
+    /* Hover only */
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .list-subject:hover,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .custom_service_vertical:hover,
+
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .region:hover {
+
+        color: var(--list-accent) !important;
+    }
+
+    /* Dark theme */
+    html[data-theme="dark"]
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .list-subject,
+
+    html[data-theme="dark"]
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .custom_service_vertical,
+
+    html[data-theme="dark"]
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .region,
+
+    html[data-theme="dark"]
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .opportunity_amount,
+
+    html[data-theme="dark"]
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .name {
+
+        color: #e5e7e5 !important;
+    }
+
+    /* Preserve status badge colors */
+    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .list-row .indicator-pill {
+
+        color: inherit !important;
+    }

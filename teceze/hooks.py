@@ -1,3 +1,5 @@
+from teceze.api import policy_gate_hooks as _policy_gate
+
 app_name = "teceze"
 app_title = "Teceze"
 app_publisher = "Teceze Consultancy Pvt. Ltd."
@@ -63,10 +65,12 @@ app_license = "mit"
 
 app_include_css = [
     "/assets/teceze/css/custom.css",
-    # _policy_gate_asset("css/policy_gate.css"),
+    *_policy_gate.APP_INCLUDE_CSS, # styles for the policies screen
+     "/assets/teceze/css/lead_lightning.css"
 ]
 
-# app_include_js = [_policy_gate_asset("js/policy_gate.js")]
+# Script for the policies screen (shows it and stops users from leaving it)
+app_include_js = [*_policy_gate.APP_INCLUDE_JS]
 
 override_whitelisted_methods = {
     "erpnext.crm.doctype.lead.lead.make_quotation":
@@ -89,15 +93,26 @@ doctype_js = {
     # "Job Requisition" : ["public/js/job_requisition.js"],
     # "Job Opening": ["public/js/job_opening.js"],
     # "Job Applicant": ["public/js/job_applicant.js"],
+    # "Ats Score Configuration": ["public/js/ats_score_configuration.js"],
     # "Interview": ["public/js/interview.js"],
+    # "Job Offer": ["public/js/job_offer.js"],
+    # "Offer Request": ["public/js/offer_request.js"],
+    "Employee Separation": ["public/js/employee_separation.js"],
 
     
 
 }
 doctype_list_js = {
-	 "Attendance Request" : ["public/js/attendance_request_list.js"],
-     "Lead" : ["public/js/lead_list.js"],
-     "Opportunity":["public/js/opportunity_list.js"],
+	"Attendance Request" : ["public/js/attendance_request_list.js"],
+    "Lead" : ["public/js/lead_list.js"],
+    "Opportunity":["public/js/opportunity_list.js"],
+    # "Job Applicant":["public/js/job_applicant_list.js"],
+    # "Job Requisition": ["public/js/job_requisition_list.js"],
+    # "Job Opening": ["public/js/job_opening_list.js"],
+    "Shift Request":["public/js/shift_request_list.js"],
+    "Shift Request":["public/js/shift_request_list.js"],
+    #  "Sales Order":["public/js/sales_order.js"],
+
 }
 
 doc_events = {
@@ -111,19 +126,21 @@ doc_events = {
     "Leave Ledger Entry": {
         "after_insert": ["teceze.teceze.overrides.leave_ledger_entry.after_insert"],
     },
-	"Sales Order": {
-    "on_submit": ["teceze.procurement.doctype.procurement_request.procurement_request.update_sales_order"]
-	},
+	# "Sales Order": {
+    # "on_submit": ["teceze.procurement.doctype.procurement_request.procurement_request.update_sales_order"]
+	# },
 	
 	"Attendance Request": {
         "validate": ["teceze.api.attendance_regularization.validate_regularization_limit"],
         "on_submit": ["teceze.api.attendance_regularization.update_attendance_working_hours"]
     },
 
-	"Job Offer":{
-		"validate":"teceze.teceze.overrides.job_offer.validate",
-		"on_submit": "teceze.teceze.overrides.job_offer.send_offer_email"
-	},
+	# "Job Offer":{
+	# 	"validate":"teceze.teceze.overrides.job_offer.validate",
+	# 	"on_submit": "teceze.teceze.overrides.job_offer.send_offer_email",
+    #     "on_change": "teceze.teceze.overrides.job_offer.sync_job_applicant_status"
+
+	# },
 	"Salary Structure Assignment": {
         "validate": ["teceze.teceze.overrides.salary_assignment.validate"]
     },
@@ -132,9 +149,9 @@ doc_events = {
     },
     "Shift Request": {
     	"before_submit": "teceze.teceze.overrides.shift_request.before_submit",
-        "on_submit": "teceze.teceze.overrides.shift_request.on_submit",
         "validate": "teceze.teceze.overrides.shift_request.validate",
-        "on_cancel": "teceze.teceze.overrides.shift_request.on_cancel",
+        "on_submit": "teceze.teceze.overrides.shift_request.recalculate_shift_request_attendance",
+       
 	},
     "Opportunity": {
         "validate": "teceze.api.clarification.validate_opportunity_clarifications",
@@ -151,30 +168,91 @@ doc_events = {
 		"before_insert": "teceze.teceze.overrides.file_validation.validate_uploaded_file",
 	},
     # "Job Opening": {
-    #     "validate": "teceze.teceze.overrides.job_opening.validate_job_opening_status",
     #     "on_update": "teceze.teceze.overrides.job_requisition.update_job_requisition_owner"
     # },
     # "Job Requisition": {
     #     "on_update": "teceze.teceze.overrides.job_requisition.create_job_opening"
     # },
     # "Job Applicant": {
-    #     "validate": "teceze.teceze.overrides.job_applicant.validate_job_applicant"
+    #     "validate": "teceze.teceze.overrides.job_applicant.validate_job_applicant",
+    #      "on_update": "teceze.support_documents.service.on_job_applicant_update",
+    #     "after_insert": "teceze.teceze.overrides.job_applicant.auto_associate_job_applicant"
+    # },
+    # "Ats Score Configuration": {
+    # "validate": "teceze.teceze.overrides.screening_configuration.validate_screening_criteria"
+    # },
+    # "Support Documents": {
+    # "validate": "teceze.support_documents.service.validate_support_documents",
+    # "on_update": "teceze.support_documents.service.on_support_documents_update"
     # },
     # "Interview":{
-    #     "on_change": "teceze.teceze.overrides.interview.update_job_applicant_status",
-    #     "validate": "teceze.teceze.overrides.interview.validate_interview"
+    #     "on_update": [
+    #         "teceze.teceze.overrides.interview.update_job_applicant_status",
+    #         "teceze.teceze.overrides.interview.update_teams_for_interview",
+    #     ],
+    #     "validate": "teceze.teceze.overrides.interview.validate_interview",
+    #     "after_insert": "teceze.teceze.overrides.interview.create_teams_for_interview",
+    #     # "on_update": "teceze.teceze.overrides.interview.update_teams_for_interview",
+    #     # "on_trash": "teceze.teceze.overrides.interview.cancel_teams_on_delete",
     # },
     #  "Offer Request": {
     #     "on_update": "teceze.teceze.overrides.offer_request.sync_job_applicant_status"
     # },
-   
-   
+    # "E-Sign Request": {
+    #     "on_change": "teceze.esign.esign.sync_job_offer_status"
+    # },
+    "Employee Separation": {
+        "validate": [
+            "teceze.teceze.overrides.employee_separation.fetch_reporting_manager_email",
+            "teceze.teceze.overrides.employee_separation.calculate_last_working_date",
+            "teceze.teceze.overrides.employee_separation.validate_own_resignation",
+            "teceze.teceze.overrides.employee_separation.validate_duplicate_resignation",
+            "teceze.teceze.overrides.employee_separation.track_resignation_submission",
+            "teceze.teceze.overrides.employee_separation.validate_reporting_manager_exists",
+            "teceze.teceze.overrides.employee_separation.prevent_self_approval",
+            "teceze.teceze.overrides.employee_separation.validate_reporting_manager_fields",
+            "teceze.teceze.overrides.employee_separation.validate_hr_fields",
+            "teceze.teceze.overrides.employee_separation.validate_exit_interview_submission",
+            "teceze.teceze.overrides.employee_separation.validate_final_closure_fields",
+            "teceze.teceze.overrides.employee_separation.validate_field_access",
+            "teceze.teceze.overrides.employee_separation.validate_department_clearances_completed",
+            "teceze.teceze.overrides.employee_separation.set_team_emails",
+            "teceze.teceze.overrides.employee_separation.track_state_history",
+        ],
+        "on_update": [
+            "teceze.teceze.overrides.employee_separation.create_department_clearances",
+        ],
+        "on_trash": "teceze.teceze.overrides.employee_separation.delete_separation_clearances",
+    },
+    "IT Clearance": {
+        "validate": [
+            "teceze.teceze.overrides.employee_separation.set_team_emails",
+        ],
+         "on_update": ["teceze.teceze.overrides.employee_separation.track_clearance_completion"
+        ],
+        "after_insert":["teceze.teceze.overrides.employee_separation.link_clearance_to_separation"],
+    },
+    "Finance Clearance": {
+        "validate": ["teceze.teceze.overrides.employee_separation.set_team_emails",
+                     "teceze.teceze.overrides.employee_separation.prevent_completed_clearance_edit",
+        ],
+        "on_update": ["teceze.teceze.overrides.employee_separation.track_clearance_completion"
+        ],
+        "after_insert": ["teceze.teceze.overrides.employee_separation.link_clearance_to_separation"],
+    },
+
+    "Lead": {
+            "validate": ["teceze.teceze.overrides.lead.validate"],
+        },
 }
 override_doctype_class = {
     "Shift Request": "teceze.teceze.overrides.shift_request.CustomShiftRequest",
     "Leave Encashment": "teceze.teceze.overrides.leave_encashment.CustomLeaveEncashment",
         "Opportunity": "teceze.teceze.overrides.opportunity.CustomOpportunity",
-    # "Job Opening": "teceze.teceze.overrides.job_opening.CustomJobOpening",
+        # "Job Opening": "teceze.teceze.overrides.job_opening.CustomJobOpening",
+        "Lead": "teceze.teceze.overrides.lead.CustomLead",
+
+
 
 }
 
@@ -282,9 +360,10 @@ permission_query_conditions = {
     "FSO Engineer Alignment": "teceze.dispatch_model.doctype.fso_engineer_alignment.fso_engineer_alignment.get_engineer_permission_query",
     "Activity And Sign-Off": "teceze.dispatch_model.doctype.activity_and_sign_off.activity_and_sign_off.get_sign_off_permission_query",
     "Dispatch Payment Request": "teceze.dispatch_model.doctype.dispatch_payment_request.dispatch_payment_request.get_payment_permission_query",
-        "User": "teceze.teceze.overrides.user.get_user_permission_query_conditions",
-
-
+     "User": "teceze.teceze.overrides.user.get_user_permission_query_conditions",
+    "Employee Separation":"teceze.teceze.overrides.employee_separation.get_permission_query_conditions",
+    "IT Clearance": "teceze.teceze.doctype.it_clearance.it_clearance.get_it_clearance_permission_query",
+    "Finance Clearance": "teceze.teceze.doctype.finance_clearance.finance_clearance.get_finance_clearance_permission_query",
     }   
 
 
@@ -294,8 +373,9 @@ permission_query_conditions = {
 has_permission = {
     # "User": "teceze.teceze.overrides.permission.user_has_permission",
      "Lead": "teceze.teceze.overrides.sales_permissions.lead_has_permission",
-
-}
+     "Employee Separation": "teceze.teceze.overrides.employee_separation.has_employee_separation_permission",
+     
+     }
 
 # Document Events
 # ---------------
@@ -406,7 +486,7 @@ override_whitelisted_methods = {
 # ----------------
 before_request = [
     "teceze.teceze.overrides.file_validation.validate_upload_request",
-    # "teceze.api.policy_acceptance.enforce_policy_lock",
+     *_policy_gate.BEFORE_REQUEST,  # blocks the app if a user hasn't agreed after the allowed time
 ]
 # before_request = ["teceze.utils.before_request"]
 # after_request = ["teceze.utils.after_request"]
@@ -473,20 +553,41 @@ fixtures = [
 	# "filters": [{"is_standard":0}]
 	# # },
    	"Custom Field",
-   	# "Property Setter",
-	# "Workflow",
-   	# "Workflow Action Master",
-   	# "Workflow State",
-   	# "Role",
-   	# "Workspace",
-	# "Print Format",
+   	"Property Setter",
+	"Workflow",
+   	"Workflow Action Master",
+   	"Workflow State",
+   	"Role",
+   	"Workspace",
+	"Print Format",
    	"Custom DocPerm",
    	# "Report",
 	# "Number Card",
 	# "Web Form",
     # "Web Page",
-	# "Desktop Icon",
-	# "Workspace Sidebar",
+	"Desktop Icon",
+	"Workspace Sidebar",
 ]
 
 
+
+
+# ---------------------------------------------------------------------------
+# VAPT fixes (Pottu.ai report, High/Medium) -- see teceze/security.py
+# ---------------------------------------------------------------------------
+override_whitelisted_methods.update({
+    "frappe_s3_attachment.controller.generate_file": "teceze.security.generate_file",          # 6.2 / 6.5
+    "frappe.core.doctype.user.user.update_password": "teceze.security.update_password",        # 6.7
+    "frappe.website.doctype.web_form.web_form.accept": "teceze.security.web_form_accept",      # 6.6
+})
+has_permission["Workspace Sidebar"] = "teceze.security.workspace_sidebar_permission"           # 6.1
+doc_events.setdefault("Workspace Sidebar", {}).update({
+    "validate": "teceze.security.guard_workspace_sidebar",                                      # 6.1
+})
+doc_events.setdefault("File", {})["on_trash"] = "teceze.security.delete_s3_object"              # 6.5
+doc_events.setdefault("User", {}).update({
+    "on_update": [
+        "teceze.security.cleanup_old_user_image",
+        "teceze.api.user_profile.sync_employee_image"
+    ]
+})   

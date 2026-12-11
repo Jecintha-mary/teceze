@@ -1,4 +1,5 @@
 import frappe
+from teceze.security import check_password_rate_limit, record_password_failure, clear_password_failures  # VAPT 6.7
 from frappe.utils.password import check_password, update_password
 
 
@@ -53,6 +54,27 @@ def get_user_profile():
         }
 
 
+def sync_employee_image(doc, method=None):
+    if not doc.user_image:
+        image = ""
+    else:
+        image = doc.user_image
+
+    employees = frappe.get_all(
+        "Employee",
+        filters={"user_id": doc.name},
+        pluck="name"
+    )
+
+    for employee in employees:
+        frappe.db.set_value(
+            "Employee",
+            employee,
+            "image",
+            image,
+            update_modified=False
+        )
+
 @frappe.whitelist()
 def change_password(currentPassword, newPassword):
     try:
@@ -66,9 +88,15 @@ def change_password(currentPassword, newPassword):
             }
 
         user = frappe.session.user
+        check_password_rate_limit(user)  # VAPT 6.7
 
         # Verify current password
-        check_password(user, currentPassword)
+        try:
+            check_password(user, currentPassword)
+        except frappe.AuthenticationError:
+            record_password_failure(user)
+            raise
+        clear_password_failures(user)
 
         # Update password
         update_password(user, newPassword)
@@ -80,6 +108,14 @@ def change_password(currentPassword, newPassword):
             "data": None,
             "statusCode": 200,
             "message": "Request processed successfully"
+        }
+
+    except frappe.TooManyRequestsError:
+        return {
+            "success": False,
+            "data": None,
+            "statusCode": 429,
+            "message": "Too many failed attempts. Please try again in 15 minutes."
         }
 
     except frappe.AuthenticationError:

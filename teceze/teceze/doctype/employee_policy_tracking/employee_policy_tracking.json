@@ -1,0 +1,95 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "creation": "2026-11-27 15:55:02.686808",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "employee",
+  "policy_and_agreement",
+  "column_break_umti",
+  "viewed_time",
+  "agree_time",
+  "is_agree",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "reqd": 1
+  },
+  {
+   "fieldname": "policy_and_agreement",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Policy and Agreement",
+   "options": "Policy and agreement",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_umti",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "viewed_time",
+   "fieldtype": "Datetime",
+   "label": "Viewed Time"
+  },
+  {
+   "fieldname": "agree_time",
+   "fieldtype": "Datetime",
+   "label": "Agree Time "
+  },
+  {
+   "default": "0",
+   "fieldname": "is_agree",
+   "fieldtype": "Check",
+   "label": "Is Agree"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Employee Policy Tracking",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-27 17:36:19.884394",
+ "modified_by": "Administrator",
+ "module": "Teceze",
+ "name": "Employee Policy Tracking",
+ "naming_rule": "By script",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

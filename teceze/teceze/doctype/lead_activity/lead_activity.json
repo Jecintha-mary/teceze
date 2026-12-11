@@ -13,7 +13,28 @@
   "activity_date",
   "follow_up_date",
   "is_follow_completed",
-  "is_followup"
+  "is_followup",
+  "calls_section",
+  "call_duration_minutes",
+  "call_outcome",
+  "call_notes",
+  "check",
+  "message_section",
+  "message_channel",
+  "message_content",
+  "email_section",
+  "email_subject",
+  "meeting_section",
+  "meeting_date_time",
+  "meeting_mode",
+  "meeting_notes",
+  "meeting_mom",
+  "proposal_section",
+  "proposal_reference",
+  "visit_location_section",
+  "visit_location",
+  "visit_outcome",
+  "visit_notes"
  ],
  "fields": [
   {
@@ -56,13 +77,135 @@
    "fieldname": "is_followup",
    "fieldtype": "Check",
    "label": "is_followup"
+  },
+  {
+   "fieldname": "calls_section",
+   "fieldtype": "Section Break",
+   "label": "Calls"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Call'",
+   "fieldname": "call_duration_minutes",
+   "fieldtype": "Int",
+   "label": "Call Duration (Minutes)"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Call'",
+   "fieldname": "call_outcome",
+   "fieldtype": "Select",
+   "label": "Call Outcome",
+   "options": "Connected\nNo Answer\nBusy\nInterested\nNot Interested\nCallback Required"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Call'",
+   "fieldname": "call_notes",
+   "fieldtype": "Small Text",
+   "label": "Call Notes"
+  },
+  {
+   "fieldname": "message_section",
+   "fieldtype": "Section Break",
+   "label": "Message"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Message'",
+   "fieldname": "message_channel",
+   "fieldtype": "Select",
+   "label": "Message Channel",
+   "options": "\nWhatsApp\nSMS\nLinkedIn\nOther"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Message'",
+   "fieldname": "message_content",
+   "fieldtype": "Small Text",
+   "label": "Message Content"
+  },
+  {
+   "fieldname": "email_section",
+   "fieldtype": "Section Break",
+   "label": "Email"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Email'",
+   "fieldname": "email_subject",
+   "fieldtype": "Data",
+   "label": "Email Subject"
+  },
+  {
+   "fieldname": "meeting_section",
+   "fieldtype": "Section Break",
+   "label": "Meeting"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Meeting'",
+   "fieldname": "meeting_date_time",
+   "fieldtype": "Datetime",
+   "label": "Meeting Date Time"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Meeting'",
+   "fieldname": "meeting_mode",
+   "fieldtype": "Select",
+   "label": "Meeting Mode",
+   "options": "\nIn person\nMeet\nOnsite\nPhone"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Meeting'",
+   "fieldname": "meeting_notes",
+   "fieldtype": "Small Text",
+   "label": "Meeting Notes"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Meeting'",
+   "fieldname": "meeting_mom",
+   "fieldtype": "Attach",
+   "label": "Meeting MOM"
+  },
+  {
+   "fieldname": "proposal_section",
+   "fieldtype": "Section Break",
+   "label": "Proposal"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Proposal'",
+   "fieldname": "proposal_reference",
+   "fieldtype": "Data",
+   "label": "Proposal Reference"
+  },
+  {
+   "fieldname": "visit_location_section",
+   "fieldtype": "Section Break",
+   "label": "Visit Location"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Visit'",
+   "fieldname": "visit_location",
+   "fieldtype": "Data",
+   "label": "Visit Location"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Visit'",
+   "fieldname": "visit_outcome",
+   "fieldtype": "Small Text",
+   "label": "Visit Outcome"
+  },
+  {
+   "depends_on": "doc.activity_type == 'Visit'",
+   "fieldname": "visit_notes",
+   "fieldtype": "Small Text",
+   "label": "Visit Notes"
+  },
+  {
+   "fieldname": "check",
+   "fieldtype": "Data",
+   "label": "Check"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-09-24 19:43:06.311675",
+ "modified": "2026-12-08 18:24:58.494002",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Lead Activity",

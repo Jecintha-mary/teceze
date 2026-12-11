@@ -8,6 +8,395 @@ frappe.pages['client-hierarchy'].on_page_load = function (wrapper) {
     new ClientHierarchy(wrapper, page);
 };
 
+/* ====================================================================== */
+/* Constants                                                               */
+/* ====================================================================== */
+
+const CH_UNASSIGNED = {
+    company: 'Unassigned Company',
+    region: 'Unassigned Region',
+    vertical: 'Unassigned Vertical',
+    qualification: 'Unqualified'
+};
+
+// 'Unassigned' is what the API sends for leads without any Service Vertical
+const CH_UNASSIGNED_VERTICALS = [CH_UNASSIGNED.vertical, 'Unassigned'];
+
+const CH_SEP = '\u0001';
+
+/* ====================================================================== */
+/* LeadDragManager                                                         */
+/*                                                                         */
+/* Generic, dependency-free drag-to-reorder for the rows of ONE list.      */
+/*  - starts only from a handle (.ch-drag-handle)                          */
+/*  - rows never leave their list (.ch-rank-list) => a lead can never be   */
+/*    dropped into another group                                           */
+/*  - rows are moved with CSS transforms while dragging (no DOM churn);    */
+/*    the DOM is changed ONCE, on drop, then FLIP-animated                 */
+/*  - pointer events => mouse, pen and touch; keyboard: Arrow Up / Down    */
+/*                                                                         */
+/*  Cost per frame: O(log R) (binary search over cached row centres).      */
+/*  Layout writes happen only when the target index changes: O(R).         */
+/* ====================================================================== */
+
+class LeadDragManager {
+    constructor(root, options = {}) {
+        this.root = root;
+        this.opts = Object.assign({
+            rowSelector: '.ch-lead-row',
+            listSelector: '.ch-rank-list',
+            handleSelector: '.ch-drag-handle',
+            getScale: () => 1,
+            isBusy: () => false,
+            onDrop: () => {}
+        }, options);
+
+        this.state = null;
+        this.suppressClickUntil = 0;
+
+        this._down = e => this.onPointerDown(e);
+        this._move = e => { if (this.state) this.state.lastY = e.clientY; };
+        this._up = () => this.finish(true);
+        this._cancel = () => this.finish(false);
+        this._docKey = e => { if (e.key === 'Escape' && this.state) this.finish(false); };
+        this._key = e => this.onKeyDown(e);
+
+        root.addEventListener('pointerdown', this._down);
+        root.addEventListener('keydown', this._key);
+    }
+
+    destroy() {
+        this.abort();
+        this.root.removeEventListener('pointerdown', this._down);
+        this.root.removeEventListener('keydown', this._key);
+    }
+
+    /** True for a short moment after a drag, so the row's click (open Lead) is ignored. */
+    shouldSuppressClick() {
+        return performance.now() < this.suppressClickUntil;
+    }
+
+    getRows(list) {
+        return Array.from(list.children).filter(el => el.matches(this.opts.rowSelector));
+    }
+
+    /* -------------------------- pointer drag -------------------------- */
+
+    onPointerDown(e) {
+        const handle = e.target.closest && e.target.closest(this.opts.handleSelector);
+        if (!handle || handle.classList.contains('is-disabled')) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (this.state || this.opts.isBusy()) return;
+
+        const row = handle.closest(this.opts.rowSelector);
+        const list = row && row.closest(this.opts.listSelector);
+        if (!list) return;
+
+        e.preventDefault();
+        this.begin(list, row, e.clientY);
+    }
+
+    begin(list, row, clientY) {
+        const rows = this.getRows(list);
+        const rects = rows.map(r => r.getBoundingClientRect());
+        const fromIndex = rows.indexOf(row);
+        const listRect = list.getBoundingClientRect();
+        const scale = this.opts.getScale() || 1;
+
+        const slot = document.createElement('div');
+        slot.className = 'ch-drop-slot';
+        slot.style.left = ((rects[fromIndex].left - listRect.left) / scale) + 'px';
+        slot.style.width = (rects[fromIndex].width / scale) + 'px';
+        slot.style.height = (rects[fromIndex].height / scale) + 'px';
+        slot.style.top = ((rects[fromIndex].top - listRect.top) / scale) + 'px';
+        list.appendChild(slot);
+
+        this.state = {
+            list, row, rows, rects, slot, scale,
+            originalRows: rows.slice(),
+            centers: rects.map(r => r.top + r.height / 2),
+            gap: rows.length > 1 ? rects[1].top - rects[0].bottom : 0,
+            shifts: new Array(rows.length).fill(0),
+            fromIndex,
+            toIndex: fromIndex,
+            startY: clientY,
+            lastY: clientY,
+            lastDy: null,
+            listTop0: listRect.top,
+            scroller: this.findScroller(list),
+            raf: 0
+        };
+
+        list.classList.add('is-sorting');
+        row.classList.add('is-dragging');
+        document.body.classList.add('ch-dragging');
+
+        document.addEventListener('pointermove', this._move);
+        document.addEventListener('pointerup', this._up);
+        document.addEventListener('pointercancel', this._cancel);
+        document.addEventListener('keydown', this._docKey);
+
+        this.tick();
+    }
+
+    tick() {
+        const s = this.state;
+        if (!s) return;
+
+        this.autoScroll(s);
+        this.update(s);
+
+        s.raf = requestAnimationFrame(() => this.tick());
+    }
+
+    update(s) {
+        const listTop = s.list.getBoundingClientRect().top;
+
+        // pointer movement expressed in list coordinates (includes scrolling)
+        const dy = (s.lastY - s.startY) + (s.listTop0 - listTop);
+        if (dy === s.lastDy) return;
+        s.lastDy = dy;
+
+        s.row.style.transform = `translateY(${dy / s.scale}px)`;
+
+        // How many rows have their centre above the dragged row's centre?
+        // (binary search - centres are ascending)
+        const center = s.centers[s.fromIndex] + dy;
+        let lo = 0, hi = s.centers.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (s.centers[mid] < center) lo = mid + 1; else hi = mid;
+        }
+        const to = lo - (s.centers[s.fromIndex] < center ? 1 : 0);
+
+        if (to !== s.toIndex || !s.laidOut) {
+            s.toIndex = to;
+            s.laidOut = true;
+            this.layout(s);
+        }
+    }
+
+    // Shifts the rows between fromIndex and toIndex and moves the drop slot.
+    layout(s) {
+        const order = s.rows.map((_, k) => k).filter(k => k !== s.fromIndex);
+        order.splice(s.toIndex, 0, s.fromIndex);
+
+        let cursor = s.rects[0].top;
+
+        order.forEach(k => {
+            if (k === s.fromIndex) {
+                s.slot.style.top = ((cursor - s.listTop0) / s.scale) + 'px';
+            } else {
+                const shift = cursor - s.rects[k].top;
+                if (Math.abs(shift - s.shifts[k]) > 0.01) {
+                    s.rows[k].style.transform = Math.abs(shift) > 0.01
+                        ? `translateY(${shift / s.scale}px)` : '';
+                    s.shifts[k] = shift;
+                }
+            }
+            cursor += s.rects[k].height + s.gap;
+        });
+    }
+
+    autoScroll(s) {
+        const edge = 70;
+        const max = 18;
+        const scroller = s.scroller;
+
+        let top, bottom;
+        if (scroller === window) {
+            top = 0;
+            bottom = window.innerHeight;
+        } else {
+            const r = scroller.getBoundingClientRect();
+            top = Math.max(r.top, 0);
+            bottom = Math.min(r.bottom, window.innerHeight);
+        }
+
+        let speed = 0;
+        if (s.lastY < top + edge) {
+            speed = -max * (1 - Math.max(0, s.lastY - top) / edge);
+        } else if (s.lastY > bottom - edge) {
+            speed = max * (1 - Math.max(0, bottom - s.lastY) / edge);
+        }
+
+        if (!speed) return;
+
+        if (scroller === window) window.scrollBy(0, speed);
+        else scroller.scrollTop += speed;
+
+        s.lastDy = null; // force re-evaluation after scrolling
+    }
+
+    findScroller(el) {
+        let node = el.parentElement;
+        while (node && node !== document.body) {
+            const overflowY = getComputedStyle(node).overflowY;
+            if ((overflowY === 'auto' || overflowY === 'scroll') &&
+                node.scrollHeight > node.clientHeight + 1) {
+                return node;
+            }
+            node = node.parentElement;
+        }
+        return window;
+    }
+
+    finish(commit) {
+        const s = this.state;
+        if (!s) return;
+
+        this.detach(s);
+        this.suppressClickUntil = performance.now() + 350;
+
+        const changed = commit && s.toIndex !== s.fromIndex;
+
+        // FIRST: where every row is right now (transforms included)
+        const first = s.rows.map(r => r.getBoundingClientRect());
+
+        s.list.classList.remove('is-sorting');
+        s.row.classList.remove('is-dragging');
+        document.body.classList.remove('ch-dragging');
+        s.slot.remove();
+
+        s.rows.forEach(r => {
+            r.style.transition = 'none';
+            r.style.transform = '';
+        });
+
+        // The ONLY DOM mutation of a drag
+        if (changed) {
+            const others = s.rows.filter(r => r !== s.row);
+            s.list.insertBefore(s.row, others[s.toIndex] || null);
+        }
+
+        // LAST + INVERT + PLAY
+        this.flip(s.rows, first, s.scale);
+
+        this.state = null;
+
+        if (changed) {
+            const now = this.getRows(s.list);
+            const index = now.indexOf(s.row);
+
+            const toTop = index === 0;
+            this.opts.onDrop({
+                list: s.list,
+                row: s.row,
+                originalRows: s.originalRows,
+                targetRow: toTop ? now[1] : now[index - 1],
+                position: toTop ? 'before' : 'after'
+            });
+        }
+    }
+
+    // Stop listeners / animation without committing anything (used on re-render).
+    abort() {
+        const s = this.state;
+        if (!s) return;
+
+        this.detach(s);
+        s.rows.forEach(r => { r.style.transform = ''; r.style.transition = ''; });
+        s.list.classList.remove('is-sorting');
+        s.row.classList.remove('is-dragging');
+        document.body.classList.remove('ch-dragging');
+        if (s.slot.parentNode) s.slot.remove();
+
+        this.state = null;
+    }
+
+    detach(s) {
+        cancelAnimationFrame(s.raf);
+        document.removeEventListener('pointermove', this._move);
+        document.removeEventListener('pointerup', this._up);
+        document.removeEventListener('pointercancel', this._cancel);
+        document.removeEventListener('keydown', this._docKey);
+    }
+
+    /* ----------------------------- keyboard --------------------------- */
+
+    onKeyDown(e) {
+        if (this.state || this.opts.isBusy()) return;
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+
+        const handle = e.target.closest && e.target.closest(this.opts.handleSelector);
+        if (!handle || handle.classList.contains('is-disabled')) return;
+
+        const row = handle.closest(this.opts.rowSelector);
+        const list = row && row.closest(this.opts.listSelector);
+        if (!list) return;
+
+        const rows = this.getRows(list);
+        const i = rows.indexOf(row);
+        const up = e.key === 'ArrowUp';
+        const j = i + (up ? -1 : 1);
+        if (j < 0 || j >= rows.length) return;
+
+        e.preventDefault();
+
+        const scale = this.opts.getScale() || 1;
+        const first = rows.map(r => r.getBoundingClientRect());
+
+        list.insertBefore(row, up ? rows[j] : rows[j].nextElementSibling);
+        this.flip(rows, first, scale);
+        handle.focus({ preventScroll: true });
+
+        this.opts.onDrop({
+            list,
+            row,
+            originalRows: rows.slice(),
+            targetRow: rows[j],
+            position: up ? 'before' : 'after'
+        });
+    }
+
+    /* ------------------------------ helpers --------------------------- */
+
+    // FLIP: animate rows from their previous screen position to the new one.
+    flip(rows, first, scale) {
+        const last = rows.map(r => r.getBoundingClientRect());
+        let moved = false;
+
+        rows.forEach((r, i) => {
+            const d = (first[i].top - last[i].top) / scale;
+            if (Math.abs(d) > 0.5) {
+                r.style.transition = 'none';
+                r.style.transform = `translateY(${d}px)`;
+                moved = true;
+            } else {
+                r.style.transition = '';
+                r.style.transform = '';
+            }
+        });
+
+        if (!moved) return;
+
+        void rows[0].offsetHeight; // force reflow
+
+        rows.forEach(r => {
+            if (r.style.transform) {
+                r.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)';
+                r.style.transform = '';
+            }
+        });
+
+        setTimeout(() => rows.forEach(r => { r.style.transition = ''; }), 280);
+    }
+
+    // Put rows back in their original order (used when saving fails).
+    restore(list, rows) {
+        const scale = this.opts.getScale() || 1;
+        const first = rows.map(r => r.getBoundingClientRect());
+
+        rows.forEach(r => list.appendChild(r));
+
+        this.flip(rows, first, scale);
+    }
+}
+
+/* ====================================================================== */
+/* ClientHierarchy                                                         */
+/* ====================================================================== */
+
 class ClientHierarchy {
     constructor(wrapper, page) {
         this.wrapper = wrapper;
@@ -15,7 +404,8 @@ class ClientHierarchy {
 
         this.api = {
             filters: 'teceze.teceze.page.client_hierarchy.client_hierarchy.get_filter_options',
-            hierarchy: 'teceze.teceze.page.client_hierarchy.client_hierarchy.get_hierarchy_data'
+            hierarchy: 'teceze.teceze.page.client_hierarchy.client_hierarchy.get_hierarchy_data',
+            reorder: 'teceze.teceze.page.client_hierarchy.client_hierarchy.reorder_leads'
         };
 
         this.filters = { company: '', region: '', service_vertical: '' };
@@ -33,6 +423,18 @@ class ClientHierarchy {
         this.zoom = 100;
         this.theme = localStorage.getItem('client-hierarchy-theme') || 'light';
 
+        // Drag-and-drop state
+        this.canWrite = false;
+        this.saving = false;
+        this.renderVersion = 0;
+        this.groupSeq = 0;
+        this.groupRegistry = new Map(); // groupId -> group descriptor
+        this.leadIndex = new Map();     // lead name -> lead object
+        this.rankIndex = new Map();     // `${lead}${SEP}${vertical}` -> rank in group
+        this.statusTimer = null;
+        this.searchTimer = null;
+        this.drag = null;
+
         this.init();
     }
 
@@ -47,6 +449,13 @@ class ClientHierarchy {
 
         this.addStyles();
         this.render();
+
+        this.drag = new LeadDragManager(this.$main[0], {
+            getScale: () => this.zoom / 100,
+            isBusy: () => this.saving,
+            onDrop: ctx => this.onLeadDrop(ctx)
+        });
+
         this.loadFilterOptions();
         this.loadQualificationOptions();
     }
@@ -386,6 +795,81 @@ class ClientHierarchy {
 .ch-lead-meta { color: var(--ch-muted); font-size: 10px; flex: 1; }
 .ch-lead-open { color: var(--ch-blue); font-size: 10px; }
 
+/* ---------------- Drag-and-drop ranking ---------------- */
+
+/* flow-root stops margin collapsing through the list (needed for exact slot maths) */
+.ch-rank-list { position: relative; display: flow-root; }
+
+.ch-drag-handle {
+    flex-shrink: 0; width: 22px; height: 26px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 6px; color: var(--ch-muted);
+    font-size: 16px; line-height: 1;
+    cursor: grab; user-select: none; -webkit-user-select: none;
+    touch-action: none;
+    transition: background .15s, color .15s;
+}
+.ch-drag-handle:hover { background: var(--ch-blue-light); color: var(--ch-blue); }
+.ch-drag-handle:focus-visible { outline: 2px solid var(--ch-blue); outline-offset: 1px; }
+.ch-drag-handle.is-disabled { cursor: not-allowed; opacity: .35; touch-action: auto; }
+.ch-drag-handle.is-disabled:hover { background: none; color: var(--ch-muted); }
+
+.ch-rank-badge {
+    flex-shrink: 0; min-width: 20px; height: 20px; padding: 0 6px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 10px; font-size: 10px; font-weight: 700;
+    background: var(--ch-blue-light); color: var(--ch-blue);
+}
+
+.ch-rank-list.is-sorting .ch-lead-row:not(.is-dragging) {
+    transition: transform .18s cubic-bezier(.2,.8,.2,1);
+    will-change: transform;
+}
+
+.ch-lead-row.is-dragging {
+    position: relative; z-index: 20; cursor: grabbing;
+    border-color: var(--ch-blue); background: var(--ch-blue-light);
+    box-shadow: 0 14px 30px rgba(8,120,237,.30);
+    transition: box-shadow .15s, background .15s;
+}
+
+/* dashed box showing exactly where the lead will land */
+.ch-drop-slot {
+    position: absolute; z-index: 1; pointer-events: none; box-sizing: border-box;
+    border: 2px dashed var(--ch-blue); border-radius: 10px;
+    background: color-mix(in srgb, var(--ch-blue) 10%, transparent);
+    transition: top .18s cubic-bezier(.2,.8,.2,1);
+}
+
+body.ch-dragging, body.ch-dragging * { cursor: grabbing !important; user-select: none !important; }
+
+.ch-rank-list.ch-saving .ch-lead-row { opacity: .65; pointer-events: none; }
+
+.ch-save-status {
+    position: fixed; right: 24px; bottom: 24px; z-index: 1050;
+    display: none; align-items: center; gap: 8px;
+    padding: 9px 15px; border-radius: 22px;
+    background: var(--ch-card); color: var(--ch-text);
+    border: 1px solid var(--ch-border);
+    box-shadow: 0 8px 24px rgba(0,0,0,.18);
+    font-size: 12px; font-weight: 600;
+}
+.ch-save-status.is-visible { display: inline-flex; }
+.ch-save-status.is-success { border-color: #22bd60; color: #159b4c; }
+.ch-save-status.is-error { border-color: #e5486b; color: #e5486b; }
+
+.ch-spinner {
+    width: 12px; height: 12px; border-radius: 50%;
+    border: 2px solid var(--ch-border); border-top-color: var(--ch-blue);
+    animation: ch-spin .7s linear infinite;
+}
+@keyframes ch-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .ch-rank-list.is-sorting .ch-lead-row:not(.is-dragging),
+    .ch-drop-slot, .ch-spinner { transition: none; animation-duration: 2s; }
+}
+
 /* ---------------- Mind map ---------------- */
 
 .ch-mindmap {
@@ -610,6 +1094,7 @@ class ClientHierarchy {
                             <span class="ch-legend-item"><i class="ch-legend-dot" style="background:#ff9200"></i>Region Hub</span>
                             <span class="ch-legend-item"><i class="ch-legend-dot" style="background:#b64ce5"></i>Service Division</span>
                             <span class="ch-legend-item"><i class="ch-legend-dot" style="background:#22bd60"></i>Lead Stakeholder</span>
+                            <span class="ch-legend-item">⠿ Drag the handle to rank leads</span>
                             <span class="ch-active-path" id="ch-active-path">Awaiting filters</span>
                         </div>
 
@@ -622,6 +1107,8 @@ class ClientHierarchy {
                         </div>
                     </div>
                 </div>
+
+                <div class="ch-save-status" id="ch-save-status" role="status" aria-live="polite"></div>
             </div>
         `);
 
@@ -652,9 +1139,14 @@ class ClientHierarchy {
             self.renderView();
         });
 
+        // Debounced: one re-render per pause in typing instead of one per key
         this.$main.on('input.clientHierarchy', '#ch-search', function () {
-            self.search = $(this).val().toLowerCase().trim();
-            self.renderView();
+            const value = $(this).val().toLowerCase().trim();
+            clearTimeout(self.searchTimer);
+            self.searchTimer = setTimeout(() => {
+                self.search = value;
+                self.renderView();
+            }, 150);
         });
 
         this.$main.on('click.clientHierarchy', '#ch-expand', () => {
@@ -688,6 +1180,12 @@ class ClientHierarchy {
         // Tree rows, table buttons and mind map lead nodes all open the Lead
         this.$main.on('click.clientHierarchy', '.ch-lead-row, .ch-inspect, .ch-mm-node.lead', function (e) {
             e.stopPropagation();
+
+            // Dragging / using the handle must never open the Lead
+            if ($(e.target).closest('.ch-drag-handle').length || self.drag.shouldSuppressClick()) {
+                return;
+            }
+
             const name = $(this).data('name');
             if (name) {
                 frappe.set_route('Form', 'Lead', name);
@@ -730,6 +1228,13 @@ class ClientHierarchy {
                 .split('\n')
                 .map(option => option.trim())
                 .filter(Boolean);
+
+            // Drag handles are only enabled for users who may edit Leads
+            try {
+                this.canWrite = !!frappe.model.can_write('Lead');
+            } catch (e) {
+                this.canWrite = false;
+            }
 
             // Re-render once the options are available
             if (this.leads.length) {
@@ -792,9 +1297,12 @@ class ClientHierarchy {
         this.filters = { company: '', region: '', service_vertical: '' };
 
         this.$main.find('#ch-company, #ch-region, #ch-vertical').val('');
-        this.leads = [];
+        this.setLeads([]);
         this.updateKPIs();
         this.$main.find('#ch-active-path').text('Awaiting filters');
+
+        this.renderVersion++;
+        if (this.drag) this.drag.abort();
 
         this.$main.find('#ch-view').html(`
             <div class="ch-empty">
@@ -830,13 +1338,13 @@ class ClientHierarchy {
                 this.$main.find('#ch-view').removeClass('ch-loading');
 
                 if (!r.message) {
-                    this.leads = [];
+                    this.setLeads([]);
                     this.updateKPIs();
                     this.showEmpty('No data returned', 'The server returned an empty response.');
                     return;
                 }
 
-                this.leads = r.message.leads || [];
+                this.setLeads(r.message.leads || []);
                 this.updateKPIs();
 
                 this.$main.find('#ch-active-path').text(
@@ -852,6 +1360,16 @@ class ClientHierarchy {
                 this.showEmpty('Unable to load hierarchy', 'Please check the server response and try again.');
             }
         });
+    }
+
+    // Single entry point for replacing the dataset (keeps indexes in sync)
+    setLeads(leads) {
+        this.leads = leads;
+
+        this.leadIndex = new Map();
+        leads.forEach(lead => this.leadIndex.set(lead.name, lead));
+
+        this.rebuildRankIndex();
     }
 
     updateKPIs() {
@@ -891,14 +1409,15 @@ class ClientHierarchy {
     }
 
     // Company > Region > Vertical > Qualification > [leads]
+    // Leads keep the order received (server order = ranking order).
     getGroups() {
         const companies = new Map();
         const search = this.search;
 
         this.leads.forEach(lead => {
-            const company = lead.custom_client_company || 'Unassigned Company';
-            const region = lead.custom_region_name || 'Unassigned Region';
-            const qualification = lead.custom_lead_qualification || 'Unqualified';
+            const company = lead.custom_client_company || CH_UNASSIGNED.company;
+            const region = lead.custom_region_name || CH_UNASSIGNED.region;
+            const qualification = lead.custom_lead_qualification || CH_UNASSIGNED.qualification;
             const verticals = this.getLeadVerticals(lead);
 
             const searchable = [
@@ -915,7 +1434,7 @@ class ClientHierarchy {
             if (!regions.has(region)) regions.set(region, new Map());
             const verticalMap = regions.get(region);
 
-            const leadVerticals = verticals.length ? verticals : ['Unassigned Vertical'];
+            const leadVerticals = verticals.length ? verticals : [CH_UNASSIGNED.vertical];
 
             leadVerticals.forEach(vertical => {
                 if (!verticalMap.has(vertical)) verticalMap.set(vertical, new Map());
@@ -930,10 +1449,85 @@ class ClientHierarchy {
     }
 
     /* ------------------------------------------------------------------ */
+    /* Ranking model (group keys, rank index)                              */
+    /* ------------------------------------------------------------------ */
+
+    groupKey(company, region, vertical, qualification) {
+        return [company, region, vertical, qualification]
+            .map(v => this.normalizeQualification(v))
+            .join(CH_SEP);
+    }
+
+    // Position of every lead inside its (company, region, vertical, qualification)
+    // group. O(L). Rebuilt only when the dataset or an order changes.
+    rebuildRankIndex() {
+        const counters = new Map();
+        this.rankIndex = new Map();
+
+        this.leads.forEach(lead => {
+            const verticals = this.getLeadVerticals(lead);
+
+            (verticals.length ? verticals : [CH_UNASSIGNED.vertical]).forEach(vertical => {
+                const key = this.groupKey(
+                    lead.custom_client_company || CH_UNASSIGNED.company,
+                    lead.custom_region_name || CH_UNASSIGNED.region,
+                    vertical,
+                    lead.custom_lead_qualification || CH_UNASSIGNED.qualification
+                );
+
+                const rank = (counters.get(key) || 0) + 1;
+                counters.set(key, rank);
+                this.rankIndex.set(lead.name + CH_SEP + vertical, rank);
+            });
+        });
+    }
+
+    leadInGroup(lead, group) {
+        const n = v => this.normalizeQualification(v);
+
+        return n(lead.custom_client_company) === n(group.company)
+            && n(lead.custom_region_name) === n(group.region)
+            && n(lead.custom_lead_qualification) === n(group.qualification)
+            && this.getLeadVerticals(lead).some(v => n(v) === n(group.service_vertical));
+    }
+
+    registerGroup(sample, vertical, size) {
+        const id = `g${++this.groupSeq}`;
+
+        const group = {
+            id,
+            size,
+            // raw values exactly as stored; the server re-validates all of them
+            company: sample.custom_client_company || '',
+            region: sample.custom_region_name || '',
+            service_vertical: CH_UNASSIGNED_VERTICALS.includes(vertical) ? '' : vertical,
+            qualification: sample.custom_lead_qualification || ''
+        };
+
+        group.blockReason = this.getGroupBlockReason(group);
+        this.groupRegistry.set(id, group);
+
+        return group;
+    }
+
+    getGroupBlockReason(group) {
+        if (!this.canWrite) return __('You do not have permission to edit Leads.');
+        if (this.search) return __('Clear the search box to reorder leads.');
+        if (!group.service_vertical) return __('Leads without a Service Vertical cannot be ranked.');
+        if (!group.qualification) return __('Leads without a Qualification cannot be ranked.');
+        if (group.size < 2) return __('Only one lead in this group.');
+        return '';
+    }
+
+    /* ------------------------------------------------------------------ */
     /* Rendering                                                           */
     /* ------------------------------------------------------------------ */
 
     renderView() {
+        // A re-render invalidates any drag in progress and any in-flight save's DOM work
+        this.renderVersion++;
+        if (this.drag) this.drag.abort();
+
         if (!this.leads.length) {
             this.showEmpty('No matching leads', 'No leads were found for the selected filters.');
             return;
@@ -971,6 +1565,9 @@ class ClientHierarchy {
         let html = '';
         const qualificationOptions = this.qualificationOptions || [];
         const normalize = v => this.normalizeQualification(v);
+
+        this.groupRegistry = new Map();
+        this.groupSeq = 0;
 
         groups.forEach((regions, company) => {
             const companyId = this.safeId(company);
@@ -1053,9 +1650,7 @@ class ClientHierarchy {
                                 </div>
                         `;
 
-                        leads.forEach(lead => {
-                            levelHtml += this.renderLeadRow(lead);
-                        });
+                        levelHtml += this.renderLeadList(leads, vertical);
 
                         levelHtml += renderLevel(pos + 1, true);
                         levelHtml += `</div>`;
@@ -1079,9 +1674,7 @@ class ClientHierarchy {
                                 </div>
                         `;
 
-                        leads.forEach(lead => {
-                            html += this.renderLeadRow(lead);
-                        });
+                        html += this.renderLeadList(leads, vertical);
 
                         html += `</div>`;
                     });
@@ -1099,15 +1692,43 @@ class ClientHierarchy {
         this.updateZoom();
     }
 
-    renderLeadRow(lead) {
+    // One sortable list per (company, region, vertical, qualification) group
+    renderLeadList(leads, vertical) {
+        const group = this.registerGroup(leads[0], vertical, leads.length);
+
+        const rows = leads.map(lead => this.renderLeadRow(lead, {
+            vertical,
+            blockReason: group.blockReason
+        })).join('');
+
+        return `<div class="ch-rank-list" data-group-id="${group.id}">${rows}</div>`;
+    }
+
+    renderLeadRow(lead, ctx = {}) {
         const name = lead.lead_name ||
             [lead.first_name, lead.last_name].filter(Boolean).join(' ') ||
             lead.name;
 
         const role = lead.job_title || lead.lead_owner || 'Lead';
 
+        const reason = ctx.blockReason ||
+            (this.getLeadVerticals(lead).length > 1
+                ? __('This lead belongs to several Service Verticals. Ranking requires exactly one.')
+                : '');
+
+        const handle = reason
+            ? `<span class="ch-drag-handle is-disabled" aria-disabled="true"
+                     title="${this.escape(reason)}">⠿</span>`
+            : `<span class="ch-drag-handle" role="button" tabindex="0"
+                     aria-label="${this.escape(__('Reorder lead'))}"
+                     title="${this.escape(__('Drag to reorder (or use Arrow Up / Arrow Down)'))}">⠿</span>`;
+
+        const rank = this.rankIndex.get(lead.name + CH_SEP + (ctx.vertical || '')) || '';
+
         return `
             <div class="ch-lead-row" data-name="${this.escape(lead.name)}">
+                ${handle}
+                <span class="ch-rank-badge" title="${this.escape(__('Rank in this group'))}">${rank}</span>
                 <div class="ch-lead-avatar">${this.escape((name || 'L').charAt(0).toUpperCase())}</div>
                 <div class="ch-lead-name">${this.escape(name)}</div>
                 <div class="ch-lead-meta">${this.escape(role)}</div>
@@ -1229,6 +1850,7 @@ class ClientHierarchy {
         });
 
         // Sort by qualification option order so the top level comes first
+        // (Array.sort is stable: ranking order inside a qualification is kept)
         const opts = (this.qualificationOptions || []).map(o => this.normalizeQualification(o));
         const rank = lead => {
             const i = opts.indexOf(this.normalizeQualification(lead.custom_lead_qualification));
@@ -1256,6 +1878,7 @@ class ClientHierarchy {
                                 <th>Stakeholder</th>
                                 <th>Role</th>
                                 <th>Qualification</th>
+                                <th>Rank</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -1276,6 +1899,7 @@ class ClientHierarchy {
                     <td>${this.escape(name)}</td>
                     <td>${this.escape(lead.job_title || '—')}</td>
                     <td>${this.escape(lead.custom_lead_qualification || '—')}</td>
+                    <td>${this.escape(lead.custom_hierarchy_number || '—')}</td>
                     <td>
                         <button class="ch-inspect" data-name="${this.escape(lead.name)}">Inspect</button>
                     </td>
@@ -1284,7 +1908,7 @@ class ClientHierarchy {
         });
 
         if (!rows.length) {
-            html += `<tr><td colspan="7" style="text-align:center;color:var(--ch-muted)">No matching leads</td></tr>`;
+            html += `<tr><td colspan="8" style="text-align:center;color:var(--ch-muted)">No matching leads</td></tr>`;
         }
 
         html += `
@@ -1295,6 +1919,162 @@ class ClientHierarchy {
         `;
 
         this.$main.find('#ch-view').html(html);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Drag-and-drop persistence                                           */
+    /* ------------------------------------------------------------------ */
+
+    // Called by LeadDragManager after the DOM already shows the new order
+    // (optimistic UI). On any failure the original order is restored.
+    async onLeadDrop({ list, row, originalRows, targetRow, position }) {
+        const group = this.groupRegistry.get(list.dataset.groupId);
+
+        if (!group || !targetRow) {
+            this.drag.restore(list, originalRows);
+            return;
+        }
+
+        const version = this.renderVersion;
+        const leadsRef = this.leads;
+        const stillValid = () => version === this.renderVersion && list.isConnected;
+
+        this.setSaving(list, true);
+
+        try {
+            const r = await frappe.call({
+                method: this.api.reorder,
+                type: 'POST',
+                freeze: false,
+                args: {
+                    company: group.company,
+                    region: group.region,
+                    service_vertical: group.service_vertical,
+                    qualification: group.qualification,
+                    lead: row.dataset.name,
+                    target_lead: targetRow.dataset.name,
+                    position
+                }
+            });
+
+            const result = r && r.message;
+            if (!result || !result.order) throw new Error('Empty reorder response');
+
+            // Dataset replaced while saving (new filters): nothing left to patch
+            if (leadsRef === this.leads) {
+                this.applyReorderResult(group, result);
+
+                if (stillValid()) {
+                    this.syncListWithModel(list, group);
+                }
+            }
+
+            this.setSaving(list, false);
+            this.setStatus('success', __('Ranking saved'));
+            frappe.show_alert({ message: __('Lead ranking updated'), indicator: 'green' }, 3);
+        } catch (err) {
+            // The server rolled back; put the UI back exactly as it was.
+            // (Frappe already shows the server's validation message.)
+            if (stillValid()) {
+                this.drag.restore(list, originalRows);
+            }
+
+            this.setSaving(list, false);
+            this.setStatus('error', __('Save failed - original order restored'));
+            frappe.show_alert({
+                message: __('Could not save the new order. The original order was restored.'),
+                indicator: 'red'
+            }, 6);
+        }
+    }
+
+    // Patch ONLY what changed: affected numbers + the group's order. O(L).
+    applyReorderResult(group, result) {
+        Object.keys(result.updated || {}).forEach(name => {
+            const lead = this.leadIndex.get(name);
+            if (lead) lead.custom_hierarchy_number = result.updated[name];
+        });
+
+        // Reorder the group's leads inside this.leads using the server's order.
+        // Members keep occupying the same array slots, so other groups are untouched.
+        const position = new Map(result.order.map((name, i) => [name, i]));
+        const unknown = Number.MAX_SAFE_INTEGER;
+
+        const slots = [];
+        const members = [];
+
+        this.leads.forEach((lead, i) => {
+            if (this.leadInGroup(lead, group)) {
+                slots.push(i);
+                members.push(lead);
+            }
+        });
+
+        members.sort((a, b) =>
+            (position.has(a.name) ? position.get(a.name) : unknown) -
+            (position.has(b.name) ? position.get(b.name) : unknown)
+        );
+
+        slots.forEach((slot, k) => { this.leads[slot] = members[k]; });
+
+        this.rebuildRankIndex();
+    }
+
+    // Normally the DOM already matches the model: just refresh the badges.
+    // If somebody else changed the group meanwhile, re-render to reconcile.
+    syncListWithModel(list, group) {
+        const rows = Array.from(list.querySelectorAll(':scope > .ch-lead-row'));
+
+        const expected = [];
+        this.leads.forEach(lead => {
+            if (this.leadInGroup(lead, group)) expected.push(lead.name);
+        });
+
+        const inSync = expected.length === rows.length &&
+            rows.every((row, i) => row.dataset.name === expected[i]);
+
+        if (!inSync) {
+            this.renderView();
+            return;
+        }
+
+        rows.forEach((row, i) => {
+            const badge = row.querySelector('.ch-rank-badge');
+            if (badge) badge.textContent = i + 1;
+        });
+    }
+
+    setSaving(list, on) {
+        this.saving = on;
+
+        if (list && list.isConnected) {
+            list.classList.toggle('ch-saving', on);
+        }
+
+        if (on) this.setStatus('saving', __('Saving new order…'));
+    }
+
+    setStatus(state, text) {
+        const $el = this.$main.find('#ch-save-status');
+
+        clearTimeout(this.statusTimer);
+        $el.removeClass('is-visible is-saving is-success is-error');
+
+        if (!state) return;
+
+        const icon = state === 'saving'
+            ? '<i class="ch-spinner"></i>'
+            : (state === 'success' ? '✓' : '⚠');
+
+        $el.html(`${icon}<span>${this.escape(text)}</span>`)
+            .addClass(`is-visible is-${state}`);
+
+        if (state !== 'saving') {
+            this.statusTimer = setTimeout(
+                () => $el.removeClass('is-visible'),
+                state === 'error' ? 4500 : 1800
+            );
+        }
     }
 
     /* ------------------------------------------------------------------ */
@@ -1344,7 +2124,8 @@ class ClientHierarchy {
 
         const headers = [
             'Lead ID', 'Lead Name', 'Company', 'Region', 'Service Verticals',
-            'Qualification', 'Lead Stage', 'Job Title', 'Lead Owner', 'Email', 'Mobile'
+            'Qualification', 'Hierarchy Number', 'Lead Stage', 'Job Title',
+            'Lead Owner', 'Email', 'Mobile'
         ];
 
         const rows = this.leads.map(lead => [
@@ -1354,6 +2135,7 @@ class ClientHierarchy {
             lead.custom_region_name || '',
             this.getLeadVerticals(lead).join(', '),
             lead.custom_lead_qualification || '',
+            lead.custom_hierarchy_number || '',
             lead.custom_lead_stage || '',
             lead.job_title || '',
             lead.lead_owner || '',

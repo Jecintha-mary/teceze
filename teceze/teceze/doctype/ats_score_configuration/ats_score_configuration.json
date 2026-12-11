@@ -1,0 +1,69 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "creation": "2026-11-27 19:07:59.746462",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "required_skills",
+  "job_description",
+  "work_experience",
+  "resume_screening_configuration_section",
+  "screening_criteria"
+ ],
+ "fields": [
+  {
+   "fieldname": "required_skills",
+   "fieldtype": "Percent",
+   "label": "Required Skills"
+  },
+  {
+   "fieldname": "job_description",
+   "fieldtype": "Percent",
+   "label": "Job Description"
+  },
+  {
+   "fieldname": "work_experience",
+   "fieldtype": "Percent",
+   "label": "Work Experience"
+  },
+  {
+   "fieldname": "resume_screening_configuration_section",
+   "fieldtype": "Section Break",
+   "label": "Resume Screening Configuration"
+  },
+  {
+   "fieldname": "screening_criteria",
+   "fieldtype": "Table",
+   "label": "Screening Criteria",
+   "options": "Screening Configuration"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-08 13:37:40.630206",
+ "modified_by": "Administrator",
+ "module": "Teceze",
+ "name": "Ats Score Configuration",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

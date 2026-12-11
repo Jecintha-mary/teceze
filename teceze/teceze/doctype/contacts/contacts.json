@@ -12,11 +12,11 @@
   "title",
   "full_name",
   "email",
-  "buying_role",
   "column_break_uvny",
   "gender",
   "mobile_no",
   "phone",
+  "buying_role",
   "is_primary"
  ],
  "fields": [
@@ -42,6 +42,7 @@
    "fetch_from": "contact.gender",
    "fieldname": "gender",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "Gender",
    "options": "Gender"
   },
@@ -57,6 +58,7 @@
    "fetch_from": "contact.phone",
    "fieldname": "phone",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Phone",
    "options": "Phone"
   },
@@ -64,13 +66,13 @@
    "default": "0",
    "fieldname": "is_primary",
    "fieldtype": "Check",
-   "in_list_view": 1,
+   "hidden": 1,
    "label": "Is Primary"
   },
   {
    "fieldname": "parent_account",
    "fieldtype": "Link",
-   "label": "Parent Account",
+   "label": "Account",
    "options": "Accounts"
   },
   {
@@ -87,15 +89,17 @@
   {
    "fieldname": "title",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Title"
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-20 14:40:21.344951",
+ "modified": "2026-12-08 18:38:47.462333",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Contacts",
+ "naming_rule": "By script",
  "owner": "Administrator",
  "permissions": [
   {

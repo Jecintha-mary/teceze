@@ -1,17 +1,75 @@
+"""
+Client Hierarchy - backend API
+
+Design overview
+---------------
+GroupKey              immutable value object identifying one ranking group
+                      (company, region, service vertical, qualification).
+LeadRankRepository    ALL SQL lives here (row locking, bulk update).
+compute_new_order()   pure function (no I/O) -> trivially unit-testable.
+LeadReorderService    validation + business rules + orchestration.
+whitelisted functions thin controllers (input cleaning, error handling).
+
+Reorder strategy
+----------------
+The client sends a *relative* move ("put LEAD before/after TARGET") together
+with the group it believes it is in. The server NEVER trusts that group:
+
+  1. It locks every member of the group (SELECT ... FOR UPDATE, ordered by
+     name -> consistent lock order -> no deadlocks between two users).
+  2. Both leads must be members of exactly that group, otherwise the request
+     is rejected (cross Qualification / Service Vertical / Company / Region
+     moves are impossible by construction, and Decision Maker / Influencer
+     style separation is simply "different qualification = different group").
+  3. It computes the new order, renumbers 1..N, and writes ONLY the rows whose
+     number actually changed using one CASE ... WHEN UPDATE per 500 rows.
+  4. Frappe runs whitelisted POST requests inside one DB transaction, so any
+     exception rolls everything back -> rankings can never be half-saved.
+
+Complexity (N = size of ONE group, L = leads returned by the hierarchy API)
+  reorder_leads       O(N log N) time (one sort), O(N) memory,
+                      3 queries + ceil(changed / 500) UPDATE statements
+  get_hierarchy_data  O(L log L) time, O(L) memory (unchanged strategy)
+
+Assumptions (change the constants below if needed)
+--------------------------------------------------
+* A ranking group is Company + Region + Service Vertical + Qualification.
+  Remove COMPANY_FIELD / REGION_FIELD from the SQL in
+  LeadRankRepository.GROUP_WHERE to rank per Vertical + Qualification only.
+* A Lead must belong to exactly one Service Vertical to be ranked, because
+  there is a single custom_hierarchy_number field on the Lead.
+"""
+
+from dataclasses import dataclass
+from typing import Dict, Iterable, List, Optional
 
 import frappe
 from frappe import _
+from frappe.utils import now_datetime
 
 
 # ============================================================
 # CONFIGURATION
 # ============================================================
 
+LEAD_DOCTYPE = "Lead"
+
 CHILD_DOCTYPE = "Service Vertical Items"
 CHILD_PARENTFIELD = "custom_service_vertical"
+CHILD_VERTICAL_FIELD = "service_vertical_items"
+
+RANK_FIELD = "custom_hierarchy_number"
+COMPANY_FIELD = "custom_client_company"
+REGION_FIELD = "custom_region_name"
+QUALIFICATION_FIELD = "custom_lead_qualification"
+
+VALID_POSITIONS = ("before", "after")
 
 # Keeps SQL IN clauses manageable for large datasets.
 BATCH_SIZE = 500
+
+# Safety net against absurd groups / abuse.
+MAX_GROUP_SIZE = 5000
 
 LEAD_FIELDS = [
     "name",
@@ -23,6 +81,7 @@ LEAD_FIELDS = [
     "custom_region_name",
     "custom_lead_qualification",
     "custom_lead_stage",
+    "custom_hierarchy_number",
     "lead_owner",
     "mobile_no",
     "email_id"
@@ -35,6 +94,8 @@ LEAD_FIELDS = [
 
 def _chunks(items, size=BATCH_SIZE):
     """Split a collection into manageable batches."""
+
+    items = list(items)
 
     for start in range(0, len(items), size):
         yield items[start:start + size]
@@ -60,6 +121,300 @@ def _clean_filter(value, field_name):
 
     return value or None
 
+
+def _clean_text(value, label, required=True):
+    """Strict string cleaner used by the reorder endpoint ('' when empty)."""
+
+    if value is None:
+        value = ""
+
+    if not isinstance(value, str):
+        frappe.throw(_("Invalid value provided for {0}.").format(label))
+
+    value = value.strip()
+
+    if len(value) > 140:
+        frappe.throw(_("Value for {0} is too long.").format(label))
+
+    if required and not value:
+        frappe.throw(_("{0} is required.").format(label))
+
+    return value
+
+
+def _to_rank(value) -> Optional[int]:
+    """Normalise a stored rank. NULL, 0, negative or garbage -> None."""
+
+    try:
+        rank = int(value)
+    except (TypeError, ValueError):
+        return None
+
+    return rank if rank > 0 else None
+
+
+def rank_sort_key(rank, lead_name, name):
+    """
+    Single source of truth for ordering leads inside a group.
+
+    Ranked leads first (ascending), unranked leads last, deterministic
+    tie-breakers. The hierarchy API and the reorder service both use it,
+    so what the user sees is exactly what the server reorders.
+    """
+
+    rank = _to_rank(rank)
+
+    return (
+        0 if rank is not None else 1,
+        rank or 0,
+        (lead_name or "").lower(),
+        name,
+    )
+
+
+def compute_new_order(order: List[str], lead: str, target: str, position: str) -> List[str]:
+    """
+    Pure function: return `order` with `lead` moved before/after `target`.
+
+    >>> compute_new_order(["A", "B", "C", "D"], "D", "A", "before")
+    ['D', 'A', 'B', 'C']
+    >>> compute_new_order(["A", "B", "C", "D"], "A", "C", "after")
+    ['B', 'C', 'A', 'D']
+    >>> compute_new_order(["A", "B", "C", "D"], "B", "C", "before")
+    ['A', 'B', 'C', 'D']
+    """
+
+    if lead == target:
+        raise ValueError("lead and target must differ")
+
+    if position not in VALID_POSITIONS:
+        raise ValueError("invalid position")
+
+    remaining = [name for name in order if name != lead]
+    index = remaining.index(target)  # ValueError when target is missing
+
+    remaining.insert(index if position == "before" else index + 1, lead)
+
+    return remaining
+
+
+# ============================================================
+# DOMAIN OBJECTS
+# ============================================================
+
+@dataclass(frozen=True)
+class GroupKey:
+    """Identifies exactly one ranking group."""
+
+    company: str
+    region: str
+    service_vertical: str
+    qualification: str
+
+
+# ============================================================
+# REPOSITORY (all SQL)
+# ============================================================
+
+class LeadRankRepository:
+
+    LEAD_TABLE = f"`tab{LEAD_DOCTYPE}`"
+    CHILD_TABLE = f"`tab{CHILD_DOCTYPE}`"
+
+    # Table / column names are module constants (never user input);
+    # every VALUE is passed as a bound parameter.
+    GROUP_WHERE = f"""
+        COALESCE(l.`{COMPANY_FIELD}`, '') = %(company)s
+        AND COALESCE(l.`{REGION_FIELD}`, '') = %(region)s
+        AND COALESCE(l.`{QUALIFICATION_FIELD}`, '') = %(qualification)s
+        AND EXISTS (
+            SELECT 1 FROM {CHILD_TABLE} sv
+            WHERE sv.parent = l.name
+              AND sv.parenttype = '{LEAD_DOCTYPE}'
+              AND sv.parentfield = %(parentfield)s
+              AND sv.`{CHILD_VERTICAL_FIELD}` = %(vertical)s
+        )
+    """
+
+    def lock_group_members(self, key: GroupKey) -> List[Dict]:
+        """
+        Lock and return every Lead of the group.
+
+        Ordered by primary key so concurrent reorders always acquire row
+        locks in the same sequence (no deadlocks). Raw SQL on purpose:
+        the whole group must be locked, including rows the current user
+        may not be able to see, otherwise rankings could be corrupted.
+        """
+
+        return frappe.db.sql(
+            f"""
+            SELECT l.name,
+                   l.lead_name,
+                   l.`{RANK_FIELD}` AS hierarchy_rank
+            FROM {self.LEAD_TABLE} l
+            WHERE {self.GROUP_WHERE}
+            ORDER BY l.name
+            FOR UPDATE
+            """,
+            {
+                "company": key.company,
+                "region": key.region,
+                "qualification": key.qualification,
+                "vertical": key.service_vertical,
+                "parentfield": CHILD_PARENTFIELD,
+            },
+            as_dict=True,
+        )
+
+    def find_multi_vertical_leads(self, names: Iterable[str]) -> List[str]:
+        """Leads that belong to more than one Service Vertical."""
+
+        found = []
+
+        for batch in _chunks(names):
+            rows = frappe.db.sql(
+                f"""
+                SELECT parent
+                FROM {self.CHILD_TABLE}
+                WHERE parenttype = %s
+                  AND parentfield = %s
+                  AND parent IN %s
+                GROUP BY parent
+                HAVING COUNT(DISTINCT `{CHILD_VERTICAL_FIELD}`) > 1
+                """,
+                (LEAD_DOCTYPE, CHILD_PARENTFIELD, tuple(batch)),
+            )
+            found.extend(row[0] for row in rows)
+
+        return found
+
+    def bulk_update_ranks(self, changes: Dict[str, int]) -> None:
+        """
+        One UPDATE ... CASE per batch instead of one UPDATE per lead.
+        Only the rank column (and audit columns) are written - Service
+        Vertical and Qualification are never touched.
+        """
+
+        if not changes:
+            return
+
+        now = now_datetime()
+        user = frappe.session.user
+
+        for batch in _chunks(list(changes)):
+            when_sql = " ".join(["WHEN %s THEN %s"] * len(batch))
+            in_sql = ", ".join(["%s"] * len(batch))
+
+            params = []
+            for name in batch:
+                params.extend([name, int(changes[name])])
+
+            frappe.db.sql(
+                f"""
+                UPDATE {self.LEAD_TABLE}
+                SET `{RANK_FIELD}` = CASE `name` {when_sql} END,
+                    `modified` = %s,
+                    `modified_by` = %s
+                WHERE `name` IN ({in_sql})
+                """,
+                params + [now, user] + batch,
+            )
+
+        for name in changes:
+            frappe.clear_document_cache(LEAD_DOCTYPE, name)
+
+
+# ============================================================
+# SERVICE (business rules)
+# ============================================================
+
+class LeadReorderService:
+
+    def __init__(self, repository: Optional[LeadRankRepository] = None):
+        self.repo = repository or LeadRankRepository()
+
+    def move(self, lead: str, target: str, position: str, key: GroupKey) -> Dict:
+        self._validate_request(lead, target, position, key)
+        self._check_permissions(lead, target)
+
+        members = self.repo.lock_group_members(key)
+
+        if len(members) > MAX_GROUP_SIZE:
+            frappe.throw(_("This ranking group is too large to reorder."))
+
+        by_name = {row.name: row for row in members}
+
+        for name in (lead, target):
+            if name not in by_name:
+                frappe.throw(
+                    _("Lead {0} does not belong to the selected Company, Region, "
+                      "Service Vertical and Qualification. Leads can only be "
+                      "reordered inside their own group.").format(name)
+                )
+
+        self._ensure_single_vertical(by_name)
+
+        ordered = sorted(
+            members,
+            key=lambda r: rank_sort_key(r.hierarchy_rank, r.lead_name, r.name),
+        )
+        current_order = [row.name for row in ordered]
+
+        try:
+            new_order = compute_new_order(current_order, lead, target, position)
+        except ValueError:
+            frappe.throw(_("Invalid reorder request."))
+
+        # Only rows whose number really changes are written.
+        changes = {
+            name: index
+            for index, name in enumerate(new_order, start=1)
+            if _to_rank(by_name[name].hierarchy_rank) != index
+        }
+
+        self.repo.bulk_update_ranks(changes)
+
+        return {
+            "updated": changes,        # {lead: new number} - changed rows only
+            "order": new_order,        # authoritative order of the whole group
+            "total": len(new_order),
+        }
+
+    # -- validation helpers ------------------------------------------------
+
+    @staticmethod
+    def _validate_request(lead, target, position, key: GroupKey):
+        if position not in VALID_POSITIONS:
+            frappe.throw(_("Position must be 'before' or 'after'."))
+
+        if lead == target:
+            frappe.throw(_("A lead cannot be moved relative to itself."))
+
+        if not key.service_vertical:
+            frappe.throw(_("Leads without a Service Vertical cannot be ranked."))
+
+        if not key.qualification:
+            frappe.throw(_("Leads without a Qualification cannot be ranked."))
+
+    @staticmethod
+    def _check_permissions(lead, target):
+        frappe.has_permission(LEAD_DOCTYPE, "write", throw=True)
+        frappe.has_permission(LEAD_DOCTYPE, "write", doc=lead, throw=True)
+        frappe.has_permission(LEAD_DOCTYPE, "read", doc=target, throw=True)
+
+    def _ensure_single_vertical(self, by_name: Dict[str, Dict]):
+        offenders = self.repo.find_multi_vertical_leads(by_name.keys())
+
+        if offenders:
+            frappe.throw(
+                _("A lead must belong to exactly one Service Vertical to be "
+                  "ranked. Please fix: {0}").format(", ".join(sorted(offenders)[:5]))
+            )
+
+
+# ============================================================
+# LEAD DATA HELPERS (hierarchy read model)
+# ============================================================
 
 def _get_service_rows(parent_names, service_vertical=None):
     """
@@ -137,7 +492,6 @@ def _build_lead_data(lead, service_map):
         for key, value in lead.items()
     }
 
-    # Deduplicate service verticals without using dict().
     verticals = []
 
     for vertical in service_map.get(lead.name, []):
@@ -177,6 +531,8 @@ def _build_lead_data(lead, service_map):
         lead.get("custom_lead_qualification")
         or "Unclassified"
     )
+
+    lead_data[RANK_FIELD] = _to_rank(lead.get(RANK_FIELD))
 
     return lead_data
 
@@ -411,7 +767,7 @@ def get_hierarchy_data(
             result.append(lead_data)
 
         # ----------------------------------------------------
-        # 8. STABLE SORTING
+        # 8. STABLE SORTING (ranked leads first inside a group)
         # ----------------------------------------------------
 
         result.sort(
@@ -419,7 +775,11 @@ def get_hierarchy_data(
                 (item.get("client_company") or "").lower(),
                 (item.get("region") or "").lower(),
                 (item.get("qualification") or "").lower(),
-                (item.get("display_name") or "").lower()
+                *rank_sort_key(
+                    item.get(RANK_FIELD),
+                    item.get("lead_name"),
+                    item.get("name")
+                )
             )
         )
 
@@ -446,4 +806,57 @@ def get_hierarchy_data(
         frappe.throw(
             _("Unable to load client hierarchy. "
               "Please check the Error Log.")
+        )
+
+
+# ============================================================
+# DRAG-AND-DROP RANKING API
+# ============================================================
+
+@frappe.whitelist(methods=["POST"])
+def reorder_leads(
+    company=None,
+    region=None,
+    service_vertical=None,
+    qualification=None,
+    lead=None,
+    target_lead=None,
+    position=None
+):
+    """
+    Move `lead` before/after `target_lead` inside its ranking group and
+    renumber the group 1..N.
+
+    Returns {"updated": {lead: number}, "order": [lead, ...], "total": N}.
+    Runs in one transaction: any exception rolls everything back.
+    """
+
+    try:
+
+        key = GroupKey(
+            company=_clean_text(company, _("Company"), required=False),
+            region=_clean_text(region, _("Region"), required=False),
+            service_vertical=_clean_text(service_vertical, _("Service Vertical"), required=False),
+            qualification=_clean_text(qualification, _("Qualification"), required=False),
+        )
+
+        lead = _clean_text(lead, _("Lead"))
+        target_lead = _clean_text(target_lead, _("Target Lead"))
+        position = _clean_text(position, _("Position"))
+
+        return LeadReorderService().move(lead, target_lead, position, key)
+
+    except (frappe.ValidationError, frappe.PermissionError):
+        raise
+
+    except Exception:
+
+        frappe.log_error(
+            message=frappe.get_traceback(),
+            title="Client Hierarchy - Reorder Error"
+        )
+
+        frappe.throw(
+            _("Unable to save the new lead order. "
+              "No changes were made. Please check the Error Log.")
         )

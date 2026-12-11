@@ -1,5 +1,6 @@
 import frappe
 from frappe import _
+from teceze.security import resolve_employee  # VAPT 6.3
 from frappe.utils import (
     now_datetime,
     get_datetime,
@@ -948,6 +949,7 @@ def employee_checkin(
     latitude=None,
     longitude=None,source="Desk"
 ):
+    employee = resolve_employee(employee, self_only=True)  # VAPT 6.3
     session_settings = get_attendance_session_settings()
     # ======================================================
     # VALIDATION
@@ -1515,10 +1517,9 @@ def get_recent_attendance(
     employee=None
 ):
 
-    filters = {}
-
-    if employee:
-        filters["employee"] = employee
+    # VAPT 6.3: never trust the client-supplied employee / never return everyone's logs
+    employee = resolve_employee(employee, allow_all_for_admin=True)
+    filters = {"employee": employee} if employee else {}
 
     logs = frappe.get_all(
         "Employee Checkin",
@@ -1820,6 +1821,7 @@ def _get_simple_checkin_status(
 def get_reporting_manager_status(
     employee=None
 ):
+    employee = resolve_employee(employee)  # VAPT 6.3
 
     if not employee:
 
@@ -1883,6 +1885,7 @@ def get_reporting_manager_status(
 
 @frappe.whitelist()
 def get_associate_members(employee=None):
+    employee = resolve_employee(employee)  # VAPT 6.3
 
     if not employee:
         frappe.throw(
@@ -1961,6 +1964,7 @@ def get_associate_members(employee=None):
 
 @frappe.whitelist()
 def get_employee_holiday_details(employee=None, month=None):
+    employee = resolve_employee(employee)  # VAPT 6.3
 
     if not employee:
         frappe.throw(_("Employee is required."))

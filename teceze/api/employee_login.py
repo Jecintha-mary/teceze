@@ -1,5 +1,6 @@
 import frappe
 from frappe import _
+from teceze.security import resolve_employee  # VAPT 6.3
 from frappe.auth import LoginManager
 from frappe.utils import now_datetime, time_diff_in_seconds, add_to_date, cint
 
@@ -133,6 +134,8 @@ def get_logged_employee():
 
 @frappe.whitelist()
 def get_today_status(employee=None):
+    if employee:
+        employee = resolve_employee(employee)  # VAPT 6.3
     session_settings = get_attendance_session_settings()
 
     if not employee:

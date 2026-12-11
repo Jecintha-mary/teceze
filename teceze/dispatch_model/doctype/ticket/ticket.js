@@ -1,3 +1,14 @@
+// Your Ticket fieldnames
+const F = {
+    site_name: 'site_name',
+    street: 'street',
+    city: 'site_city',
+    postal_code: 'postal_code',
+    country: 'country',
+    lat: 'latitude',
+    lon: 'longitude',
+    map: 'site_map'
+};
 frappe.ui.form.on("Ticket", {
     
     setup(frm) {
@@ -93,8 +104,43 @@ frappe.ui.form.on("Ticket", {
         });
 
     },
+	project_name(frm) {
+    frm.set_value("site_location", "");
+    clear_site_fields(frm);
+
+    if (frm.doc.project_name) {
+        load_site_locations(frm);
+    }
+	},
+	
+
+	site_location(frm) {
+		if (!frm.doc.site_location) {
+			clear_site_fields(frm);
+			return;
+		}
+
+		let locations = frm.site_location_data || [];
+
+		let selected = locations.find(row =>
+			get_site_label(row) === frm.doc.site_location
+		);
+
+		if (selected) {
+			frm.set_value("site_name", selected.site_name || "");
+			frm.set_value("site_region", selected.region || "");
+			frm.set_value("site_city", selected.city || "");
+			frm.set_value("country", selected.country || "");
+			frm.set_value("street", selected.street || "");
+			frm.set_value("postal_code", selected.postal_code || "");
+		}
+	},
     refresh(frm) {
         toggle_other_tools(frm);
+
+		if (frm.doc.project_name) {
+			load_site_locations(frm);
+		}
         if (!frm.is_new()) {
             render_activity_log(frm);
         }
@@ -107,7 +153,12 @@ frappe.ui.form.on("Ticket", {
         if (!frm.is_new()) {
             render_activity_log(frm);
         }
-    }
+    },
+	 [F.street]: geocode_ticket,
+    [F.city]: geocode_ticket,
+    [F.postal_code]: geocode_ticket,
+    [F.country]: geocode_ticket,
+    [F.site_name]: render_ticket_map
 
 });
 
@@ -251,3 +302,246 @@ function render_activity_log(frm) {
 		}
 	});
 }
+
+function load_site_locations(frm) {
+    if (!frm.doc.project_name) return;
+
+    frappe.db.get_doc("Project", frm.doc.project_name).then(project => {
+
+        let locations = project.custom_site_location || [];
+
+        frm.site_location_data = locations;
+
+        let input = frm.fields_dict.site_location.$input[0];
+
+        if (!input) return;
+
+        // Create datalist
+        let list_id = "site_location_options";
+
+        let datalist = document.getElementById(list_id);
+
+        if (!datalist) {
+            datalist = document.createElement("datalist");
+            datalist.id = list_id;
+            document.body.appendChild(datalist);
+        }
+
+        datalist.innerHTML = "";
+
+        locations.forEach(row => {
+            let option = document.createElement("option");
+
+            option.value = get_site_label(row);
+
+            datalist.appendChild(option);
+        });
+
+        // Attach suggestions to Ticket field
+        input.setAttribute("list", list_id);
+        input.setAttribute("autocomplete", "off");
+    });
+}
+
+
+// Display complete site row
+function get_site_label(row) {
+    return [
+        row.site_name,
+        row.region,
+        row.city,
+        row.country,
+        row.street,
+        row.postal_code
+    ].filter(value => value).join(" | ");
+}
+
+
+// Populate Ticket fields
+function fill_site_details(frm, selected) {
+    frm.set_value("site_name", selected.site_name || "");
+    frm.set_value("site_region", selected.region || "");
+    frm.set_value("site_city", selected.city || "");
+    frm.set_value("country", selected.country || "");
+    frm.set_value("street", selected.street || "");
+    frm.set_value("postal_code", selected.postal_code || "");
+}
+
+
+
+// Display complete child table row
+function get_site_label(row) {
+    return [
+        row.site_name,
+        row.region,
+        row.city,
+        row.country,
+        row.street,
+        row.postal_code
+    ].filter(value => value).join(" | ");
+}
+
+
+// Populate Ticket fields
+function fill_site_details(frm, selected) {
+
+    frm.set_value("site_name", selected.site_name || "");
+    frm.set_value("site_region", selected.region || "");
+    frm.set_value("site_city", selected.city || "");
+    frm.set_value("country", selected.country || "");
+    frm.set_value("street", selected.street || "");
+    frm.set_value("postal_code", selected.postal_code || "");
+}
+
+
+// Clear site details
+function clear_site_fields(frm) {
+
+    [
+        "site_name",
+        "site_region",
+        "site_city",
+        "street",
+        "country",
+        "postal_code"
+    ].forEach(field => {
+        frm.set_value(field, "");
+    });
+}
+
+
+function get_site_label(row) {
+    return [
+        row.site_name,
+        row.region,
+        row.city,
+        row.country,
+        row.street,
+        row.postal_code
+    ].map(value => value || "-").join(" , ");
+}
+
+function clear_site_fields(frm) {
+    [
+        "site_name",
+        "site_region",
+        "site_city",
+        "country",
+        "street",
+        "postal_code"
+    ].forEach(field => {
+        frm.set_value(field, "");
+    });
+}
+
+
+
+
+function ticket_address(doc) {
+    return [doc[F.street], doc[F.city], doc[F.postal_code], doc[F.country]]
+        .filter(Boolean).join(', ');
+}
+
+// Load Leaflet once (free, from CDN)
+function load_leaflet() {
+    if (window.L) return Promise.resolve();
+    if (window._leaflet_loading) return window._leaflet_loading;
+    window._leaflet_loading = new Promise((resolve, reject) => {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        document.head.appendChild(css);
+
+        const js = document.createElement('script');
+        js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        js.onload = resolve;
+        js.onerror = reject;
+        document.head.appendChild(js);
+    });
+    return window._leaflet_loading;
+}
+
+async function render_ticket_map(frm) {
+    const field = frm.fields_dict[F.map];
+    if (!field) return;
+
+    const lat = frm.doc[F.lat], lon = frm.doc[F.lon];
+    if (frm._site_map) { frm._site_map.remove(); frm._site_map = null; }
+    if (!lat || !lon) { field.$wrapper.html(''); return; }
+
+    const name = frm.doc[F.site_name] || frm.doc[F.city] || 'Site';
+
+    field.$wrapper.html(`
+      <style>
+        .site-map-box{position:relative;width:100%;max-width:420px;height:200px;
+          border:1px solid var(--border-color);border-radius:12px;overflow:hidden;cursor:pointer}
+        .site-map-box .leaflet-container{cursor:pointer}
+        .site-map-box .leaflet-control-attribution{font-size:8px;padding:0 4px;
+          background:rgba(255,255,255,.6);color:#666}
+        .site-map-box .leaflet-control-attribution a{color:#666}
+        .site-map-label{font-weight:600;font-size:12px;padding:2px 8px;border-radius:6px}
+      </style>
+      <div class="site-map-box"><div class="site-map-canvas" style="width:100%;height:100%"></div></div>`);
+
+    await load_leaflet();
+
+    const el = field.$wrapper.find('.site-map-canvas')[0];
+    const map = L.map(el, {
+        center: [lat, lon],
+        zoom: 15,
+        zoomControl: false,
+        dragging: false,
+        scrollWheelZoom: false,
+        doubleClickZoom: false,
+        boxZoom: false,
+        keyboard: false,
+        touchZoom: false
+    });
+
+    map.attributionControl.setPrefix(false);   // removes "Leaflet" text
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OSM'
+    }).addTo(map);
+
+    L.circleMarker([lat, lon], {
+        radius: 8, color: '#fff', weight: 2, fillColor: '#e53935', fillOpacity: 1
+    })
+    .bindTooltip(frappe.utils.escape_html(name), {
+        permanent: true, direction: 'top', offset: [0, -8], className: 'site-map-label'
+    })
+    .addTo(map);
+
+    map.on('click', () => window.open(`https://www.google.com/maps?q=${lat},${lon}`, '_blank'));
+
+    // fix size if the map is inside a tab or section that was hidden when drawn
+    setTimeout(() => map.invalidateSize(), 300);
+    frm._site_map = map;
+}
+
+let geo_timer;
+function geocode_ticket(frm) {
+    clearTimeout(geo_timer);
+    geo_timer = setTimeout(async () => {          // wait until typing stops
+        const address = ticket_address(frm.doc);
+        if (!address) { render_ticket_map(frm); return; }
+        try {
+            const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='
+                                    + encodeURIComponent(address));
+            const data = await res.json();
+            if (data.length) {
+                await frm.set_value({
+                    [F.lat]: parseFloat(data[0].lat),
+                    [F.lon]: parseFloat(data[0].lon)
+                });
+            } else {
+                await frm.set_value({ [F.lat]: 0, [F.lon]: 0 });
+                frappe.show_alert({ message: __('Address not found on map: {0}', [address]), indicator: 'orange' });
+            }
+        } catch (e) {
+            console.error('Geocoding failed', e);
+        }
+        render_ticket_map(frm);
+    }, 1200);
+}
+

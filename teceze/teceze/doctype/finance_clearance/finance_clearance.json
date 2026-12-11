@@ -1,0 +1,279 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "FIN-CLR-.YYYY.-.#####",
+ "creation": "2026-12-03 15:25:27.994540",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "emp_details_tab",
+  "employee_separation",
+  "employee_name",
+  "designation",
+  "custom_last_working_date",
+  "column_break_yzhn",
+  "employee",
+  "department",
+  "custom_employee_mail",
+  "revised_lwd",
+  "details_tab",
+  "finance_section",
+  "pending_salary__reimbursement",
+  "salary__reimbursement_details",
+  "assetrelated_recovery",
+  "asset_recovery_details",
+  "other_financial_dues",
+  "other_financial_dues_details",
+  "custom_hr_team_mail",
+  "column_break_itvd",
+  "salary_advance__loan_recovery",
+  "loan_recovery_details",
+  "outstanding_payments__dues",
+  "outstanding_payments_details",
+  "finance_comments",
+  "cleared_by",
+  "section_break_rrbs",
+  "finance_clearance_status",
+  "column_break_dfqi"
+ ],
+ "fields": [
+  {
+   "fieldname": "finance_section",
+   "fieldtype": "Section Break",
+   "label": "<strong style=\"color:#0C447C\">Finance Review</strong>"
+  },
+  {
+   "fieldname": "employee_separation",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "ignore_user_permissions": 1,
+   "in_list_view": 1,
+   "label": "Employee Separation",
+   "options": "Employee Separation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "ignore_user_permissions": 1,
+   "in_list_view": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "pending_salary__reimbursement",
+   "fieldtype": "Check",
+   "label": "Pending Salary / Reimbursement"
+  },
+  {
+   "default": "0",
+   "fieldname": "salary_advance__loan_recovery",
+   "fieldtype": "Check",
+   "label": "Salary Advance / Loan Recovery"
+  },
+  {
+   "default": "0",
+   "fieldname": "outstanding_payments__dues",
+   "fieldtype": "Check",
+   "label": "Outstanding Payments / Dues"
+  },
+  {
+   "default": "0",
+   "fieldname": "assetrelated_recovery",
+   "fieldtype": "Check",
+   "label": "Asset-Related Recovery"
+  },
+  {
+   "default": "0",
+   "fieldname": "other_financial_dues",
+   "fieldtype": "Check",
+   "label": "Other Financial Dues"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "finance_clearance_status",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "in_list_view": 1,
+   "label": "Finance Clearance Status",
+   "options": "Pending\nCompleted"
+  },
+  {
+   "fieldname": "finance_comments",
+   "fieldtype": "Small Text",
+   "label": "Finance Comments",
+   "mandatory_depends_on": "eval:doc.workflow_state == \"Pending Finance Clearance\""
+  },
+  {
+   "fieldname": "cleared_by",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Cleared By",
+   "mandatory_depends_on": "eval:doc.workflow_state == \"Pending Finance Clearance\"",
+   "options": "User"
+  },
+  {
+   "fieldname": "column_break_itvd",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "custom_hr_team_mail",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "HR Team Mail",
+   "options": "Email",
+   "read_only": 1
+  },
+  {
+   "fieldname": "emp_details_tab",
+   "fieldtype": "Tab Break",
+   "label": "<b style=\"color:#555555;font-size:15px\">Employee Details</b>"
+  },
+  {
+   "fetch_from": "employee.employee_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.designation",
+   "fieldname": "designation",
+   "fieldtype": "Data",
+   "label": "Designation",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee_separation.custom_last_working_date",
+   "fieldname": "custom_last_working_date",
+   "fieldtype": "Date",
+   "label": "Last Working Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_yzhn",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "employee.department",
+   "fieldname": "department",
+   "fieldtype": "Data",
+   "label": "Department",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.company_email",
+   "fieldname": "custom_employee_mail",
+   "fieldtype": "Data",
+   "label": "Employee Mail",
+   "read_only": 1
+  },
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "<b style=\"color:#555555;font-size:15px\">Clearance </b>"
+  },
+  {
+   "fieldname": "section_break_rrbs",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_dfqi",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "employee_separation.custom_revised_lwd",
+   "fieldname": "revised_lwd",
+   "fieldtype": "Date",
+   "label": "Revised Last Working Date",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.pending_salary__reimbursement == 1",
+   "fieldname": "salary__reimbursement_details",
+   "fieldtype": "Small Text",
+   "label": "Salary / Reimbursement Details",
+   "mandatory_depends_on": "eval:doc.pending_salary__reimbursement == 1 && doc.workflow_state == \"Pending Finance Clearance\""
+  },
+  {
+   "depends_on": "eval:doc.assetrelated_recovery == 1",
+   "fieldname": "asset_recovery_details",
+   "fieldtype": "Small Text",
+   "label": "Asset Recovery Details",
+   "mandatory_depends_on": "eval:doc.assetrelated_recovery == 1 && doc.workflow_state == \"Pending Finance Clearance\""
+  },
+  {
+   "depends_on": "eval:doc.other_financial_dues == 1",
+   "fieldname": "other_financial_dues_details",
+   "fieldtype": "Small Text",
+   "label": "Other Financial Dues Details",
+   "mandatory_depends_on": "eval:doc.other_financial_dues == 1 && doc.workflow_state == \"Pending Finance Clearance\""
+  },
+  {
+   "depends_on": "eval:doc.salary_advance__loan_recovery == 1",
+   "fieldname": "loan_recovery_details",
+   "fieldtype": "Small Text",
+   "label": "Loan Recovery Details",
+   "mandatory_depends_on": "eval:doc.salary_advance__loan_recovery == 1 && doc.workflow_state == \"Pending Finance Clearance\""
+  },
+  {
+   "depends_on": "eval:doc.outstanding_payments__dues == 1",
+   "fieldname": "outstanding_payments_details",
+   "fieldtype": "Small Text",
+   "label": "Outstanding Payments Details",
+   "mandatory_depends_on": "eval:doc.outstanding_payments__dues == 1 && doc.workflow_state == \"Pending Finance Clearance\""
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-11 11:27:19.685597",
+ "modified_by": "Administrator",
+ "module": "Teceze",
+ "name": "Finance Clearance",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Finance",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -5,6 +5,7 @@
  "creation": "2026-11-04 14:15:28.651795",
  "default_view": "List",
  "doctype": "DocType",
+ "email_append_to": 1,
  "engine": "InnoDB",
  "field_order": [
   "details",
@@ -13,8 +14,10 @@
   "naming_series",
   "client_and_project_section",
   "category",
+  "region",
   "column_break_bvws",
   "client_name",
+  "site_country",
   "column_break_fkdw",
   "project_name",
   "section_break_ohdb",
@@ -33,7 +36,6 @@
   "time_zone",
   "section_break_kyey",
   "service_level",
-  "country",
   "column_break_cwcp",
   "activity_duration",
   "city",
@@ -44,7 +46,21 @@
   "column_break_vnqq",
   "activity_date",
   "activity_time",
+  "section_break_dttd",
+  "site_location",
   "site_and_scope_section",
+  "site_region",
+  "country",
+  "site_name",
+  "latitude",
+  "column_break_oelh",
+  "site_city",
+  "street",
+  "postal_code",
+  "longitude",
+  "column_break_qqbf",
+  "site_map",
+  "section_break_sfdl",
   "location_address",
   "requirement__description",
   "scope_of_work",
@@ -127,6 +143,7 @@
    "bold": 1,
    "fieldname": "timing_and_service_level_section",
    "fieldtype": "Section Break",
+   "hidden": 1,
    "label": "<b style=\"color:#2490EF;font-size:15px\">Timing, service level and activity schedule</b>"
   },
   {
@@ -171,7 +188,7 @@
    "bold": 1,
    "fieldname": "site_and_scope_section",
    "fieldtype": "Section Break",
-   "label": "<b style=\"color:#2490EF;font-size:15px\">Site and Scope</b>"
+   "read_only": 1
   },
   {
    "fieldname": "requirement__description",
@@ -276,8 +293,8 @@
   {
    "fieldname": "location_address",
    "fieldtype": "Small Text",
-   "label": "Location / Address",
-   "reqd": 1
+   "hidden": 1,
+   "label": "Location / Address"
   },
   {
    "fieldname": "spoc_name",
@@ -307,10 +324,12 @@
    "label": "<b style=\"color:#555555;font-size:15px\">Details</b>"
   },
   {
+   "fetch_from": "project_name.custom_country",
    "fieldname": "country",
-   "fieldtype": "Link",
+   "fieldtype": "Data",
    "label": "Country",
    "options": "Country",
+   "read_only": 1,
    "reqd": 1
   },
   {
@@ -365,10 +384,10 @@
   {
    "default": "__user",
    "fieldname": "ticket_owner",
-   "fieldtype": "Link",
+   "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Ticket Owner",
-   "options": "User",
+   "label": "Ticket Owner (Email)",
+   "options": "Email",
    "read_only": 1
   },
   {
@@ -400,13 +419,94 @@
    "fieldname": "attachment",
    "fieldtype": "Attach",
    "label": "Attachment"
+  },
+  {
+   "fieldname": "site_name",
+   "fieldtype": "Small Text",
+   "label": "Site Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "street",
+   "fieldtype": "Small Text",
+   "label": "Street",
+   "read_only": 1
+  },
+  {
+   "fieldname": "postal_code",
+   "fieldtype": "Data",
+   "label": "Postal Code",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "project_name.custom_region",
+   "fieldname": "region",
+   "fieldtype": "Data",
+   "label": "Region"
+  },
+  {
+   "fieldname": "site_region",
+   "fieldtype": "Data",
+   "label": "Region",
+   "read_only": 1
+  },
+  {
+   "fieldname": "site_city",
+   "fieldtype": "Data",
+   "label": "City",
+   "read_only": 1
+  },
+  {
+   "fieldname": "site_location",
+   "fieldtype": "Data",
+   "label": "Site Location"
+  },
+  {
+   "fieldname": "section_break_sfdl",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_oelh",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "hidden": 1,
+   "label": "Latitude"
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "hidden": 1,
+   "label": "Longitude"
+  },
+  {
+   "fieldname": "site_map",
+   "fieldtype": "HTML",
+   "label": "Site Map"
+  },
+  {
+   "fieldname": "section_break_dttd",
+   "fieldtype": "Section Break",
+   "label": "<b style=\"color:#2490EF;font-size:15px\">Select Site  Location</b>"
+  },
+  {
+   "fieldname": "column_break_qqbf",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "project_name.custom_country",
+   "fieldname": "site_country",
+   "fieldtype": "Data",
+   "label": "Primary Country"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-01 12:33:48.904999",
+ "modified": "2026-12-10 17:03:00.117728",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Ticket",
@@ -429,7 +529,9 @@
  ],
  "row_format": "Dynamic",
  "rows_threshold_for_grid_search": 20,
+ "sender_field": "ticket_owner",
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "subject_field": "activity__details"
 }

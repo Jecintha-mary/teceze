@@ -2,6 +2,7 @@
  "actions": [],
  "allow_bulk_edit": 1,
  "allow_rename": 1,
+ "autoname": "naming_series:",
  "creation": "2026-12-01 14:09:54.517803",
  "doctype": "DocType",
  "engine": "InnoDB",
@@ -36,7 +37,8 @@
   "job_title",
   "visa",
   "bank_details",
-  "other_documents"
+  "other_documents",
+  "naming_series"
  ],
  "fields": [
   {
@@ -93,18 +95,24 @@
    "label": "Professional Certifications"
   },
   {
+   "depends_on": "eval:doc.job_applicant",
+   "fetch_from": "job_applicant.applicant_name",
    "fieldname": "candidate_name",
    "fieldtype": "Data",
    "label": "Candidate Name",
    "read_only": 1
   },
   {
+   "depends_on": "eval:doc.job_applicant",
+   "fetch_from": "job_applicant.email_id",
    "fieldname": "email",
    "fieldtype": "Data",
    "label": "Email",
    "read_only": 1
   },
   {
+   "depends_on": "eval:doc.job_applicant",
+   "fetch_from": "job_applicant.phone_number",
    "fieldname": "phone_number",
    "fieldtype": "Data",
    "label": "Phone Number",
@@ -131,6 +139,7 @@
   {
    "fieldname": "passport",
    "fieldtype": "Attach",
+   "in_list_view": 1,
    "label": "Passport"
   },
   {
@@ -147,8 +156,7 @@
    "fieldname": "job_applicant",
    "fieldtype": "Link",
    "label": "Job Applicant",
-   "options": "Job Applicant",
-   "read_only": 1
+   "options": "Job Applicant"
   },
   {
    "fieldname": "token",
@@ -195,6 +203,8 @@
    "read_only": 1
   },
   {
+   "depends_on": "eval:doc.job_applicant",
+   "fetch_from": "job_applicant.custom_work_type",
    "fieldname": "work_type",
    "fieldtype": "Select",
    "label": "Work Type",
@@ -202,6 +212,7 @@
    "read_only": 1
   },
   {
+   "depends_on": "eval:doc.job_applicant",
    "fieldname": "job_title",
    "fieldtype": "Data",
    "label": "Job Title",
@@ -225,15 +236,23 @@
    "fieldtype": "Table",
    "label": "Other Documents",
    "options": "Support Document File"
+  },
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Naming Series",
+   "options": "SUP-DOC-.YYYY.-.####"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-02 13:00:29.394511",
+ "modified": "2026-12-03 00:28:35.279600",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Support Documents",
+ "naming_rule": "By \"Naming Series\" field",
  "owner": "Administrator",
  "permissions": [
   {

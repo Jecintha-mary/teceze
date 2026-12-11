@@ -1,0 +1,48 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "creation": "2026-11-26 16:34:52.858723",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "policy_and_agreement",
+  "is_agree",
+  "agree_time"
+ ],
+ "fields": [
+  {
+   "fieldname": "policy_and_agreement",
+   "fieldtype": "Link",
+   "label": "Policy and Agreement",
+   "options": "Policy and agreement"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_agree",
+   "fieldtype": "Check",
+   "label": "Is Agree"
+  },
+  {
+   "fieldname": "agree_time",
+   "fieldtype": "Datetime",
+   "label": "Agree Time "
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-11-27 15:30:18.585746",
+ "modified_by": "Administrator",
+ "module": "Teceze",
+ "name": "Employee Policy Agreement",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

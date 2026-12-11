@@ -84,10 +84,13 @@ class CustomLeaveEncashment(LeaveEncashment):
 
 def validate(doc, method):
     encashment_date = getdate(doc.encashment_date)
+    roles = frappe.get_roles()
+    if "HR Manager" in roles or frappe.session.user == "Administrator":
+        return
 
-    if encashment_date.month != 12 or encashment_date.day > 11:
+    if encashment_date.month != 12 or encashment_date.day > 7:
         frappe.throw(
-            _("Leave Encashment can be applied only between 1st and 11th December.")
+            _("Leave Encashment can be applied only between 1st and 7th December.")
         )
 
     if not doc.leave_period:

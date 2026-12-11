@@ -2,70 +2,64 @@
  "actions": [],
  "allow_bulk_edit": 1,
  "allow_rename": 1,
+ "autoname": "field:account_name",
  "creation": "2026-11-20 14:02:49.555940",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "opportunity",
   "account_name",
   "type",
   "webiste",
-  "phone",
-  "site",
+  "country",
   "column_break_okbi",
-  "parent_account",
   "account_owner",
-  "description",
   "industry",
-  "no_of_employee"
+  "region",
+  "no_of_employee",
+  "section_break_bsrj",
+  "custom_account_dashboard",
+  "opportunity_tab",
+  "opportunity_list",
+  "quotation_tab",
+  "contatcts",
+  "contacts_tab",
+  "contatcs"
  ],
  "fields": [
   {
    "fieldname": "account_name",
    "fieldtype": "Data",
-   "label": "Account Name"
+   "label": "Account Name",
+   "unique": 1
   },
   {
+   "fetch_from": "opportunity.website",
    "fieldname": "webiste",
-   "fieldtype": "Small Text",
+   "fieldtype": "Data",
    "label": "Webiste "
   },
   {
-   "fieldname": "description",
-   "fieldtype": "Small Text",
-   "label": "Description"
-  },
-  {
+   "fetch_from": "opportunity.custom_lead_type_",
    "fieldname": "type",
    "fieldtype": "Select",
    "label": "Type",
    "options": "\nPartner\nClient\nCustomer\nVendor\nProspect"
   },
   {
-   "fieldname": "parent_account",
-   "fieldtype": "Data",
-   "label": "Parent Account"
-  },
-  {
+   "fetch_from": "opportunity.lead_owner",
    "fieldname": "account_owner",
    "fieldtype": "Data",
    "label": "Account Owner"
   },
   {
-   "fieldname": "phone",
-   "fieldtype": "Phone",
-   "label": "Phone"
-  },
-  {
+   "fetch_from": "opportunity.industry",
    "fieldname": "industry",
-   "fieldtype": "Select",
+   "fieldtype": "Data",
    "label": "Industry"
   },
   {
-   "fieldname": "site",
-   "fieldtype": "Data",
-   "label": "Site"
-  },
-  {
+   "fetch_from": "opportunity.no_of_employees",
    "fieldname": "no_of_employee",
    "fieldtype": "Int",
    "label": "No of Employee"
@@ -73,15 +67,74 @@
   {
    "fieldname": "column_break_okbi",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "opportunity",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Opportunity",
+   "options": "Opportunity"
+  },
+  {
+   "fetch_from": "opportunity.country",
+   "fieldname": "country",
+   "fieldtype": "Data",
+   "label": "country"
+  },
+  {
+   "fetch_from": "opportunity.custom_region_name",
+   "fieldname": "region",
+   "fieldtype": "Data",
+   "label": "Region"
+  },
+  {
+   "fieldname": "opportunity_tab",
+   "fieldtype": "Tab Break",
+   "label": "Opportunity"
+  },
+  {
+   "fieldname": "opportunity_list",
+   "fieldtype": "HTML",
+   "label": "Opportunity List"
+  },
+  {
+   "fieldname": "quotation_tab",
+   "fieldtype": "Tab Break",
+   "label": "Quotation"
+  },
+  {
+   "fieldname": "contatcts",
+   "fieldtype": "HTML",
+   "label": "Contatcts"
+  },
+  {
+   "fieldname": "contacts_tab",
+   "fieldtype": "Tab Break",
+   "label": "Contacts"
+  },
+  {
+   "fieldname": "contatcs",
+   "fieldtype": "HTML",
+   "label": "Contatcs"
+  },
+  {
+   "fieldname": "custom_account_dashboard",
+   "fieldtype": "HTML",
+   "label": "Html Field"
+  },
+  {
+   "fieldname": "section_break_bsrj",
+   "fieldtype": "Section Break"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-20 14:17:53.900941",
+ "modified": "2026-12-04 22:56:23.151218",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Accounts",
+ "naming_rule": "By fieldname",
  "owner": "Administrator",
  "permissions": [
   {
@@ -93,6 +146,30 @@
    "read": 1,
    "report": 1,
    "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales User",
    "share": 1,
    "write": 1
   }

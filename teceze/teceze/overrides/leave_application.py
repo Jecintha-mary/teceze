@@ -76,6 +76,11 @@ def validate(doc,method):
 
 
 def validate_probation_leave(doc):
+    workflow_state = (doc.workflow_state or "").strip().lower()
+    status = (doc.status or "").strip().lower()
+
+    if workflow_state in ("rejected", "cancelled") or status in ("rejected", "cancelled"):
+        return
     if not doc.from_date:
         return
 

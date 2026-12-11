@@ -22,7 +22,8 @@
   "signed_document",
   "signature_type",
   "signature_image",
-  "expires_on"
+  "expires_on",
+  "document_type"
  ],
  "fields": [
   {
@@ -112,12 +113,18 @@
    "fieldname": "expires_on",
    "fieldtype": "Datetime",
    "label": "Expires On"
+  },
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Select",
+   "label": "Document Type",
+   "options": "Offer Letter\nNDA\nTerms of Employment"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-07-17 15:07:22.022452",
+ "modified": "2026-11-29 17:46:58.436066",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "E-Sign Request",

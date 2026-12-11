@@ -1,0 +1,721 @@
+body.tz-policy-gate-open {
+	overflow: hidden;
+}
+
+.tz-policy-gate,
+.tz-policy-gate *,
+.tz-policy-gate *::before,
+.tz-policy-gate *::after {
+	box-sizing: border-box;
+}
+
+.tz-policy-gate {
+	/* Colours */
+	--tz-pg-backdrop: #bfc3cc;
+	--tz-pg-card: var(--card-bg, #ffffff);
+	--tz-pg-text: var(--text-color, #1f2937);
+	--tz-pg-heading: var(--heading-color, #0f172a);
+	--tz-pg-muted: var(--text-muted, #4b5563);
+	--tz-pg-border: #dde3f0;
+	--tz-pg-teal: #0f9488;
+	--tz-pg-teal-soft: #e3f5f2;
+	--tz-pg-ring: #8e9ab8;
+	--tz-pg-ring-fill: #dfe4f5;
+	--tz-pg-ok: #15803d;
+	--tz-pg-banner-bg: #fef1d6;
+	--tz-pg-banner-text: #9a3c0c;
+	--tz-pg-locked-bg: #fde7e4;
+	--tz-pg-locked-text: #b42318;
+	--tz-pg-hint: #475577;
+	--tz-pg-footer-bg: #eef1fc;
+
+	/* Type scale: title > section > body > small > caps */
+	--tz-pg-fs-title: clamp(22px, calc(17px + 1.4vw), 30px);
+	--tz-pg-fs-lead: clamp(14px, calc(13px + 0.3vw), 16px);
+	--tz-pg-fs-section: clamp(15px, calc(14px + 0.3vw), 17px);
+	--tz-pg-fs-body: clamp(15px, calc(14.5px + 0.2vw), 17px);
+	--tz-pg-fs-small: clamp(13px, calc(12.5px + 0.15vw), 14px);
+	--tz-pg-fs-caps: clamp(11px, calc(10.5px + 0.15vw), 13px);
+	--tz-pg-lh-tight: 1.25;
+	--tz-pg-lh-body: 1.6;
+
+	/* Spacing and sizes */
+	--tz-pg-radius: 16px;
+	--tz-pg-radius-sm: 12px;
+	/* Vertical spacing follows the screen height as well as the width, so
+	   the card stays compact on short screens. */
+	--tz-pg-pad-x: clamp(18px, 4.5vw, 40px);
+	--tz-pg-pad-top: clamp(20px, min(5vw, 4.5vh), 44px);
+	--tz-pg-pad-bottom: clamp(18px, min(4.5vw, 4vh), 36px);
+	--tz-pg-gap-block: clamp(14px, min(4vw, 3vh), 30px);
+	--tz-pg-row-pad: clamp(10px, min(2.6vw, 1.9vh), 20px);
+	--tz-pg-icon-tile: clamp(40px, min(calc(36px + 1.4vw), 6.2vh), 56px);
+	--tz-pg-btn-height: clamp(44px, min(calc(44px + 1vw), 6.6vh), 56px);
+	--tz-pg-outer-top: max(16px, env(safe-area-inset-top));
+	--tz-pg-outer-bottom: max(16px, env(safe-area-inset-bottom));
+	--tz-pg-checkbox: 22px;
+	--tz-pg-card-width: 676px;
+
+	position: fixed;
+	inset: 0;
+	z-index: 1035; /* above the navbar, below Frappe dialogs and alerts */
+	display: flex;
+	padding: var(--tz-pg-outer-top) max(16px, env(safe-area-inset-right)) var(--tz-pg-outer-bottom)
+		max(16px, env(safe-area-inset-left));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	background: var(--tz-pg-backdrop);
+	color: var(--tz-pg-text);
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+[data-theme="dark"] .tz-policy-gate {
+	--tz-pg-backdrop: #111318;
+	--tz-pg-border: var(--border-color, #343a46);
+	--tz-pg-teal: #2dd4bf;
+	--tz-pg-teal-soft: rgba(45, 212, 191, 0.14);
+	--tz-pg-ring: #7c87a3;
+	--tz-pg-ring-fill: rgba(124, 135, 163, 0.25);
+	--tz-pg-ok: #4ade80;
+	--tz-pg-banner-bg: rgba(245, 158, 11, 0.14);
+	--tz-pg-banner-text: #fbbf24;
+	--tz-pg-locked-bg: rgba(248, 113, 113, 0.14);
+	--tz-pg-locked-text: #fca5a5;
+	--tz-pg-hint: var(--text-muted, #a3aab8);
+	--tz-pg-footer-bg: rgba(255, 255, 255, 0.04);
+}
+
+/* ---------------------------------------------------------------------------
+ * Card
+ * ------------------------------------------------------------------------- */
+
+.tz-pg-card {
+	margin: auto; /* centres the card but still scrolls when taller than the screen */
+	width: 100%;
+	max-width: var(--tz-pg-card-width);
+	background: var(--tz-pg-card);
+	border-radius: var(--tz-pg-radius);
+	box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
+	/* no overflow:hidden here, so the sticky buttons on phones keep working */
+}
+
+.tz-pg-body {
+	padding: var(--tz-pg-pad-top) var(--tz-pg-pad-x) var(--tz-pg-pad-bottom);
+}
+
+.tz-pg-title {
+	margin: 0 0 clamp(6px, 1vh, 10px);
+	text-align: center;
+	font-size: var(--tz-pg-fs-title);
+	font-weight: 700;
+	line-height: var(--tz-pg-lh-tight);
+	letter-spacing: -0.01em;
+	color: var(--tz-pg-heading);
+	text-wrap: balance;
+}
+
+.tz-pg-subtitle {
+	margin: 0 auto var(--tz-pg-gap-block);
+	max-width: 36em;
+	text-align: center;
+	font-size: var(--tz-pg-fs-lead);
+	line-height: var(--tz-pg-lh-body);
+	color: var(--tz-pg-muted);
+	text-wrap: pretty;
+}
+
+/* ---------------------------------------------------------------------------
+ * Banner
+ * ------------------------------------------------------------------------- */
+
+.tz-pg-banner {
+	display: flex;
+	gap: clamp(10px, 2vw, 14px);
+	align-items: flex-start;
+	margin-bottom: var(--tz-pg-gap-block);
+	padding: clamp(10px, min(2.5vw, 1.8vh), 18px) clamp(14px, 3vw, 20px);
+	border-radius: var(--tz-pg-radius-sm);
+	background: var(--tz-pg-banner-bg);
+	color: var(--tz-pg-banner-text);
+}
+
+.tz-pg-banner.is-locked {
+	background: var(--tz-pg-locked-bg);
+	color: var(--tz-pg-locked-text);
+}
+
+.tz-pg-banner p {
+	margin: 0;
+	font-size: var(--tz-pg-fs-small);
+	line-height: 1.7;
+}
+
+.tz-pg-banner strong {
+	font-weight: 700;
+}
+
+.tz-pg-banner-icon {
+	flex: 0 0 auto;
+	display: inline-flex;
+}
+
+.tz-pg-banner-icon svg {
+	width: clamp(18px, calc(16px + 0.6vw), 22px);
+	height: clamp(18px, calc(16px + 0.6vw), 22px);
+	margin-top: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Documents
+ * ------------------------------------------------------------------------- */
+
+.tz-pg-docs-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 4px 12px;
+	margin-bottom: 12px;
+}
+
+.tz-pg-docs-title {
+	font-size: var(--tz-pg-fs-section);
+	font-weight: 700;
+	color: var(--tz-pg-heading);
+}
+
+.tz-pg-dot {
+	margin: 0 8px 0 10px;
+	color: var(--tz-pg-muted);
+}
+
+.tz-pg-count {
+	font-size: var(--tz-pg-fs-small);
+	color: var(--tz-pg-muted);
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.tz-pg-mandatory {
+	font-size: var(--tz-pg-fs-caps);
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--tz-pg-muted);
+	white-space: nowrap;
+}
+
+.tz-pg-docs-wrap {
+	position: relative;
+	border: 1px solid var(--tz-pg-border);
+	border-radius: var(--tz-pg-radius-sm);
+	overflow: hidden;
+}
+
+.tz-pg-docs {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* The list scrolls inside the card: with more than 3 documents (the script
+   sets its height from the first 3 rows), and on short screens where the
+   card has to shrink to fit. */
+.tz-pg-docs {
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: var(--tz-pg-ring) transparent;
+}
+
+.tz-pg-docs::-webkit-scrollbar {
+	width: 8px;
+}
+
+.tz-pg-docs::-webkit-scrollbar-thumb {
+	border: 2px solid transparent;
+	border-radius: 8px;
+	background: var(--tz-pg-ring) padding-box;
+}
+
+.tz-pg-docs-wrap.is-scrollable .tz-pg-docs:focus-visible {
+	outline: 2px solid var(--tz-pg-teal);
+	outline-offset: -2px;
+}
+
+/* Fades at the top and bottom edge while more documents are hidden there. */
+.tz-pg-docs-wrap::before,
+.tz-pg-docs-wrap::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 10px; /* leave the scrollbar uncovered */
+	height: 28px;
+	z-index: 1;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.15s ease;
+}
+
+.tz-pg-docs-wrap::before {
+	top: 0;
+	background: linear-gradient(to bottom, var(--tz-pg-card), transparent);
+}
+
+.tz-pg-docs-wrap::after {
+	bottom: 0;
+	background: linear-gradient(to top, var(--tz-pg-card), transparent);
+}
+
+.tz-pg-docs-wrap.has-more-above::before,
+.tz-pg-docs-wrap.has-more-below::after {
+	opacity: 1;
+}
+
+.tz-pg-scroll-hint {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 8px 0 0;
+	font-size: var(--tz-pg-fs-small);
+	color: var(--tz-pg-muted);
+}
+
+.tz-pg-scroll-hint svg {
+	flex: 0 0 auto;
+	width: 15px;
+	height: 15px;
+}
+
+.tz-pg-doc {
+	display: flex;
+	align-items: center;
+	gap: clamp(12px, 2.6vw, 20px);
+	padding: var(--tz-pg-row-pad);
+}
+
+.tz-pg-doc + .tz-pg-doc {
+	border-top: 1px solid var(--tz-pg-border);
+}
+
+.tz-pg-doc-icon {
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--tz-pg-icon-tile);
+	height: var(--tz-pg-icon-tile);
+	border-radius: var(--tz-pg-radius-sm);
+	background: var(--tz-pg-teal-soft);
+	color: var(--tz-pg-teal);
+}
+
+.tz-pg-doc-icon svg {
+	width: 45%;
+	height: 45%;
+}
+
+.tz-pg-doc-main {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.tz-pg-doc-title {
+	font-size: var(--tz-pg-fs-section);
+	font-weight: 700;
+	line-height: 1.35;
+	color: var(--tz-pg-heading);
+	overflow-wrap: break-word;
+}
+
+.tz-pg-doc-state {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 4px;
+	font-size: var(--tz-pg-fs-small);
+	color: var(--tz-pg-muted);
+}
+
+.tz-pg-doc-state.is-opened {
+	color: var(--tz-pg-ok);
+}
+
+.tz-pg-doc-state svg {
+	flex: 0 0 auto;
+	width: 16px;
+	height: 16px;
+}
+
+.tz-pg-ring {
+	flex: 0 0 auto;
+	display: inline-block;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	border: 2px solid var(--tz-pg-ring);
+	background: var(--tz-pg-ring-fill);
+}
+
+.tz-pg-open {
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 40px;
+	padding: 8px 12px;
+	border-radius: 10px;
+	font-size: var(--tz-pg-fs-body);
+	font-weight: 700;
+	color: var(--tz-pg-teal);
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.tz-pg-open:hover,
+.tz-pg-open:focus-visible {
+	background: var(--tz-pg-teal-soft);
+	color: var(--tz-pg-teal);
+	text-decoration: none;
+}
+
+.tz-pg-open svg {
+	width: 18px;
+	height: 18px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Confirmation
+ * ------------------------------------------------------------------------- */
+
+.tz-pg-confirm {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	margin: var(--tz-pg-gap-block) 0 0;
+	font-size: var(--tz-pg-fs-body);
+	font-weight: 400;
+	line-height: 1.5;
+	color: var(--tz-pg-text);
+	cursor: pointer;
+}
+
+.tz-pg-confirm.is-disabled {
+	cursor: not-allowed;
+	color: var(--tz-pg-muted);
+}
+
+.tz-pg-checkbox {
+	flex: 0 0 auto;
+	width: var(--tz-pg-checkbox) !important;
+	height: var(--tz-pg-checkbox) !important;
+	margin: 1px 0 0 !important;
+	accent-color: var(--tz-pg-teal);
+	cursor: inherit;
+}
+
+.tz-pg-hint {
+	margin: 12px 0 0 calc(var(--tz-pg-checkbox) + 12px);
+	font-size: var(--tz-pg-fs-small);
+	line-height: 1.5;
+	color: var(--tz-pg-hint);
+}
+
+/* ---------------------------------------------------------------------------
+ * Buttons
+ * ------------------------------------------------------------------------- */
+
+.tz-pg-actions {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: clamp(10px, 2.5vw, 20px);
+	margin-top: var(--tz-pg-gap-block);
+}
+
+.tz-pg-actions.is-single {
+	grid-template-columns: 1fr;
+}
+
+.tz-pg-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	min-height: var(--tz-pg-btn-height);
+	padding: 0 20px;
+	border-radius: var(--tz-pg-radius-sm);
+	font-size: var(--tz-pg-fs-body);
+	font-weight: 700;
+	line-height: 1.2;
+	cursor: pointer;
+	touch-action: manipulation;
+	transition: filter 0.15s ease, opacity 0.15s ease;
+}
+
+.tz-pg-btn svg {
+	width: 20px;
+	height: 20px;
+}
+
+.tz-pg-btn:focus-visible,
+.tz-pg-open:focus-visible,
+.tz-pg-checkbox:focus-visible {
+	outline: 2px solid var(--tz-pg-teal);
+	outline-offset: 2px;
+}
+
+.tz-pg-later {
+	background: var(--tz-pg-card);
+	border: 1px solid var(--tz-pg-border);
+	color: var(--tz-pg-heading);
+}
+
+.tz-pg-later:hover:not(:disabled) {
+	filter: brightness(0.97);
+}
+
+.tz-pg-agree {
+	border: 0;
+	color: #ffffff;
+	background: linear-gradient(90deg, #14b8a6 0%, #0ea5e9 55%, #6366f1 100%);
+}
+
+.tz-pg-agree:hover:not(:disabled) {
+	filter: brightness(1.06);
+}
+
+.tz-pg-btn:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+/* ---------------------------------------------------------------------------
+ * Footer
+ * ------------------------------------------------------------------------- */
+
+.tz-pg-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 12px;
+	padding: 14px var(--tz-pg-pad-x);
+	border-radius: 0 0 var(--tz-pg-radius) var(--tz-pg-radius);
+	background: var(--tz-pg-footer-bg);
+	font-size: var(--tz-pg-fs-small);
+	color: var(--tz-pg-muted);
+}
+
+.tz-pg-footer-note {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.tz-pg-footer-note svg {
+	width: 16px;
+	height: 16px;
+}
+
+.tz-pg-footer a {
+	color: var(--tz-pg-muted);
+}
+
+/* ===========================================================================
+ * Device-specific layout
+ * ========================================================================= */
+
+/* Fit the screen: the card is never taller than the screen. Everything keeps
+   its natural height except the document list, which takes the space that's
+   left (up to 3 documents) and scrolls inside. Very short screens (under
+   560px high) fall back to scrolling the page, since the card can't fit. */
+@media (min-height: 560px) {
+	.tz-pg-card {
+		display: flex;
+		flex-direction: column;
+		max-height: calc(100vh - var(--tz-pg-outer-top) - var(--tz-pg-outer-bottom));
+		max-height: calc(100dvh - var(--tz-pg-outer-top) - var(--tz-pg-outer-bottom));
+	}
+
+	.tz-pg-body {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+
+	.tz-pg-body > *,
+	.tz-pg-footer {
+		flex-shrink: 0;
+	}
+
+	.tz-pg-body > .tz-pg-docs-wrap {
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 1;
+		min-height: 84px; /* at least about one document stays visible */
+	}
+
+	.tz-pg-docs {
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+}
+
+/* Short screens that still fit (560–800px high: small phones and 768px
+   laptops): drop the two hint lines (the "X of N opened" count and the list fades already say
+   the same) and tighten the text above the list, so at least one or two
+   documents stay visible. */
+@media (min-height: 560px) and (max-height: 800px) {
+	.tz-pg-hint,
+	.tz-pg-scroll-hint {
+		display: none;
+	}
+
+	.tz-pg-subtitle {
+		font-size: var(--tz-pg-fs-small);
+		line-height: 1.5;
+	}
+
+	.tz-pg-banner p {
+		line-height: 1.5;
+	}
+}
+
+/* Large desktops (1600px+): a little more room. */
+@media (min-width: 1600px) {
+	.tz-policy-gate {
+		--tz-pg-card-width: 720px;
+	}
+}
+
+/* Tablets (577–991px) */
+@media (min-width: 577px) and (max-width: 991px) {
+	.tz-policy-gate {
+		--tz-pg-card-width: 620px;
+	}
+}
+
+/* Phones (up to 576px): the card fills the width and sits at the bottom
+   like a sheet; Later and Agree stay side by side to save height. */
+@media (max-width: 576px) {
+	.tz-policy-gate {
+		--tz-pg-radius: 14px;
+		--tz-pg-checkbox: 24px;
+		--tz-pg-outer-top: max(10px, env(safe-area-inset-top));
+		--tz-pg-outer-bottom: 0px;
+		padding-left: max(10px, env(safe-area-inset-left));
+		padding-right: max(10px, env(safe-area-inset-right));
+	}
+
+	.tz-pg-card {
+		margin: auto auto 0;
+		border-radius: var(--tz-pg-radius) var(--tz-pg-radius) 0 0;
+	}
+
+	.tz-pg-footer {
+		border-radius: 0;
+		padding-bottom: max(14px, env(safe-area-inset-bottom));
+	}
+
+	.tz-pg-btn {
+		padding: 0 12px;
+	}
+
+	.tz-pg-open {
+		padding: 8px 10px;
+	}
+}
+
+/* Small phones (up to 360px): the Open link moves under the title so long
+   titles keep their room. */
+@media (max-width: 360px) {
+	.tz-pg-doc {
+		flex-wrap: wrap;
+		align-items: flex-start;
+	}
+
+	.tz-pg-doc-main {
+		flex-basis: calc(100% - var(--tz-pg-icon-tile) - 12px);
+	}
+
+	.tz-pg-open {
+		margin-left: calc(var(--tz-pg-icon-tile) + 12px);
+		padding-left: 0;
+	}
+
+	.tz-pg-open:hover,
+	.tz-pg-open:focus-visible {
+		padding-left: 10px;
+	}
+
+	.tz-pg-dot {
+		display: none;
+	}
+
+	.tz-pg-docs-head > div {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+}
+
+/* Phones held sideways and other short screens: tighter vertical spacing;
+   the page scrolls, as the card can't fit in so little height. */
+@media (max-height: 520px) and (orientation: landscape) {
+	.tz-policy-gate {
+		--tz-pg-pad-top: 20px;
+		--tz-pg-pad-bottom: 18px;
+		--tz-pg-gap-block: 18px;
+		--tz-pg-fs-title: 22px;
+		--tz-pg-btn-height: 46px;
+	}
+
+	.tz-pg-card {
+		margin: 0 auto;
+	}
+
+	.tz-pg-subtitle {
+		margin-bottom: 16px;
+	}
+}
+
+/* Touch screens: bigger tap targets. */
+@media (pointer: coarse) {
+	.tz-policy-gate {
+		--tz-pg-checkbox: 24px;
+	}
+
+	.tz-pg-open {
+		min-height: 44px;
+		min-width: 44px;
+	}
+
+	.tz-pg-confirm {
+		padding: 4px 0;
+	}
+}
+
+/* Windows high-contrast mode: keep buttons and the list visible. */
+@media (forced-colors: active) {
+	.tz-pg-btn,
+	.tz-pg-docs-wrap,
+	.tz-pg-banner {
+		border: 1px solid CanvasText;
+	}
+
+	.tz-pg-btn:disabled {
+		opacity: 1;
+		color: GrayText;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tz-pg-btn,
+	.tz-pg-docs-wrap::before,
+	.tz-pg-docs-wrap::after {
+		transition: none;
+	}
+}

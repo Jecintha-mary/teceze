@@ -29,6 +29,9 @@
   "min_regularization_allowed_hours",
   "custom_performance_improvement_plan",
   "custom_dress_code_policy_url",
+  "it_team",
+  "hr_team",
+  "notice_period",
   "mobile_apps_section",
   "client_id",
   "workplace_etiquette",
@@ -219,13 +222,29 @@
    "fieldname": "threshold_allowed_hours",
    "fieldtype": "Float",
    "label": "Threshold Allowed Hours"
+  },
+  {
+   "fieldname": "it_team",
+   "fieldtype": "Data",
+   "label": "IT Team"
+  },
+  {
+   "fieldname": "hr_team",
+   "fieldtype": "Data",
+   "label": "HR Team"
+  },
+  {
+   "default": "3 Months",
+   "fieldname": "notice_period",
+   "fieldtype": "Data",
+   "label": "Notice Period"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-26 15:51:00.723405",
+ "modified": "2026-12-08 15:47:54.333849",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Teceze Settings",

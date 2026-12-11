@@ -15,75 +15,89 @@
   "salary",
   "visa",
   "start_date",
-  "payroll_status",
+  "currency",
   "payment_terms",
   "emergency_contact",
   "taxation",
   "status",
-  "job_applicant"
+  "job_applicant",
+  "resume_attachment",
+  "job_description",
+  "bank_details",
+  "id_proof"
  ],
  "fields": [
   {
    "fieldname": "site_address",
    "fieldtype": "Data",
-   "label": "Site Address"
+   "in_list_view": 1,
+   "label": "Site Address",
+   "reqd": 1
   },
   {
    "fieldname": "nature_of_contract",
    "fieldtype": "Select",
+   "in_list_view": 1,
    "label": "Nature Of Contract",
-   "options": "\nLong Term\nShort Term"
+   "options": "\nLong Term\nShort Term",
+   "reqd": 1
   },
   {
    "fieldname": "willing_to_go_onsite",
    "fieldtype": "Select",
+   "in_list_view": 1,
    "label": "Willing to go Onsite",
-   "options": "\nYes\nNo"
+   "options": "\nYes\nNo",
+   "reqd": 1
   },
   {
    "fieldname": "role",
    "fieldtype": "Data",
-   "label": "Roles/Designation"
+   "in_list_view": 1,
+   "label": "Roles/Designation",
+   "reqd": 1
   },
   {
    "fieldname": "contract_duration",
    "fieldtype": "Data",
-   "label": "Contract Duration"
+   "label": "Contract Duration",
+   "reqd": 1
   },
   {
    "fieldname": "salary",
    "fieldtype": "Data",
-   "label": "Salary"
+   "label": "Salary",
+   "reqd": 1
   },
   {
    "fieldname": "visa",
    "fieldtype": "Data",
-   "label": "Visa & Validity"
+   "label": "Visa & Validity",
+   "reqd": 1
   },
   {
    "fieldname": "start_date",
-   "fieldtype": "Data",
-   "label": "Start Date"
-  },
-  {
-   "fieldname": "payroll_status",
-   "fieldtype": "Data",
-   "label": "Payroll Status"
+   "fieldtype": "Date",
+   "label": "Start Date",
+   "reqd": 1
   },
   {
    "fieldname": "payment_terms",
    "fieldtype": "Data",
-   "label": "Payment Terms"
+   "label": "Payment Terms",
+   "reqd": 1
   },
   {
    "fieldname": "emergency_contact",
    "fieldtype": "Data",
-   "label": "Emergency Contact"
+   "label": "Emergency Contact",
+   "reqd": 1
   },
   {
    "fieldname": "taxation",
    "fieldtype": "Data",
-   "label": "Taxation"
+   "label": "Taxation",
+   "reqd": 1
   },
   {
    "fieldname": "status",
@@ -95,13 +109,42 @@
    "fieldname": "job_applicant",
    "fieldtype": "Link",
    "label": "Job Applicant",
-   "options": "Job Applicant"
+   "options": "Job Applicant",
+   "reqd": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "reqd": 1
+  },
+  {
+   "fieldname": "resume_attachment",
+   "fieldtype": "Attach",
+   "label": "Resume Attachment"
+  },
+  {
+   "fieldname": "job_description",
+   "fieldtype": "Small Text",
+   "label": "Job Description"
+  },
+  {
+   "fieldname": "bank_details",
+   "fieldtype": "Data",
+   "label": "Bank Details",
+   "reqd": 1
+  },
+  {
+   "fieldname": "id_proof",
+   "fieldtype": "Attach",
+   "label": "Id Proof"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-25 18:10:18.490107",
+ "modified": "2026-12-01 18:02:10.318219",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Offer Request",

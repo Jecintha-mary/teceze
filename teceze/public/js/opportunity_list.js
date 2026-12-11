@@ -2,6 +2,7 @@
 console.log("TECEZE OPPORTUNITY LIST JS LOADED");
 
 (function () {
+    
 
     // ======================================================
     // CONFIG
@@ -355,4 +356,63 @@ console.log("TECEZE OPPORTUNITY LIST JS LOADED");
         }
     }, 250);
 
+
+
 })();
+
+
+frappe.listview_settings['Opportunity'] = {
+    onload(listview) {
+        const el = document.querySelector(
+            '[data-page-route="List/Opportunity/List"]'
+        );
+
+        if (!el) return;
+
+        el.classList.add('lead-lightning');
+
+        const style = document.createElement('style');
+
+        style.id = 'opportunity-lightning-fix';
+
+        style.textContent = `
+            .page-container.lead-lightning[data-page-route="List/Opportunity/List"] {
+                --list-bg: #ffffff;
+                --list-header: #f3f6f4;
+                --list-row: #ffffff;
+                --list-row-alt: #fafcfb;
+                --list-hover: #f0f6f2;
+                --list-text: #34443b;
+                --list-heading: #25372d;
+                --list-muted: #7b8980;
+                --list-border: #e8ede9;
+                --list-border-strong: #dce5df;
+                --list-input: #ffffff;
+                --list-input-text: #34443b;
+                --list-accent: #16845b;
+                --list-link: #2563a6;
+            }
+
+            html[data-theme="dark"]
+            .page-container.lead-lightning[data-page-route="List/Opportunity/List"] {
+                --list-bg: #111111;
+                --list-header: #202020;
+                --list-row: #141414;
+                --list-row-alt: #181818;
+                --list-hover: #242824;
+                --list-text: #e5e7e5;
+                --list-heading: #f5f5f5;
+                --list-muted: #999f9b;
+                --list-border: #292929;
+                --list-border-strong: #383838;
+                --list-input: #171717;
+                --list-input-text: #eeeeee;
+                --list-accent: #75bd98;
+                --list-link: #8ab4f8;
+            }
+        `;
+
+        document.getElementById(style.id)?.remove();
+        document.head.appendChild(style);
+    }
+};

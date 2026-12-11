@@ -1,0 +1,133 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "creation": "2026-12-07 12:52:56.315632",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "country",
+  "currency",
+  "annual_rate",
+  "monthly_rate",
+  "full_day",
+  "half_day",
+  "hourly",
+  "column_break_tgui",
+  "fixed_visit",
+  "travel",
+  "sbd_hourly",
+  "nbd_hourly",
+  "2bd_hourly",
+  "additional_hour",
+  "retainerstandby"
+ ],
+ "fields": [
+  {
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Country",
+   "options": "Country"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Currency",
+   "options": "Currency"
+  },
+  {
+   "fieldname": "half_day",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Half day"
+  },
+  {
+   "fieldname": "column_break_tgui",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "full_day",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Full day"
+  },
+  {
+   "fieldname": "travel",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Travel"
+  },
+  {
+   "fieldname": "fixed_visit",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Fixed visit"
+  },
+  {
+   "fieldname": "hourly",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Hourly"
+  },
+  {
+   "fieldname": "annual_rate",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Annual Rate"
+  },
+  {
+   "fieldname": "monthly_rate",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Monthly Rate"
+  },
+  {
+   "fieldname": "sbd_hourly",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SBD Hourly"
+  },
+  {
+   "fieldname": "nbd_hourly",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "NBD Hourly"
+  },
+  {
+   "fieldname": "2bd_hourly",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "2BD Hourly"
+  },
+  {
+   "fieldname": "additional_hour",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Additional Hour"
+  },
+  {
+   "fieldname": "retainerstandby",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Retainer/Standby"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-09 19:31:10.409229",
+ "modified_by": "Administrator",
+ "module": "Dispatch Model",
+ "name": "Ticket Rate Card",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

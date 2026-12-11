@@ -3,6 +3,21 @@ console.log("TECEZE LEAD LIST JS LOADED");
 
 frappe.listview_settings["Lead"] = {
 
+    onload(listview) {
+        console.log("Lead List View initialized");
+
+        const page_wrapper = $(listview.page.wrapper);
+        const page_main = $(listview.page.main);
+
+        page_wrapper.addClass("lead-lightning");
+        page_main.addClass("lead-lightning");
+
+        console.log(
+            "Lead Lightning:",
+            page_wrapper.hasClass("lead-lightning")
+        );
+    },
+
     add_fields: [
         "title",
         "status",
@@ -75,6 +90,7 @@ frappe.listview_settings["Lead"] = {
             "Lost Quotation": { color: "#ef4444", icon: "xcircle" },
             "Do Not Contact": { color: "#64748b", icon: "ban" }
         };
+
         const STATUS_ORDER = Object.keys(STATUS_META);
 
         // ======================================================
@@ -131,10 +147,7 @@ frappe.listview_settings["Lead"] = {
                     background: var(--border-color); border-radius: 999px;
                 }
 
-                /* ---------- card (wide rectangle) ----------
-                   Same HTML as before: icon on the left, text on the right.
-                   .ld-top uses display: contents so the icon and tag
-                   become direct grid items of the card. */
+                /* ---------- card (wide rectangle) ---------- */
                 .ld-card {
                     --c: #3b82f6;
                     flex: 0 0 270px; min-height: 88px;
@@ -144,31 +157,32 @@ frappe.listview_settings["Lead"] = {
                     align-items: center;
                     position: relative; overflow: hidden; isolation: isolate;
                     border-radius: 12px; padding: 14px 16px 14px 20px;
-                    cursor: pointer; scroll-snap-align: start;
-                    
+
                     border: 1px solid color-mix(in srgb, var(--c) 24%, var(--border-color));
                     box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
                     transition: transform .25s cubic-bezier(.2,.8,.2,1),
                                 box-shadow .25s ease, border-color .25s ease;
                     animation: ld-rise .45s cubic-bezier(.2,.8,.2,1) both;
+                    cursor: pointer; scroll-snap-align: start;
                 }
-                /* left accent strip */
+
                 .ld-card::before {
                     content: ""; position: absolute; inset: 0 auto 0 0; width: 4px;
                     background: linear-gradient(180deg, var(--c),
                         color-mix(in srgb, var(--c) 35%, transparent));
                 }
-                /* soft glow */
+
                 .ld-card::after {
                     content: ""; position: absolute; z-index: -1;
                     width: 120px; height: 120px; right: -40px; top: -50px;
-                    
                 }
+
                 .ld-card:hover {
                     transform: translateY(-2px);
                     border-color: var(--c);
                     box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--c) 45%, transparent);
                 }
+
                 .ld-card:hover::after { transform: scale(1.3); opacity: 1; }
 
                 .ld-card.active {
@@ -177,10 +191,8 @@ frappe.listview_settings["Lead"] = {
                                 0 10px 22px -10px color-mix(in srgb, var(--c) 50%, transparent);
                 }
 
-                /* wrapper disappears, children join the card grid */
                 .ld-top { display: contents; }
 
-                /* column 1: icon spans all rows */
                 .ld-icon {
                     grid-column: 1; grid-row: 1 / span 4; align-self: center;
                     width: 42px; height: 42px; border-radius: 12px;
@@ -188,24 +200,26 @@ frappe.listview_settings["Lead"] = {
                     background: color-mix(in srgb, var(--c) 16%, transparent);
                     color: var(--c);
                 }
+
                 .ld-icon svg {
                     width: 20px; height: 20px; fill: none; stroke: currentColor;
                     stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
                 }
 
-                /* column 2: label, count (+ tag on the right), bar, foot */
                 .ld-label {
                     grid-column: 2; grid-row: 1;
                     font-size: 10.5px; font-weight: 600; text-transform: uppercase;
                     letter-spacing: .06em; color: var(--text-muted);
                     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
                 }
+
                 .ld-count {
                     grid-column: 2; grid-row: 2; justify-self: start;
                     font-size: 24px; line-height: 1.1; font-weight: 800;
                     margin: 4px 0 2px; color: var(--heading-color);
                     font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
                 }
+
                 .ld-tag {
                     grid-column: 2; grid-row: 2; justify-self: end; align-self: center;
                     font-size: 8px; font-weight: 700; letter-spacing: .08em;
@@ -213,30 +227,36 @@ frappe.listview_settings["Lead"] = {
                     color: var(--c);
                     background: color-mix(in srgb, var(--c) 14%, transparent);
                 }
+
                 .ld-bar {
                     grid-column: 2; grid-row: 3;
                     height: 4px; border-radius: 999px; margin-top: 6px; overflow: hidden;
                     background: color-mix(in srgb, var(--c) 14%, transparent);
                 }
+
                 .ld-bar > span {
                     display: block; height: 100%; border-radius: 999px; width: 0;
                     background: linear-gradient(90deg, var(--c),
                         color-mix(in srgb, var(--c) 60%, #fff));
                     transition: width .9s cubic-bezier(.2,.8,.2,1);
                 }
+
                 .ld-foot {
                     grid-column: 2; grid-row: 4;
                     font-size: 10px; color: var(--text-muted); margin-top: 4px;
                     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
                 }
 
-                /* urgent pulse on overdue */
                 .ld-card.ld-urgent .ld-icon { animation: ld-pulse 1.8s infinite; }
 
-                @keyframes ld-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+                @keyframes ld-rise {
+                    from { opacity: 0; transform: translateY(10px); }
+                    to { opacity: 1; transform: none; }
+                }
+
                 @keyframes ld-pulse {
-                    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 45%, transparent); }
-                    70%  { box-shadow: 0 0 0 9px transparent; }
+                    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 45%, transparent); }
+                    70% { box-shadow: 0 0 0 9px transparent; }
                     100% { box-shadow: 0 0 0 0 transparent; }
                 }
 
@@ -271,46 +291,68 @@ frappe.listview_settings["Lead"] = {
         page_main.prepend(dashboard);
 
         const grid = dashboard.find(".ld-grid");
-        let followup_leads = {};   // key -> [lead names]
+        let followup_leads = {};
 
-        // arrow buttons scroll the row
-        dashboard.on("click", ".ld-prev", () => grid[0].scrollBy({ left: -340, behavior: "smooth" }));
-        dashboard.on("click", ".ld-next", () => grid[0].scrollBy({ left: 340, behavior: "smooth" }));
+        dashboard.on("click", ".ld-prev", () =>
+            grid[0].scrollBy({ left: -340, behavior: "smooth" })
+        );
+
+        dashboard.on("click", ".ld-next", () =>
+            grid[0].scrollBy({ left: 340, behavior: "smooth" })
+        );
 
         // ======================================================
         // HELPERS
         // ======================================================
         function animate_count(el, to) {
-            const duration = 700, start = performance.now();
+            const duration = 700;
+            const start = performance.now();
+
             function frame(now) {
                 const p = Math.min((now - start) / duration, 1);
                 const eased = 1 - Math.pow(1 - p, 3);
+
                 el.textContent = Math.round(to * eased).toLocaleString();
+
                 if (p < 1) requestAnimationFrame(frame);
             }
+
             requestAnimationFrame(frame);
         }
 
         function card_html(c, i) {
             return `
                 <div class="ld-card ${c.urgent ? "ld-urgent" : ""}"
-                     data-type="${c.type}" data-key="${frappe.utils.escape_html(c.key)}"
+                     data-type="${c.type}"
+                     data-key="${frappe.utils.escape_html(c.key)}"
                      style="--c:${c.color}; animation-delay:${i * 45}ms">
+
                     <div class="ld-top">
                         <div class="ld-icon">${svg(c.icon)}</div>
                         ${c.tag ? `<span class="ld-tag">${c.tag}</span>` : ""}
                     </div>
+
                     <div class="ld-count" data-to="${c.count}">0</div>
-                    <div class="ld-label">${frappe.utils.escape_html(__(c.label))}</div>
+
+                    <div class="ld-label">
+                        ${frappe.utils.escape_html(__(c.label))}
+                    </div>
+
                     ${c.pct !== undefined
-                        ? `<div class="ld-bar"><span data-w="${c.pct}"></span></div>
-                           <div class="ld-foot">${c.pct}% ${__("of total")}</div>`
-                        : `<div class="ld-foot">${__("Needs your attention")}</div>`}
+                        ? `<div class="ld-bar">
+                               <span data-w="${c.pct}"></span>
+                           </div>
+                           <div class="ld-foot">
+                               ${c.pct}% ${__("of total")}
+                           </div>`
+                        : `<div class="ld-foot">
+                               ${__("Needs your attention")}
+                           </div>`}
                 </div>`;
         }
 
         // ======================================================
-        // RENDER (only cards with value > 0)
+        // RENDER
         // ======================================================
         function render(data) {
             const total = data.total || 0;
@@ -318,47 +360,139 @@ frappe.listview_settings["Lead"] = {
             const fu = data.followups || {};
             followup_leads = fu;
 
+            // Added: Lead Potential counts
+            const potential = data.lead_potential || {};
+
             const cards = [];
 
             if (total > 0) {
-                cards.push({ type: "all", key: "ALL", label: "Total Leads",
-                    count: total, color: "#6366f1", icon: "layers", pct: 100 });
+                cards.push({
+                    type: "all",
+                    key: "ALL",
+                    label: "Total Leads",
+                    count: total,
+                    color: "#6366f1",
+                    icon: "layers",
+                    pct: 100
+                });
             }
 
+            // Added: Lead Potential Cards
+            [
+                {
+                    key: "Hot",
+                    label: "Hot Leads",
+                    color: "#ef4444",
+                    icon: "alert",
+                    tag: "High Priority"
+                },
+                {
+                    key: "Warm",
+                    label: "Warm Leads",
+                    color: "#f59e0b",
+                    icon: "target",
+                    tag: "Medium Priority"
+                },
+                {
+                    key: "Cold",
+                    label: "Cold Leads",
+                    color: "#3b82f6",
+                    icon: "user",
+                    tag: "Low Priority"
+                }
+            ].forEach(item => {
+                cards.push({
+                    type: "potential",
+                    key: item.key,
+                    label: item.label,
+                    count: Number(potential[item.key] || 0),
+                    color: item.color,
+                    icon: item.icon,
+                    tag: item.tag
+                });
+            });
+
             const fu_cards = [
-                { k: "overdue", label: "Overdue Follow-ups", color: "#ef4444", icon: "alert", urgent: true },
-                { k: "today",   label: "Due Today",          color: "#f59e0b", icon: "calendar" },
-                { k: "pending", label: "Pending Follow-ups", color: "#0ea5e9", icon: "clock" }
+                {
+                    k: "overdue",
+                    label: "Overdue Follow-ups",
+                    color: "#ef4444",
+                    icon: "alert",
+                    urgent: true
+                },
+                {
+                    k: "today",
+                    label: "Due Today",
+                    color: "#f59e0b",
+                    icon: "calendar"
+                },
+                {
+                    k: "pending",
+                    label: "Pending Follow-ups",
+                    color: "#0ea5e9",
+                    icon: "clock"
+                }
             ];
+
             fu_cards.forEach(f => {
                 const n = (fu[f.k] || []).length;
+
                 if (n > 0) {
-                    cards.push({ type: "followup", key: f.k, label: f.label, count: n,
-                        color: f.color, icon: f.icon, urgent: f.urgent, tag: __("Follow-up") });
+                    cards.push({
+                        type: "followup",
+                        key: f.k,
+                        label: f.label,
+                        count: n,
+                        color: f.color,
+                        icon: f.icon,
+                        urgent: f.urgent,
+                        tag: __("Follow-up")
+                    });
                 }
             });
 
             // Known statuses in pipeline order, then any unknown ones
             const keys = STATUS_ORDER.filter(s => statuses[s] > 0)
-                .concat(Object.keys(statuses).filter(s => !STATUS_ORDER.includes(s) && statuses[s] > 0));
+                .concat(
+                    Object.keys(statuses).filter(
+                        s => !STATUS_ORDER.includes(s) && statuses[s] > 0
+                    )
+                );
 
             keys.forEach(s => {
-                const meta = STATUS_META[s] || { color: "#64748b", icon: "user" };
+                const meta = STATUS_META[s] || {
+                    color: "#64748b",
+                    icon: "user"
+                };
+
                 cards.push({
-                    type: "status", key: s, label: s, count: statuses[s],
-                    color: meta.color, icon: meta.icon,
-                    pct: total ? Math.round((statuses[s] / total) * 100) : 0
+                    type: "status",
+                    key: s,
+                    label: s,
+                    count: statuses[s],
+                    color: meta.color,
+                    icon: meta.icon,
+                    pct: total
+                        ? Math.round((statuses[s] / total) * 100)
+                        : 0
                 });
             });
 
             grid.html(cards.map(card_html).join(""));
 
             grid.find(".ld-count").each(function () {
-                animate_count(this, parseInt($(this).attr("data-to"), 10));
+                animate_count(
+                    this,
+                    parseInt($(this).attr("data-to"), 10)
+                );
             });
+
             requestAnimationFrame(() => {
                 grid.find(".ld-bar > span").each(function () {
-                    $(this).css("width", $(this).attr("data-w") + "%");
+                    $(this).css(
+                        "width",
+                        $(this).attr("data-w") + "%"
+                    );
                 });
             });
         }
@@ -371,19 +505,27 @@ frappe.listview_settings["Lead"] = {
             dashboard.find(".ld-error").text("");
 
             frappe.call({
-                // use "teceze.overrides.lead..." if your file is at teceze/overrides/lead.py
                 method: "teceze.teceze.overrides.lead.get_lead_dashboard_counts",
+
                 callback: function (r) {
                     dashboard.removeClass("ld-loading");
+
                     if (!r.message) {
-                        dashboard.find(".ld-error").text(__("Unable to load Lead dashboard."));
+                        dashboard.find(".ld-error").text(
+                            __("Unable to load Lead dashboard.")
+                        );
                         return;
                     }
+
                     render(r.message);
                 },
+
                 error: function () {
                     dashboard.removeClass("ld-loading");
-                    dashboard.find(".ld-error").text(__("Failed to load Lead dashboard counts."));
+
+                    dashboard.find(".ld-error").text(
+                        __("Failed to load Lead dashboard counts.")
+                    );
                 }
             });
         }
@@ -396,11 +538,15 @@ frappe.listview_settings["Lead"] = {
         function reset_filters() {
             listview.filter_area.remove("status");
             listview.filter_area.remove("name");
+
+            // Added: Clear Lead Potential filter
+            listview.filter_area.remove("custom_lead_potential");
         }
 
         function clear_all() {
             grid.find(".ld-card").removeClass("active");
             dashboard.find(".ld-clear").hide();
+
             reset_filters();
             listview.refresh();
         }
@@ -412,8 +558,10 @@ frappe.listview_settings["Lead"] = {
             const type = card.attr("data-type");
             const key = card.attr("data-key");
 
-            // click the active card again to clear
-            if (card.hasClass("active")) return clear_all();
+            // Click the active card again to clear
+            if (card.hasClass("active")) {
+                return clear_all();
+            }
 
             grid.find(".ld-card").removeClass("active");
             card.addClass("active");
@@ -422,15 +570,32 @@ frappe.listview_settings["Lead"] = {
             reset_filters();
 
             if (type === "status") {
-                listview.filter_area.add([["Lead", "status", "=", key]]);
+                listview.filter_area.add([
+                    ["Lead", "status", "=", key]
+                ]);
+
+            } else if (type === "potential") {
+
+                // Added: Filter by Lead Potential
+                listview.filter_area.add([
+                    ["Lead", "custom_lead_potential", "=", key]
+                ]);
+
             } else if (type === "followup") {
                 const names = followup_leads[key] || [];
-                listview.filter_area.add([["Lead", "name", "in", names.join(",")]]);
+
+                listview.filter_area.add([
+                    ["Lead", "name", "in", names.join(",")]
+                ]);
+
             } else {
                 listview.refresh();
             }
         });
 
-        listview.page.add_inner_button(__("Refresh Dashboard"), load_dashboard);
+        listview.page.add_inner_button(
+            __("Refresh Dashboard"),
+            load_dashboard
+        );
     }
 };

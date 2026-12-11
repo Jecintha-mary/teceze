@@ -1,0 +1,24 @@
+{
+ "content": null,
+ "creation": "2026-12-09 16:23:02.054282",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "contacts",
+ "idx": 0,
+ "modified": "2026-12-09 16:23:11.656480",
+ "modified_by": "Administrator",
+ "module": "Teceze CRM",
+ "name": "contacts-crm",
+ "owner": "Administrator",
+ "page_name": "contacts-crm",
+ "roles": [
+  {
+   "role": "Administrator"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Contacts"
+}

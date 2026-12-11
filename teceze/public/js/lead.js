@@ -1,166 +1,572 @@
 /* ============================================================
-   PREMIUM LEAD ACTIVITY  (redesign, logic unchanged)
+   LEAD  +  PREMIUM LEAD ACTIVITY  (dynamic version)
    ------------------------------------------------------------
    PARENT DOCTYPE : Lead            HTML FIELD : custom_report
-   CHILD DOCTYPE  : Lead Activity
-   CHILD FIELDS   : activity_type, subject, description,
-                    activity_date, follow_up_date,
-                    is_follow_completed, is_followup
+   CHILD DOCTYPE  : Lead Activity   (found automatically from the
+                                     Table field that points to it)
+
+   WHAT IS DYNAMIC NOW (nothing hard-coded about activity types)
+   1. Activity types   -> options of the "activity_type" field in the
+                          Lead Activity DocType (filters, dropdown, icons).
+   2. Subject list     -> options of the "subject" field.
+   3. Type specific    -> every other field of Lead Activity is a
+      fields              "support field". It is shown in the dialog only
+                          when its Depends On condition is true.
+   4. Timeline cards   -> show the filled support fields as small chips.
+
+   ADD A NEW TYPE IN FUTURE
+   - Add it to "activity_type" options in Lead Activity.
+   - Add its support fields with Depends On:
+         eval:doc.activity_type == 'Webinar'
+   - Reload the page. Nothing in this file has to change.
 
    DONE BUTTON only sets is_follow_completed = 1
-   (no is_followup change, no save, no submit)
+   (no is_followup change, no save, no submit). The form becomes
+   "Not Saved" so the user saves when ready.
 
-   SIDEBAR SAFE:
-   Every CSS rule below is scoped under .premium-lead-activity,
-   so nothing leaks into the ERPNext sidebar, navbar or other pages.
+   SIDEBAR SAFE: every CSS rule is scoped under .premium-lead-activity
 ============================================================ */
-frappe.ui.form.on("Lead", {
 
-    refresh(frm) {
+(function () {
+    "use strict";
 
-        render_lead_activity_report(frm);
+    /* ========================================================
+       CONFIG
+    ======================================================== */
 
-        if (erpnext.LeadController) {
-            frm.cscript.make_opportunity = function () {
-                frappe.model.open_mapped_doc({
-                    method: "erpnext.crm.doctype.lead.lead.make_opportunity",
-                    frm: frm
-                });
-            };
+    const CHILD_DOCTYPE = "Lead Activity";
+    const HTML_FIELD = "custom_report";
+
+    // Fields the dialog / timeline handle themselves
+    const BASE_FIELDS = ["activity_type", "subject", "description", "activity_date", "follow_up_date"];
+    // Internal flags, never shown as support fields
+    const FLAG_FIELDS = ["is_follow_completed", "is_followup"];
+    // Field types that cannot be asked in a dialog
+    const SKIP_FIELDTYPES = [
+        "Section Break", "Column Break", "Tab Break", "HTML", "Button", "Table",
+        "Table MultiSelect", "Image", "Heading", "Fold", "Geolocation", "Signature",
+    ];
+
+    const esc = v => frappe.utils.escape_html(String(v ?? ""));
+    const is_blank = v => v === null || v === undefined || v === "";
+
+
+    /* ========================================================
+       LEAD FORM EVENTS
+    ======================================================== */
+
+    frappe.ui.form.on("Lead", {
+
+        refresh(frm) {
+            frm.wrapper.classList.add("lead-lightning");
+            // set_lead_header_indicator(frm);
+
+
+            render_score_cards(frm);
+            render_lead_activity_report(frm);
+
+            if (window.erpnext && erpnext.LeadController) {
+                frm.cscript.make_opportunity = function () {
+                    frappe.model.open_mapped_doc({
+                        method: "erpnext.crm.doctype.lead.lead.make_opportunity",
+                        frm: frm
+                    });
+                };
+            }
+
+            hide_unwanted_create_options(frm);
+        },
+       custom_lead_stage(frm) {
+        // set_lead_header_indicator(frm);
+    }, 
+        after_save(frm) {
+            render_lead_activity_report(frm);
+        },
+
+        country(frm) {
+            if (!frm.doc.country) return;
+
+            frappe.db.get_value("Country", frm.doc.country, "custom_phone_code").then((r) => {
+                let code = r.message && r.message.custom_phone_code;
+                if (!code) return;
+
+                code = String(code).trim();
+                if (!code.startsWith("+")) code = "+" + code;
+
+                const number = (frm.doc.mobile_no || "").replace(/^\+\d+\s*/, "");
+                frm.set_value("mobile_no", code + " " + number);
+            });
         }
+    });
 
-        hide_unwanted_create_options(frm);
-    },
+function set_lead_header_indicator(frm) {
+    const stage = frm.doc.custom_lead_stage;
 
-    after_save(frm) {
-        render_lead_activity_report(frm);
-    },
+    if (!stage) return;
 
-    country(frm) {
-        if (!frm.doc.country) return;
+    const stage_colors = {
+        "New": "gray",
+        "Prospect": "blue",
+        "Assigned": "orange",
+        "Contacted": "cyan",
+        "MQL - Marketing Qualified": "purple",
+        "SAL - Sales Acceptance": "blue",
+        "SQL - Sales Qualified": "green",
+        "Converted": "green",
+        "Disqualified": "red",
+        "Archived": "gray"
+    };
 
-        frappe.db.get_value("Country", frm.doc.country, "custom_phone_code").then((r) => {
-            let code = r.message && r.message.custom_phone_code;
-            if (!code) return;
+    const color = stage_colors[stage] || "gray";
 
-            code = String(code).trim();
-            if (!code.startsWith("+")) code = "+" + code;
+    frm.page.set_indicator(stage, color);
+}
 
-            const number = (frm.doc.mobile_no || "").replace(/^\+\d+\s*/, "");
-            frm.set_value("mobile_no", code + " " + number);
+    function hide_unwanted_create_options(frm) {
+        // Wait until ERPNext finishes creating its buttons
+        setTimeout(() => {
+            frm.page.remove_inner_button("Customer", "Create");
+            frm.page.remove_inner_button("Prospect", "Create");
+            frm.remove_custom_button("Add to Prospect", "Action");
+        }, 100);
+    }
+
+
+    /* ========================================================
+       SCORE CARDS  (unchanged)
+    ======================================================== */
+
+    function render_score_cards(frm) {
+
+        const field = frm.fields_dict.custom_lead;
+        if (!field) return;
+
+        const scores = [
+            { label: "FIT SCORE", value: 72, max: 100,
+              icon: "target", color: "#087C58",
+              bg: "#E2F4EC", track: "#E7EFEA" },
+
+            { label: "INTENT SCORE", value: 65, max: 100,
+              icon: "activity", color: "#3567C8",
+              bg: "#E7EEFC", track: "#E8EDF5" },
+
+            { label: "TOTAL LEAD SCORE", value: 137, max: 200,
+              icon: "trophy", color: "#B8A0FF",
+              bg: "#414A69", track: "#424B65",
+              dark: true }
+        ];
+
+        const html = `
+        <style>
+            .premium-scores {
+                display:grid;
+                grid-template-columns:repeat(3,minmax(0,1fr));
+                gap:12px;
+                margin:8px 0;
+            }
+            .premium-card {
+                height:88px;
+                box-sizing:border-box;
+                padding:10px 15px;
+                border:1px solid #E1E7EE;
+                border-radius:10px;
+                background:#fff;
+                box-shadow:0 2px 7px rgba(20,35,55,.035);
+                transition:transform .25s,box-shadow .25s;
+                overflow:hidden;
+            }
+            .premium-card:hover {
+                transform:translateY(-3px);
+                box-shadow:0 7px 20px rgba(20,35,55,.10);
+            }
+            .premium-card.dark {
+                background:#222A43;
+                border-color:#39435E;
+            }
+            .premium-head {
+                display:flex;
+                align-items:center;
+                justify-content:space-between;
+            }
+            .premium-label {
+                font-size:10px;
+                font-weight:750;
+                letter-spacing:.65px;
+                color:#64748B;
+            }
+            .dark .premium-label {color:#D3D9EC;}
+            .premium-icon {
+                width:25px;
+                height:25px;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                border-radius:7px;
+                background:var(--icon-bg);
+                color:var(--accent);
+                font-size:15px;
+            }
+            .premium-value {
+                display:flex;
+                align-items:baseline;
+                gap:4px;
+                margin-top:3px;
+                font-size:26px;
+                font-weight:750;
+                letter-spacing:-1px;
+                line-height:1.1;
+                color:#183C32;
+            }
+            .premium-value small {
+                font-size:11px;
+                font-weight:500;
+                color:#89959F;
+                letter-spacing:0;
+            }
+            .dark .premium-value {color:#fff;}
+            .dark .premium-value small {color:#AAB4CE;}
+            .premium-track {
+                height:4px;
+                border-radius:10px;
+                margin-top:7px;
+                background:var(--track);
+                overflow:hidden;
+            }
+            .premium-fill {
+                height:100%;
+                width:0;
+                border-radius:10px;
+                background:var(--accent);
+                transition:width 1.2s cubic-bezier(.2,.8,.2,1);
+            }
+            @media(max-width:650px) {
+                .premium-scores {grid-template-columns:1fr;}
+            }
+        </style>
+
+        <div class="premium-scores">
+            ${scores.map(s => `
+                <div class="premium-card ${s.dark ? 'dark' : ''}"
+                     style="--accent:${s.color};
+                            --icon-bg:${s.bg};
+                            --track:${s.track};">
+                    <div class="premium-head">
+                        <span class="premium-label">${s.label}</span>
+                        <span class="premium-icon">
+                            ${s.icon === "target" ? "◎" :
+                              s.icon === "activity" ? "⌁" : "★"}
+                        </span>
+                    </div>
+                    <div class="premium-value">
+                        <span class="premium-count"
+                              data-value="${s.value}">0</span>
+                        <small>/ ${s.max}</small>
+                    </div>
+                    <div class="premium-track">
+                        <div class="premium-fill"
+                             data-width="${s.value / s.max * 100}"></div>
+                    </div>
+                </div>
+            `).join("")}
+        </div>`;
+
+        const wrapper = field.$wrapper;
+        wrapper.html(html);
+
+        const root = wrapper[0];
+
+        root.querySelectorAll(".premium-count").forEach(el => {
+            const target = Number(el.dataset.value);
+            const start = performance.now();
+            const duration = 1100;
+
+            function count(now) {
+                const p = Math.min((now - start) / duration, 1);
+                el.textContent = Math.round(target * (1 - Math.pow(1 - p, 4)));
+                if (p < 1) requestAnimationFrame(count);
+            }
+            requestAnimationFrame(count);
+        });
+
+        requestAnimationFrame(() => {
+            root.querySelectorAll(".premium-fill").forEach(el => {
+                el.style.width = el.dataset.width + "%";
+            });
         });
     }
-});
 
 
-function hide_unwanted_create_options(frm) {
-    // Wait until ERPNext finishes creating its buttons
-    setTimeout(() => {
-        frm.page.remove_inner_button("Customer", "Create");
-        frm.page.remove_inner_button("Prospect", "Create");
-        frm.remove_custom_button("Add to Prospect", "Action");
-    }, 100);
-}
+    /* ========================================================
+       SMALL HELPERS
+    ======================================================== */
+
+    // "2026-12-08 18:03:35" -> Date (also safe on Safari)
+    function parse_dt(value) {
+        if (!value) return null;
+        const d = new Date(String(value).replace(" ", "T"));
+        return isNaN(d.getTime()) ? null : d;
+    }
+
+    // Same minute or later = not in the past (avoids false alarms from seconds)
+    function is_past_minute(value) {
+        return !!value && String(value).slice(0, 16) < frappe.datetime.now_datetime().slice(0, 16);
+    }
+
+    function split_options(text) {
+        return String(text || "")
+            .split("\n")
+            .map(v => v.trim())
+            .filter(Boolean);
+    }
+
+    function get_state(frm) {
+        if (!frm.__pla_state) frm.__pla_state = { filter: "All", search: "" };
+        return frm.__pla_state;
+    }
+
+    // Finds the Table field that points to Lead Activity
+    function get_activity_config(frm) {
+        const field = (frm.meta.fields || []).find(f =>
+            f.fieldtype === "Table" && f.options === CHILD_DOCTYPE
+        );
+        return field ? { table: field.fieldname, doctype: field.options } : null;
+    }
+
+    /* Activity types come from the "activity_type" options.
+       Types found in old rows but removed from the options are kept at
+       the end so no existing data is ever hidden. */
+    function get_activity_types(cfg, rows) {
+        const df = frappe.meta.get_docfield(cfg.doctype, "activity_type");
+        const types = split_options(df && df.options);
+
+        (rows || []).forEach(row => {
+            if (row.activity_type && !types.includes(row.activity_type)) types.push(row.activity_type);
+        });
+        return types;
+    }
+
+    // Support fields = every field that is not base / flag / layout / hidden
+    function get_support_fields(cfg) {
+        const meta = frappe.get_meta(cfg.doctype);
+        return ((meta && meta.fields) || []).filter(df =>
+            !BASE_FIELDS.includes(df.fieldname) &&
+            !FLAG_FIELDS.includes(df.fieldname) &&
+            !SKIP_FIELDTYPES.includes(df.fieldtype) &&
+            !df.hidden &&
+            !df.read_only
+        );
+    }
+
+    /* Evaluates a Depends On value.
+       Understands:  eval:doc.x == 'A'   |   doc.x == 'A'   |   fieldname
+       (Your current fields have no "eval:" prefix, so both forms are handled.) */
+    function eval_condition(expression, doc, when_empty = true) {
+        if (expression === undefined || expression === null || expression === "") return when_empty;
+        if (typeof expression === "boolean") return expression;
+
+        let code = String(expression).trim();
+        if (!code) return when_empty;
+
+        if (code.startsWith("eval:")) {
+            code = code.slice(5);
+        } else if (!/[=<>!&|()'"]|\bdoc\./.test(code)) {
+            const value = (doc || {})[code];
+            return Array.isArray(value) ? value.length > 0 : !!value;
+        }
+
+        try {
+            return !!new Function("doc", `return (${code});`)(doc || {});
+        } catch (error) {
+            console.warn("Lead Activity: invalid condition", expression, error);
+            return when_empty;
+        }
+    }
 
 
-/* ============================================================
-   FIND LEAD ACTIVITY CHILD TABLE
-============================================================ */
+    /* ========================================================
+       COLORS + ICONS  (known types look the same as before,
+       any NEW type gets a stable color automatically)
+    ======================================================== */
 
-function get_activity_table_field(frm) {
-    const fields = frm.meta.fields || [];
-    const table_field = fields.find(field =>
-        field.fieldtype === "Table" && field.options === "Lead Activity"
-    );
-    return table_field ? table_field.fieldname : null;
-}
+    const KNOWN_COLORS = {
+        Call: ["#FDEBDD", "#A5531D"],
+        Message: ["#ECE8FA", "#4C3A9A"],
+        Email: ["#DDF4F0", "#0F766E"],
+        Meeting: ["#E2EEFC", "#1F5FA8"],
+        Visit: ["#E6F4DF", "#3D7A22"],
+        Proposal: ["#F6E6EF", "#9A2F69"],
+    };
 
+    const EXTRA_COLORS = [
+        ["#FFF3CF", "#8A6A00"], ["#E3E8F0", "#41546B"], ["#FDE4E4", "#A12B2B"],
+        ["#E0F2FE", "#075985"], ["#EDE9FE", "#5B21B6"], ["#ECFCCB", "#4D7C0F"],
+    ];
 
-/* ============================================================
-   SVG ICONS (replace emoji / text glyphs)
-============================================================ */
+    function type_colors(type) {
+        if (KNOWN_COLORS[type]) return KNOWN_COLORS[type];
 
-function pla_icon(name, size) {
-    size = size || 16;
-    const p = {
+        let hash = 0;
+        for (const ch of String(type)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+        return EXTRA_COLORS[hash % EXTRA_COLORS.length];
+    }
+
+    const TYPE_ICONS = {
         Call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
         Message: '<path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.2-4.6A8 8 0 1 1 21 12z"/>',
         Email: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 8l9 6 9-6"/>',
         Meeting: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
         Visit: '<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
         Proposal: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/>',
-        Default: '<circle cx="12" cy="12" r="4"/>',
+    };
+    // Any type without its own icon gets this pulse line
+    const DEFAULT_TYPE_ICON = '<path d="M3 12h4l3-8 4 16 3-8h4"/>';
+
+    const UI_ICONS = {
         Check: '<path d="M5 12l5 5 9-10"/>',
         Plus: '<path d="M12 5v14M5 12h14"/>',
         Alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>',
         Search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/>',
         Bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
-        Clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+        Clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     };
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name] || p.Default}</svg>`;
-}
 
-
-/* ============================================================
-   MAIN REPORT
-============================================================ */
-
-function render_lead_activity_report(frm) {
-
-    const html_field = frm.fields_dict.custom_report;
-    if (!html_field) return;
-
-    const activity_table = get_activity_table_field(frm);
-
-    if (!activity_table) {
-        html_field.$wrapper.html(`
-            <div style="padding:40px;text-align:center;color:#888;">
-                Lead Activity table not found.
-            </div>
-        `);
-        return;
+    function svg(path, size) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
     }
 
-    const activities = frm.doc[activity_table] || [];
-    const wrapper = html_field.$wrapper;
+    const ui_icon = (name, size = 16) => svg(UI_ICONS[name] || UI_ICONS.Check, size);
+    const type_icon = (type, size = 19) => svg(TYPE_ICONS[type] || DEFAULT_TYPE_ICON, size);
 
-    /* NORMAL ACTIVITIES */
-    const normal_activities = activities
-        .filter(row => Number(row.is_followup) !== 1)
-        .sort((a, b) => new Date(b.activity_date || 0) - new Date(a.activity_date || 0));
 
-    /* ACTIVE FOLLOW-UPS */
-    const active_followups = activities
-        .filter(row => Number(row.is_followup) === 1 && Number(row.is_follow_completed) !== 1)
-        .sort((a, b) => new Date(a.follow_up_date || 0) - new Date(b.follow_up_date || 0));
+    /* ========================================================
+       SUPPORT FIELD CHIPS (shown on timeline + follow-up cards)
+    ======================================================== */
 
-    /* COMPLETED FOLLOW-UPS */
-    const completed_followups = activities
-        .filter(row => Number(row.is_followup) === 1 && Number(row.is_follow_completed) === 1)
-        .sort((a, b) => new Date(b.follow_up_date || 0) - new Date(a.follow_up_date || 0));
+    function format_chip_value(df, value) {
+        switch (df.fieldtype) {
+            case "Check":
+                return "";
+            case "Date":
+            case "Datetime":
+                return esc(frappe.datetime.str_to_user(value));
+            case "Attach":
+            case "Attach Image": {
+                const url = String(value);
+                return /^(\/|https?:\/\/)/.test(url)
+                    ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(__("View file"))}</a>`
+                    : esc(url);
+            }
+            default:
+                return esc(value);
+        }
+    }
 
-    const now = new Date();
+    function support_chips(row, cfg) {
+        const chips = get_support_fields(cfg)
+            .filter(df => {
+                const value = row[df.fieldname];
+                if (is_blank(value)) return false;
+                if (df.fieldtype === "Check" && !Number(value)) return false;
+                return eval_condition(df.depends_on, row);
+            })
+            .map(df => `
+                <span class="pla-chip">
+                    <b>${esc(__(df.label || df.fieldname))}</b>
+                    ${format_chip_value(df, row[df.fieldname])}
+                </span>`)
+            .join("");
 
-    const overdue_followups = active_followups.filter(row =>
-        row.follow_up_date && new Date(row.follow_up_date) < now
-    );
+        return chips ? `<div class="pla-chips">${chips}</div>` : "";
+    }
 
-    const upcoming_followups = active_followups.filter(row =>
-        row.follow_up_date && new Date(row.follow_up_date) >= now
-    );
 
-    /* LAST ACTIVITY */
-    const last_activity = normal_activities[0];
-    const last_activity_type = last_activity?.activity_type || "No activity";
-    const last_activity_time = last_activity?.activity_date
-        ? format_relative_time(last_activity.activity_date)
-        : "";
+    /* ========================================================
+       MAIN REPORT
+    ======================================================== */
 
-    /* LEAD DETAILS */
-    const lead_status = frm.doc.status || "New";
-    const lead_owner = frm.doc.lead_owner || frm.doc.owner || "Administrator";
+    function render_lead_activity_report(frm) {
 
-    wrapper.html(`
+        const html_field = frm.fields_dict[HTML_FIELD];
+        if (!html_field) return;
+
+        const cfg = get_activity_config(frm);
+
+        if (!cfg) {
+            html_field.$wrapper.html(`
+                <div style="padding:40px;text-align:center;color:#888;">
+                    ${esc(CHILD_DOCTYPE)} table not found.
+                </div>
+            `);
+            return;
+        }
+
+        // Make sure the child DocType meta (options, depends_on) is loaded
+        frappe.model.with_doctype(cfg.doctype, () => draw_report(frm, cfg));
+    }
+
+    function draw_report(frm, cfg) {
+
+        const wrapper = frm.fields_dict[HTML_FIELD].$wrapper;
+        const activities = frm.doc[cfg.table] || [];
+        const types = get_activity_types(cfg, activities);
+        const state = get_state(frm);
+
+        if (state.filter !== "All" && !types.includes(state.filter)) state.filter = "All";
+
+        const by_date_desc = key => (a, b) => (parse_dt(b[key]) || 0) - (parse_dt(a[key]) || 0);
+        const by_date_asc = key => (a, b) => (parse_dt(a[key]) || 0) - (parse_dt(b[key]) || 0);
+
+        /* NORMAL ACTIVITIES */
+        const normal_activities = activities
+            .filter(row => Number(row.is_followup) !== 1)
+            .sort(by_date_desc("activity_date"));
+
+        /* ACTIVE FOLLOW-UPS */
+        const active_followups = activities
+            .filter(row => Number(row.is_followup) === 1 && Number(row.is_follow_completed) !== 1)
+            .sort(by_date_asc("follow_up_date"));
+
+        /* COMPLETED FOLLOW-UPS */
+        const completed_followups = activities
+            .filter(row => Number(row.is_followup) === 1 && Number(row.is_follow_completed) === 1)
+            .sort(by_date_desc("follow_up_date"));
+
+        const now = new Date();
+
+        const overdue_followups = active_followups.filter(row => {
+            const d = parse_dt(row.follow_up_date);
+            return d && d < now;
+        });
+
+        const upcoming_followups = active_followups.filter(row => {
+            const d = parse_dt(row.follow_up_date);
+            return d && d >= now;
+        });
+
+        /* LAST ACTIVITY */
+        const last_activity = normal_activities[0];
+        const last_activity_type = last_activity?.activity_type || "No activity";
+        const last_activity_time = last_activity?.activity_date
+            ? format_relative_time(last_activity.activity_date)
+            : "";
+
+        /* FOLLOW-UP COMPLETION (real value, was a fixed 70%) */
+        const total_followups = active_followups.length + completed_followups.length;
+        const completion = total_followups
+            ? Math.round(completed_followups.length / total_followups * 100)
+            : 0;
+
+        /* LEAD DETAILS */
+        const lead_status = frm.doc.status || "New";
+        const lead_owner = frm.doc.lead_owner || frm.doc.owner || "Administrator";
+
+        const filter_buttons = ["All", ...types].map(type => `
+            <button type="button"
+                    class="activity-filter ${state.filter === type ? "active" : ""}"
+                    data-type="${esc(type)}">${esc(__(type))}</button>
+        `).join("");
+
+        wrapper.html(`
 
 <style>
 /* ============================================================
@@ -302,8 +708,9 @@ function render_lead_activity_report(frm) {
     height: 6px; overflow: hidden; border-radius: 999px; background: #E8E4DA;
 }
 .premium-lead-activity .completeness-progress {
-    width: ${activities.length ? "70%" : "0%"}; height: 100%; border-radius: 999px;
+    height: 100%; border-radius: 999px;
     background: linear-gradient(90deg, #6D5BD0 0%, #4E9CFF 52%, #14B8A6 100%);
+    transition: width .5s ease;
 }
 
 /* ---------- MAIN GRID ---------- */
@@ -368,16 +775,12 @@ function render_lead_activity_report(frm) {
 .premium-lead-activity .lead-activity-item:not(:last-child)::after {
     content: ""; position: absolute; left: 20px; top: 62px; bottom: -12px; width: 2px; background: var(--pla-line-soft);
 }
+/* icon colors come from --ic-bg / --ic-fg set per row (works for any new type) */
 .premium-lead-activity .lead-activity-icon {
     position: relative; z-index: 2; display: flex; align-items: center; justify-content: center;
     width: 42px; height: 42px; min-width: 42px; border-radius: 13px;
-    background: #DDF4F0; color: var(--pla-teal);
+    background: var(--ic-bg, #DDF4F0); color: var(--ic-fg, var(--pla-teal));
 }
-.premium-lead-activity .lead-activity-item.t-Message .lead-activity-icon { background: #ECE8FA; color: #4C3A9A; }
-.premium-lead-activity .lead-activity-item.t-Call .lead-activity-icon { background: #FDEBDD; color: #A5531D; }
-.premium-lead-activity .lead-activity-item.t-Meeting .lead-activity-icon { background: #E2EEFC; color: #1F5FA8; }
-.premium-lead-activity .lead-activity-item.t-Visit .lead-activity-icon { background: #E6F4DF; color: #3D7A22; }
-.premium-lead-activity .lead-activity-item.t-Proposal .lead-activity-icon { background: #F6E6EF; color: #9A2F69; }
 
 .premium-lead-activity .lead-activity-content {
     flex: 1; min-width: 0; margin-bottom: 14px; padding: 14px 18px;
@@ -394,6 +797,18 @@ function render_lead_activity_report(frm) {
     max-width: 720px; margin-top: 6px; color: var(--pla-mute);
     font-size: 13px; line-height: 1.6; white-space: pre-wrap;
 }
+
+/* ---------- SUPPORT FIELD CHIPS ---------- */
+.premium-lead-activity .pla-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.premium-lead-activity .pla-chip {
+    display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%;
+    padding: 4px 9px; border: 1px solid var(--pla-line); border-radius: 8px;
+    background: var(--pla-surface); color: var(--pla-mute);
+    font-size: 11.5px; line-height: 1.4; overflow-wrap: anywhere;
+}
+.premium-lead-activity .pla-chip b { color: var(--pla-ink); font-weight: 650; }
+.premium-lead-activity .pla-chip a { color: var(--pla-teal); font-weight: 650; text-decoration: none; }
+.premium-lead-activity .pla-chip a:hover { text-decoration: underline; }
 
 /* ---------- FOLLOW-UP PANEL ---------- */
 .premium-lead-activity .followup-header {
@@ -442,7 +857,7 @@ function render_lead_activity_report(frm) {
 .premium-lead-activity .followup-card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .premium-lead-activity .followup-type {
     display: inline-flex; align-items: center; height: 24px; padding: 0 10px;
-    border-radius: 7px; background: #F1EEE5; color: #4A5D68;
+    border-radius: 7px; background: var(--ic-bg, #F1EEE5); color: var(--ic-fg, #4A5D68);
     font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em;
 }
 .premium-lead-activity .followup-subject { margin-top: 12px; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--pla-ink); }
@@ -545,7 +960,7 @@ function render_lead_activity_report(frm) {
                 </div>
 
                 <button type="button" id="lead-log-activity" class="lead-log-activity-btn">
-                    ${pla_icon("Plus", 16)}
+                    ${ui_icon("Plus", 16)}
                     Log activity
                 </button>
             </div>
@@ -556,7 +971,7 @@ function render_lead_activity_report(frm) {
                     ? `
                         <div class="activity-alert">
                             <div class="activity-alert-left">
-                                ${pla_icon("Alert", 18)}
+                                ${ui_icon("Alert", 18)}
                                 <span>
                                     <strong>${overdue_followups.length}</strong>
                                     ${overdue_followups.length === 1
@@ -577,18 +992,18 @@ function render_lead_activity_report(frm) {
 
                 <div class="summary-card">
                     <div class="summary-label">Qualification</div>
-                    <span class="summary-pill">${frappe.utils.escape_html(lead_status)}</span>
+                    <span class="summary-pill">${esc(lead_status)}</span>
                 </div>
 
                 <div class="summary-card">
                     <div class="summary-label">Lead Owner</div>
-                    <div class="summary-value">${frappe.utils.escape_html(lead_owner)}</div>
+                    <div class="summary-value">${esc(lead_owner)}</div>
                 </div>
 
                 <div class="summary-card">
                     <div class="summary-label">Last Activity</div>
-                    <div class="summary-value">${frappe.utils.escape_html(last_activity_type)}</div>
-                    ${last_activity_time ? `<div class="summary-sub">${last_activity_time}</div>` : ""}
+                    <div class="summary-value">${esc(last_activity_type)}</div>
+                    ${last_activity_time ? `<div class="summary-sub">${esc(last_activity_time)}</div>` : ""}
                 </div>
 
                 <div class="summary-card">
@@ -596,7 +1011,7 @@ function render_lead_activity_report(frm) {
                     <div class="summary-value">
                         ${
                             upcoming_followups.length
-                                ? frappe.datetime.str_to_user(upcoming_followups[0].follow_up_date)
+                                ? esc(frappe.datetime.str_to_user(upcoming_followups[0].follow_up_date))
                                 : "None"
                         }
                     </div>
@@ -604,13 +1019,15 @@ function render_lead_activity_report(frm) {
 
                 <div class="activity-completeness">
                     <div class="completeness-top">
-                        <span class="completeness-label">Activity Completeness</span>
+                        <span class="completeness-label">Follow-up Completion</span>
                         <span class="completeness-value">
-                            ${activities.length} ${activities.length === 1 ? "activity" : "activities"}
+                            ${total_followups
+                                ? `${completed_followups.length} of ${total_followups} done`
+                                : "No follow-ups yet"}
                         </span>
                     </div>
                     <div class="completeness-bar">
-                        <div class="completeness-progress"></div>
+                        <div class="completeness-progress" style="width:${completion}%"></div>
                     </div>
                 </div>
             </div>
@@ -622,13 +1039,7 @@ function render_lead_activity_report(frm) {
                 <div class="activity-left">
 
                     <div class="activity-left-header">
-                        <button type="button" class="activity-filter active" data-type="All">All</button>
-                        <button type="button" class="activity-filter" data-type="Call">Calls</button>
-                        <button type="button" class="activity-filter" data-type="Message">Messages</button>
-                        <button type="button" class="activity-filter" data-type="Email">Emails</button>
-                        <button type="button" class="activity-filter" data-type="Meeting">Meetings</button>
-                        <button type="button" class="activity-filter" data-type="Visit">Visits</button>
-                        <button type="button" class="activity-filter" data-type="Proposal">Proposals</button>
+                        ${filter_buttons}
 
                         <input
                             type="text"
@@ -636,6 +1047,7 @@ function render_lead_activity_report(frm) {
                             class="activity-search"
                             placeholder="Search activity..."
                             aria-label="Search activity"
+                            value="${esc(state.search)}"
                         >
                     </div>
 
@@ -647,20 +1059,18 @@ function render_lead_activity_report(frm) {
 
                     <div class="followup-header">
                         <div class="followup-title">
-                            <span>${pla_icon("Bell", 17)}</span>
+                            <span>${ui_icon("Bell", 17)}</span>
                             Follow-ups
-                            <span class="followup-count">
-                                ${active_followups.length + completed_followups.length}
-                            </span>
+                            <span class="followup-count">${total_followups}</span>
                         </div>
 
                         <button type="button" id="add-followup" class="followup-add" aria-label="Add follow-up">
-                            ${pla_icon("Plus", 18)}
+                            ${ui_icon("Plus", 18)}
                         </button>
                     </div>
 
                     <div id="lead-followups-list">
-                        ${render_followup_cards(active_followups, completed_followups)}
+                        ${render_followup_cards(active_followups, completed_followups, cfg)}
                     </div>
                 </div>
             </div>
@@ -668,381 +1078,378 @@ function render_lead_activity_report(frm) {
 
     `);
 
+        /* ----------------------------------------------------
+           EVENTS  (delegated + namespaced: a re-render can
+           never double the handlers)
+        ---------------------------------------------------- */
+        wrapper
+            .off(".pla")
 
-    /* LOG ACTIVITY BUTTON */
-    wrapper
-        .find("#lead-log-activity")
-        .off("click")
-        .on("click", function () {
-            open_lead_activity_form(frm, activity_table, false);
-        });
+            /* LOG ACTIVITY */
+            .on("click.pla", "#lead-log-activity", () => {
+                open_lead_activity_form(frm, cfg, false);
+            })
 
+            /* ADD FOLLOW-UP */
+            .on("click.pla", "#add-followup", () => {
+                open_lead_activity_form(frm, cfg, true);
+            })
 
-    /* ADD FOLLOW-UP BUTTON */
-    wrapper
-        .find("#add-followup")
-        .off("click")
-        .on("click", function () {
-            open_lead_activity_form(frm, activity_table, true);
-        });
+            /* FILTER */
+            .on("click.pla", ".activity-filter", function () {
+                wrapper.find(".activity-filter").removeClass("active");
+                $(this).addClass("active");
 
+                state.filter = $(this).attr("data-type");
+                render_lead_activity_list(frm, cfg);
+            })
 
-    /* ACTIVITY FILTER */
-    wrapper
-        .find(".activity-filter")
-        .off("click")
-        .on("click", function () {
+            /* SEARCH */
+            .on("input.pla", "#lead-activity-search", function () {
+                state.search = $(this).val();
+                render_lead_activity_list(frm, cfg);
+            })
 
-            wrapper.find(".activity-filter").removeClass("active");
-            $(this).addClass("active");
+            /* REVIEW FOLLOW-UPS */
+            .on("click.pla", ".activity-alert-action", () => {
+                const panel = wrapper.find(".activity-right");
+                panel.css("box-shadow", "0 0 0 3px rgba(20,184,166,.28)");
+                setTimeout(() => panel.css("box-shadow", ""), 700);
+            })
 
-            const filter = $(this).attr("data-type");
-            const search = wrapper.find("#lead-activity-search").val();
+            /* DONE: only is_follow_completed = 1, no save, no submit */
+            .on("click.pla", ".followup-done-btn", function () {
+                const row_name = $(this).attr("data-row-name");
+                const row = (frm.doc[cfg.table] || []).find(r => r.name === row_name);
+                if (!row) return;
 
-            render_lead_activity_list(frm, activity_table, filter, search);
-        });
+                // set_value marks the form "Not Saved" and refreshes the grid row
+                Promise.resolve(
+                    frappe.model.set_value(row.doctype, row.name, "is_follow_completed", 1)
+                ).then(() => {
+                    render_lead_activity_report(frm);
 
+                    frappe.show_alert({
+                        message: __("Follow-up completed. Save the lead to keep it."),
+                        indicator: "green"
+                    });
+                });
+            });
 
-    /* SEARCH */
-    wrapper
-        .find("#lead-activity-search")
-        .off("input")
-        .on("input", function () {
-
-            const filter = wrapper.find(".activity-filter.active").attr("data-type");
-
-            render_lead_activity_list(frm, activity_table, filter, $(this).val());
-        });
-
-
-    /* REVIEW FOLLOW-UPS */
-    wrapper
-        .find(".activity-alert-action")
-        .off("click")
-        .on("click", function () {
-
-            const panel = wrapper.find(".activity-right");
-
-            panel.css("box-shadow", "0 0 0 3px rgba(20,184,166,.28)");
-
-            setTimeout(() => {
-                panel.css("box-shadow", "");
-            }, 700);
-        });
+        /* INITIAL ACTIVITY LIST */
+        render_lead_activity_list(frm, cfg);
+    }
 
 
     /* ========================================================
-       DONE BUTTON
-       ONLY: is_follow_completed = 1
-       NO frm.save(), NO frm.submit(), NO is_followup change
+       FOLLOW-UP CARDS
     ======================================================== */
-    wrapper
-        .find(".followup-done-btn")
-        .off("click")
-        .on("click", function () {
 
-            const row_name = $(this).attr("data-row-name");
+    function render_followup_cards(active_followups, completed_followups, cfg) {
 
-            const row = (frm.doc[activity_table] || [])
-                .find(r => r.name === row_name);
+        let html = "";
 
-            if (!row) return;
+        const card_header = (row, right_side) => {
+            const [bg, fg] = type_colors(row.activity_type);
+            return `
+                <div class="followup-card-header">
+                    <div class="followup-type" style="--ic-bg:${bg};--ic-fg:${fg};">
+                        ${esc(row.activity_type || "Follow-up")}
+                    </div>
+                    ${right_side}
+                </div>`;
+        };
 
-            row.is_follow_completed = 1;
+        const card_body = row => {
+            const followup_date = row.follow_up_date
+                ? frappe.datetime.str_to_user(row.follow_up_date)
+                : "-";
 
-            frm.refresh_field(activity_table);
+            return `
+                ${row.subject ? `<div class="followup-subject">${esc(row.subject)}</div>` : ""}
+                ${row.description ? `<div class="followup-description">${esc(row.description)}</div>` : ""}
+                ${support_chips(row, cfg)}
+                <div class="followup-date">
+                    ${ui_icon("Clock", 14)} ${esc(followup_date)}
+                </div>`;
+        };
 
-            render_lead_activity_report(frm);
+        /* ACTIVE FOLLOW-UPS */
+        if (active_followups.length) {
 
-            frappe.show_alert({
-                message: __("Follow-up completed"),
-                indicator: "green"
+            html += `
+                <div class="followup-section-title">
+                    Active Follow-ups
+                    <span>${active_followups.length}</span>
+                </div>
+            `;
+
+            active_followups.forEach(row => {
+
+                const due = parse_dt(row.follow_up_date);
+                const is_overdue = due && due < new Date();
+
+                html += `
+                    <div class="followup-card" data-row-name="${esc(row.name)}">
+                        ${card_header(row, `
+                            <button type="button" class="followup-done-btn" data-row-name="${esc(row.name)}">
+                                ${ui_icon("Check", 14)} Done
+                            </button>`)}
+                        ${card_body(row)}
+                        ${is_overdue ? `<div class="followup-overdue">Overdue</div>` : ""}
+                    </div>
+                `;
             });
-        });
+        }
 
-
-    /* INITIAL ACTIVITY LIST */
-    render_lead_activity_list(frm, activity_table, "All", "");
-}
-
-
-/* ============================================================
-   FOLLOW-UP CARDS
-============================================================ */
-
-function render_followup_cards(active_followups, completed_followups) {
-
-    let html = "";
-
-    /* ACTIVE FOLLOW-UPS */
-    if (active_followups.length) {
-
-        html += `
-            <div class="followup-section-title">
-                Active Follow-ups
-                <span>${active_followups.length}</span>
-            </div>
-        `;
-
-        active_followups.forEach(row => {
-
-            const followup_date = row.follow_up_date
-                ? frappe.datetime.str_to_user(row.follow_up_date)
-                : "-";
-
-            const is_overdue = row.follow_up_date && new Date(row.follow_up_date) < new Date();
+        /* COMPLETED FOLLOW-UPS */
+        if (completed_followups.length) {
 
             html += `
-                <div class="followup-card" data-row-name="${frappe.utils.escape_html(row.name || "")}">
-
-                    <div class="followup-card-header">
-                        <div class="followup-type">
-                            ${frappe.utils.escape_html(row.activity_type || "Follow-up")}
-                        </div>
-
-                        <button
-                            type="button"
-                            class="followup-done-btn"
-                            data-row-name="${frappe.utils.escape_html(row.name || "")}">
-                            ${pla_icon("Check", 14)} Done
-                        </button>
-                    </div>
-
-                    ${row.subject
-                        ? `<div class="followup-subject">${frappe.utils.escape_html(row.subject)}</div>`
-                        : ""}
-
-                    ${row.description
-                        ? `<div class="followup-description">${frappe.utils.escape_html(row.description)}</div>`
-                        : ""}
-
-                    <div class="followup-date">
-                        ${pla_icon("Clock", 14)} ${followup_date}
-                    </div>
-
-                    ${is_overdue ? `<div class="followup-overdue">Overdue</div>` : ""}
+                <div class="followup-section-title completed-title">
+                    Completed
+                    <span>${completed_followups.length}</span>
                 </div>
             `;
-        });
-    }
 
-    /* COMPLETED FOLLOW-UPS */
-    if (completed_followups.length) {
+            completed_followups.forEach(row => {
 
-        html += `
-            <div class="followup-section-title completed-title">
-                Completed
-                <span>${completed_followups.length}</span>
-            </div>
-        `;
-
-        completed_followups.forEach(row => {
-
-            const followup_date = row.follow_up_date
-                ? frappe.datetime.str_to_user(row.follow_up_date)
-                : "-";
-
-            html += `
-                <div class="followup-card completed" data-row-name="${frappe.utils.escape_html(row.name || "")}">
-
-                    <div class="followup-card-header">
-                        <div class="followup-type">
-                            ${frappe.utils.escape_html(row.activity_type || "Follow-up")}
-                        </div>
-
-                        <span class="completed-badge">
-                            ${pla_icon("Check", 14)} Completed
-                        </span>
+                html += `
+                    <div class="followup-card completed" data-row-name="${esc(row.name)}">
+                        ${card_header(row, `
+                            <span class="completed-badge">
+                                ${ui_icon("Check", 14)} Completed
+                            </span>`)}
+                        ${card_body(row)}
                     </div>
+                `;
+            });
+        }
 
-                    ${row.subject
-                        ? `<div class="followup-subject">${frappe.utils.escape_html(row.subject)}</div>`
-                        : ""}
+        /* NO FOLLOW-UPS */
+        if (!active_followups.length && !completed_followups.length) {
 
-                    ${row.description
-                        ? `<div class="followup-description">${frappe.utils.escape_html(row.description)}</div>`
-                        : ""}
-
-                    <div class="followup-date">
-                        ${pla_icon("Clock", 14)} ${followup_date}
-                    </div>
-                </div>
-            `;
-        });
-    }
-
-    /* NO FOLLOW-UPS */
-    if (!active_followups.length && !completed_followups.length) {
-
-        html = `
-            <div class="empty-followups">
-                <div class="empty-followup-icon">${pla_icon("Check", 24)}</div>
-                <div class="empty-followup-title">No follow-ups</div>
-                <div class="empty-followup-text">Add a follow-up using the + button.</div>
-            </div>
-        `;
-    }
-
-    return html;
-}
-
-
-/* ============================================================
-   ACTIVITY LIST
-============================================================ */
-
-function render_lead_activity_list(frm, activity_table, filter_type, search) {
-
-    const wrapper = frm.fields_dict.custom_report.$wrapper;
-    const activities = frm.doc[activity_table] || [];
-
-    /* ONLY NORMAL ACTIVITIES (is_followup = 1 rows are not shown here) */
-    let rows = activities.filter(row => Number(row.is_followup) !== 1);
-
-    /* FILTER */
-    if (filter_type && filter_type !== "All") {
-        rows = rows.filter(row => row.activity_type === filter_type);
-    }
-
-    /* SEARCH */
-    if (search) {
-
-        const keyword = String(search).toLowerCase();
-
-        rows = rows.filter(row =>
-            String(row.activity_type || "").toLowerCase().includes(keyword) ||
-            String(row.subject || "").toLowerCase().includes(keyword) ||
-            String(row.description || "").toLowerCase().includes(keyword)
-        );
-    }
-
-    /* SORT */
-    rows.sort((a, b) => new Date(b.activity_date || 0) - new Date(a.activity_date || 0));
-
-    const container = wrapper.find("#lead-activity-list");
-
-    /* EMPTY */
-    if (!rows.length) {
-
-        container.html(`
-            <div class="empty-activity">
-                <div class="empty-icon">${pla_icon("Search", 24)}</div>
-                <div class="empty-title">No activities found</div>
-                <div class="empty-text">
-                    Log a call, message, email, meeting or visit to get started.
-                </div>
-            </div>
-        `);
-
-        return;
-    }
-
-    /* BUILD HTML */
-    let html = "";
-    let current_day = "";
-
-    rows.forEach(row => {
-
-        const day = format_lead_activity_day(row.activity_date);
-
-        if (day !== current_day) {
-
-            current_day = day;
-
-            html += `
-                <div class="activity-date-group">
-                    <div class="activity-date-label">
-                        ${frappe.utils.escape_html(day)}
-                    </div>
+            html = `
+                <div class="empty-followups">
+                    <div class="empty-followup-icon">${ui_icon("Check", 24)}</div>
+                    <div class="empty-followup-title">No follow-ups</div>
+                    <div class="empty-followup-text">Add a follow-up using the + button.</div>
                 </div>
             `;
         }
 
-        html += build_lead_activity_row(row);
-    });
-
-    container.html(html);
-}
+        return html;
+    }
 
 
-/* ============================================================
-   BUILD ACTIVITY ROW
-============================================================ */
+    /* ========================================================
+       ACTIVITY LIST
+    ======================================================== */
 
-function build_lead_activity_row(row) {
+    function render_lead_activity_list(frm, cfg) {
 
-    const raw_type = row.activity_type || "";
+        const wrapper = frm.fields_dict[HTML_FIELD].$wrapper;
+        const state = get_state(frm);
+        const activities = frm.doc[cfg.table] || [];
 
-    const type = frappe.utils.escape_html(raw_type);
-    const subject = frappe.utils.escape_html(row.subject || "");
-    const description = frappe.utils.escape_html(row.description || "");
-    const time = row.activity_date ? frappe.datetime.str_to_user(row.activity_date) : "";
+        /* ONLY NORMAL ACTIVITIES (is_followup = 1 rows are not shown here) */
+        let rows = activities.filter(row => Number(row.is_followup) !== 1);
 
-    const type_class = /^[A-Za-z]+$/.test(raw_type) ? "t-" + raw_type : "";
+        /* FILTER */
+        if (state.filter && state.filter !== "All") {
+            rows = rows.filter(row => row.activity_type === state.filter);
+        }
 
-    return `
-        <div class="lead-activity-item ${type_class}">
+        /* SEARCH (type, subject, description and every support field value) */
+        if (state.search) {
 
-            <div class="lead-activity-icon">
-                ${pla_icon(raw_type, 19)}
-            </div>
+            const keyword = String(state.search).toLowerCase();
+            const support = get_support_fields(cfg).map(df => df.fieldname);
 
-            <div class="lead-activity-content">
+            rows = rows.filter(row =>
+                [row.activity_type, row.subject, row.description, ...support.map(f => row[f])]
+                    .some(v => String(v ?? "").toLowerCase().includes(keyword))
+            );
+        }
 
-                <div class="lead-activity-top">
-                    <span class="lead-activity-type">${type}</span>
-                    <span class="lead-activity-time">${time}</span>
+        /* SORT */
+        rows.sort((a, b) => (parse_dt(b.activity_date) || 0) - (parse_dt(a.activity_date) || 0));
+
+        const container = wrapper.find("#lead-activity-list");
+
+        /* EMPTY */
+        if (!rows.length) {
+
+            container.html(`
+                <div class="empty-activity">
+                    <div class="empty-icon">${ui_icon("Search", 24)}</div>
+                    <div class="empty-title">No activities found</div>
+                    <div class="empty-text">
+                        Log an activity to get started.
+                    </div>
+                </div>
+            `);
+
+            return;
+        }
+
+        /* BUILD HTML */
+        let html = "";
+        let current_day = "";
+
+        rows.forEach(row => {
+
+            const day = format_lead_activity_day(row.activity_date);
+
+            if (day !== current_day) {
+
+                current_day = day;
+
+                html += `
+                    <div class="activity-date-group">
+                        <div class="activity-date-label">${esc(day)}</div>
+                    </div>
+                `;
+            }
+
+            html += build_lead_activity_row(row, cfg);
+        });
+
+        container.html(html);
+    }
+
+
+    /* ========================================================
+       BUILD ACTIVITY ROW
+    ======================================================== */
+
+    function build_lead_activity_row(row, cfg) {
+
+        const [bg, fg] = type_colors(row.activity_type);
+        const time = row.activity_date ? frappe.datetime.str_to_user(row.activity_date) : "";
+
+        return `
+            <div class="lead-activity-item">
+
+                <div class="lead-activity-icon" style="--ic-bg:${bg};--ic-fg:${fg};">
+                    ${type_icon(row.activity_type, 19)}
                 </div>
 
-                ${subject ? `<div class="lead-activity-subject">${subject}</div>` : ""}
+                <div class="lead-activity-content">
 
-                ${description ? `<div class="lead-activity-description">${description}</div>` : ""}
+                    <div class="lead-activity-top">
+                        <span class="lead-activity-type">${esc(row.activity_type)}</span>
+                        <span class="lead-activity-time">${esc(time)}</span>
+                    </div>
 
+                    ${row.subject ? `<div class="lead-activity-subject">${esc(row.subject)}</div>` : ""}
+
+                    ${row.description ? `<div class="lead-activity-description">${esc(row.description)}</div>` : ""}
+
+                    ${support_chips(row, cfg)}
+
+                </div>
             </div>
-        </div>
-    `;
-}
+        `;
+    }
 
 
-/* ============================================================
-   CREATE ACTIVITY / FOLLOW-UP
-============================================================ */
+    /* ========================================================
+       CREATE ACTIVITY / FOLLOW-UP  (dynamic dialog)
+    ======================================================== */
 
-function open_lead_activity_form(frm, activity_table, is_follow_up) {
+    function open_lead_activity_form(frm, cfg, is_follow_up) {
+        frappe.model.with_doctype(cfg.doctype, () => build_activity_dialog(frm, cfg, is_follow_up));
+    }
 
-    const dialog = new frappe.ui.Dialog({
+    function build_activity_dialog(frm, cfg, is_follow_up) {
 
-        title: is_follow_up ? __("Create Follow-up") : __("Log Activity"),
+        const types = get_activity_types(cfg, []);
+        const subject_df = frappe.meta.get_docfield(cfg.doctype, "subject") || {};
+        const subject_options = split_options(subject_df.options);
+        // A follow-up is only a reminder: no type specific support fields
+        const support_fields = is_follow_up ? [] : get_support_fields(cfg);
+        const state = get_state(frm);
 
-        fields: [
+        if (!types.length) {
+            frappe.msgprint({
+                title: __("No Activity Types"),
+                message: __("Add options to the Activity Type field of {0} first.", [cfg.doctype]),
+                indicator: "orange",
+            });
+            return;
+        }
+
+        let dialog = null;
+        const shown = {};   // fieldname -> currently visible (avoids needless refresh)
+
+        /* Show / hide support fields from their Depends On condition */
+        const sync_fields = () => {
+            if (!dialog) return;
+
+            const doc = Object.assign({}, dialog.get_values(true) || {});
+
+            support_fields.forEach(df => {
+                const visible = eval_condition(df.depends_on, doc);
+                const required = visible && (
+                    !!df.reqd || eval_condition(df.mandatory_depends_on, doc, false)
+                );
+                const key = `${visible}|${required}`;
+
+                if (shown[df.fieldname] === key) return;
+                shown[df.fieldname] = key;
+
+                dialog.set_df_property(df.fieldname, "hidden", visible ? 0 : 1);
+                dialog.set_df_property(df.fieldname, "reqd", required ? 1 : 0);
+            });
+        };
+
+        const fields = [
 
             {
                 label: __("Activity Type"),
                 fieldname: "activity_type",
                 fieldtype: "Select",
-                options: ["Call", "Message", "Email", "Meeting", "Visit", "Proposal"].join("\n"),
-                reqd: 1
+                options: ["", ...types].join("\n"),
+                default: types.includes(state.filter) ? state.filter : "",
+                reqd: 1,
+                onchange: sync_fields
             },
 
-            {
-                label: __("Subject"),
-                fieldname: "subject",
-                fieldtype: "Select",
-                options: [
-                    "Enquiry",
-                    "Presentation",
-                    "Requirement Discussion",
-                    "Proposal Discussion",
-                    "Negotiation",
-                    "Others"
-                ].join("\n")
-            },
+            subject_options.length
+                ? {
+                    label: __("Subject"),
+                    fieldname: "subject",
+                    fieldtype: "Select",
+                    options: subject_options.join("\n")
+                }
+                : {
+                    label: __("Subject"),
+                    fieldname: "subject",
+                    fieldtype: "Data"
+                },
 
             {
                 label: __("Description"),
                 fieldname: "description",
                 fieldtype: "Data"
             },
+
+            /* TYPE SPECIFIC SUPPORT FIELDS (hidden until their condition is true) */
+            ...support_fields.map(df => ({
+                label: __(df.label || df.fieldname),
+                fieldname: df.fieldname,
+                fieldtype: df.fieldtype,
+                options: df.options,
+                default: df.default,
+                description: df.description,
+                precision: df.precision,
+                hidden: 1,
+                reqd: 0,
+                onchange: sync_fields
+            })),
+
+            { fieldtype: "Section Break" },
 
             {
                 label: __("Activity Date"),
@@ -1051,135 +1458,144 @@ function open_lead_activity_form(frm, activity_table, is_follow_up) {
                 default: frappe.datetime.now_datetime()
             },
 
+            { fieldtype: "Column Break" },
+
             {
                 label: __("Follow Up Date"),
                 fieldname: "follow_up_date",
                 fieldtype: "Datetime",
-                reqd: is_follow_up,
-                default: frappe.datetime.now_datetime(),
+                hidden: is_follow_up ? 0 : 1,
+                reqd: is_follow_up ? 1 : 0,
+                default: is_follow_up ? frappe.datetime.now_datetime() : "",
                 onchange: function () {
                     const value = this.get_value();
-                    const now = frappe.datetime.now_datetime();
 
-                    if (value && value < now) {
+                    if (is_follow_up && value && is_past_minute(value)) {
                         frappe.msgprint(__("Follow-up date cannot be in the past."));
-                        this.set_value(now);
+                        this.set_value(frappe.datetime.now_datetime());
                     }
                 }
             }
-        ],
+        ];
 
-        primary_action_label: is_follow_up ? __("Create Follow-up") : __("Log Activity"),
+        dialog = new frappe.ui.Dialog({
 
-        primary_action(values) {
+            title: is_follow_up ? __("Create Follow-up") : __("Log Activity"),
 
-            /* FOLLOW-UP DATE REQUIRED */
-            if (is_follow_up && !values.follow_up_date) {
-                frappe.msgprint(__("Please select a Follow Up Date."));
-                return;
-            }
+            fields: fields,
 
-            if (is_follow_up && values.follow_up_date) {
-                const selectedDate = values.follow_up_date;
-                const currentDate = frappe.datetime.now_datetime();
+            primary_action_label: is_follow_up ? __("Create Follow-up") : __("Log Activity"),
 
-                if (selectedDate < currentDate) {
-                    frappe.msgprint(__("Follow-up date cannot be in the past."));
-                    return;
+            primary_action(values) {
+
+                /* FOLLOW-UP DATE */
+                if (is_follow_up) {
+                    if (!values.follow_up_date) {
+                        frappe.msgprint(__("Please select a Follow Up Date."));
+                        return;
+                    }
+                    if (is_past_minute(values.follow_up_date)) {
+                        frappe.msgprint(__("Follow-up date cannot be in the past."));
+                        return;
+                    }
                 }
+
+                /* CREATE CHILD ROW */
+                const row = frm.add_child(cfg.table);
+
+                row.activity_type = values.activity_type;
+                row.subject = values.subject;
+                row.description = values.description;
+                row.activity_date = values.activity_date;
+                row.follow_up_date = is_follow_up ? values.follow_up_date : null;
+
+                /* Only support fields that were visible for this type are saved,
+                   so values typed for another type never leak into the row */
+                support_fields.forEach(df => {
+                    if (!eval_condition(df.depends_on, values)) return;
+
+                    const value = values[df.fieldname];
+                    if (!is_blank(value)) row[df.fieldname] = value;
+                });
+
+                /* FOLLOW-UP FLAG (only creation identifies the row) */
+                row.is_followup = is_follow_up ? 1 : 0;
+
+                /* is_follow_completed is NOT touched (DocType default = 0) */
+
+                frm.refresh_field(cfg.table);
+
+                /* MARK FORM DIRTY (no save, no submit) */
+                frm.dirty();
+
+                dialog.hide();
+
+                render_lead_activity_report(frm);
             }
+        });
 
-            /* CREATE CHILD ROW */
-            const row = frm.add_child(activity_table);
+        dialog.show();
+        sync_fields();
+    }
 
-            row.activity_type = values.activity_type;
-            row.subject = values.subject;
-            row.description = values.description;
-            row.activity_date = values.activity_date;
-            row.follow_up_date = is_follow_up ? values.follow_up_date : null;
 
-            /* FOLLOW-UP FLAG (only creation identifies the row) */
-            row.is_followup = is_follow_up ? 1 : 0;
+    /* ========================================================
+       RELATIVE TIME
+    ======================================================== */
 
-            /* is_follow_completed is NOT touched (DocType default = 0) */
+    function format_relative_time(date_value) {
 
-            frm.refresh_field(activity_table);
+        const date = parse_dt(date_value);
+        if (!date) return "";
 
-            /* MARK FORM DIRTY (no save, no submit) */
-            frm.dirty();
+        const diff = Math.floor((Date.now() - date.getTime()) / 1000);
 
-            dialog.hide();
+        if (diff < 60) return "Just now";
 
-            render_lead_activity_report(frm);
+        if (diff < 3600) {
+            const minutes = Math.floor(diff / 60);
+            return minutes + (minutes === 1 ? " minute ago" : " minutes ago");
         }
-    });
 
-    dialog.show();
-}
+        if (diff < 86400) {
+            const hours = Math.floor(diff / 3600);
+            return hours + (hours === 1 ? " hour ago" : " hours ago");
+        }
 
+        if (diff < 604800) {
+            const days = Math.floor(diff / 86400);
+            return days + (days === 1 ? " day ago" : " days ago");
+        }
 
-/* ============================================================
-   RELATIVE TIME
-============================================================ */
-
-function format_relative_time(date_value) {
-
-    if (!date_value) return "";
-
-    const date = new Date(date_value);
-
-    if (isNaN(date.getTime())) return "";
-
-    const now = new Date();
-    const diff = Math.floor((now.getTime() - date.getTime()) / 1000);
-
-    if (diff < 60) return "Just now";
-
-    if (diff < 3600) {
-        const minutes = Math.floor(diff / 60);
-        return minutes + (minutes === 1 ? " minute ago" : " minutes ago");
+        return frappe.datetime.str_to_user(date_value);
     }
 
-    if (diff < 86400) {
-        const hours = Math.floor(diff / 3600);
-        return hours + (hours === 1 ? " hour ago" : " hours ago");
+
+    /* ========================================================
+       ACTIVITY DAY
+    ======================================================== */
+
+    function format_lead_activity_day(date_value) {
+
+        const date = parse_dt(date_value);
+        if (!date) return "No Date";
+
+        const now = new Date();
+
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+        const diff = Math.round((today - target) / 86400000);
+
+        if (diff === 0) return "Today";
+        if (diff === 1) return "Yesterday";
+        if (diff === -1) return "Tomorrow";
+
+        return date.toLocaleDateString(undefined, {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+        });
     }
 
-    if (diff < 604800) {
-        const days = Math.floor(diff / 86400);
-        return days + (days === 1 ? " day ago" : " days ago");
-    }
-
-    return frappe.datetime.str_to_user(date_value);
-}
-
-
-/* ============================================================
-   ACTIVITY DAY
-============================================================ */
-
-function format_lead_activity_day(date_value) {
-
-    if (!date_value) return "No Date";
-
-    const date = new Date(date_value);
-
-    if (isNaN(date.getTime())) return "No Date";
-
-    const now = new Date();
-
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-
-    const diff = Math.floor((today - target) / 86400000);
-
-    if (diff === 0) return "Today";
-    if (diff === 1) return "Yesterday";
-    if (diff === -1) return "Tomorrow";
-
-    return date.toLocaleDateString(undefined, {
-        day: "2-digit",
-        month: "short",
-        year: "numeric"
-    });
-}
+})();

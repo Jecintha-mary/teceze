@@ -4,7 +4,7 @@ frappe.ui.form.on("Leave Encashment", {
 			return {
 				filters: {
 					status: "Active",
-					employment_type: "Full Time",
+					employment_type: "Full-Time",
 				},
 			};
 		});
@@ -19,15 +19,16 @@ frappe.ui.form.on("Leave Encashment", {
 	
 	encashment_date: function (frm) {
 		if (!frm.doc.encashment_date) return;
+		if (frappe.user_roles.includes("HR Manager") || frappe.user_roles.includes("Administrator")) return;
 
 		let d = moment(frm.doc.encashment_date);
 
-		// moment months start from 0, so December = 11
-		let is_valid = d.month() === 11 && d.date() >= 1 && d.date() <= 11;
+		// moment months start from 0, so December = 7
+		let is_valid = d.month() === 7 && d.date() >= 1 && d.date() <= 7;
 
 		if (!is_valid) {
 			frappe.throw(
-				__("Leave Encashment can be applied only from 1st to 11th December.")
+				__("Leave Encashment can be applied only from 1st to 7th December.")
 			);
 		}
 	},

@@ -38,7 +38,100 @@ STAGE_MAP = {
 }
 
 
+
 class CustomOpportunity(Opportunity):
+
+    def after_insert(self):
+        frappe.log_error(f"Opportunity after_insert: {self.name}", "CustomOpportunity") 
+        super().after_insert()
+        self.create_account_from_lead()
+
+    def create_account_from_lead(self):
+        frappe.log_error(f"Creating Account and Contact from Lead for Opportunity: {self.name}", "CustomOpportunity")
+
+        # Only process opportunities created from Lead
+        if self.get("opportunity_from") != "Lead" or not self.get("party_name"):
+            return
+
+        # Get Lead document using Opportunity's party_name
+        lead = frappe.get_doc("Lead", self.party_name)
+
+        company_name = (lead.get("custom_client_company") or "").strip()
+        frappe.log_error(f"Lead: {lead.name} | Company: {company_name}", "CustomOpportunity")
+        if not company_name:
+            return
+
+        # 1. Find or create Account
+        account_name = frappe.db.get_value(
+            "Accounts",
+            {"account_name": company_name},
+            "name"
+        )
+
+        if not account_name:
+            frappe.log_error(f"Creating Account for Lead: {lead.name} | Company: {company_name}", "CustomOpportunity")
+
+            account = frappe.get_doc({
+                "doctype": "Accounts",
+                "account_name": company_name,
+                "type": lead.get("type"),
+                "webiste": lead.get("website"),
+                "account_owner": lead.get("lead_owner"),
+                "industry": lead.get("industry"),
+                "country": lead.get("country"),
+                "region": lead.get("custom_region_name"),
+                
+            })
+
+            account.insert(ignore_permissions=True)
+            account_name = account.name
+
+        # 2. Find existing Contact
+        email = (lead.get("email_id") or "").strip().lower()
+
+        contact_name = None
+
+        if email:
+            contact_name = frappe.db.get_value(
+                "Contacts",
+                {
+                    "email": email,
+                    "parent_account": account_name
+                },
+                "name"
+            )
+
+        # 3. Create Contact if it doesn't exist
+        if not contact_name:
+
+            buying_role_map = {
+                "Decision Maker": "Decission Maker",
+                "Influencer": "Influencer",
+                "Evaluator": "Evaluator",
+                "Gate Keeper": "Gate Keeper"
+            }
+
+            contact = frappe.get_doc({
+                "doctype": "Contacts",
+                "parent_account": account_name,
+                "title": lead.get("lead_name"),
+                "full_name": lead.get("lead_name"),
+                "email": email,
+                "buying_role": buying_role_map.get(
+                    lead.get("custom_lead_qualification")
+                ),
+                "mobile_no": lead.get("mobile_no"),
+                "phone": lead.get("phone"),
+                "is_primary": 1
+            })
+
+            contact.insert(ignore_permissions=True)
+            contact_name = contact.name
+
+        frappe.logger("lead_conversion").info(
+            f"Opportunity: {self.name} | Lead: {lead.name} | "
+            f"Account: {account_name} | Contact: {contact_name}"
+        )
 
     def validate(self):
         self.conversion_rate = 1
@@ -99,7 +192,7 @@ def get_department_presales_users(department):
         fields=["name", "full_name"],
         limit_page_length=5000
     )
-
+    frappe.log_error(f"Department: {department}, Users: {users}", "get_department_presales_users")
     return users
 
 

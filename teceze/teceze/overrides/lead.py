@@ -2,21 +2,136 @@ from collections import Counter
 
 import frappe
 from frappe.utils import get_datetime, getdate, now_datetime, today
+from teceze.teceze.doctype.lead_scoring_configuration.lead_scoring_configuration import (
+    LeadScoringConfiguration
+)
+from erpnext.crm.doctype.lead.lead import Lead
+from erpnext.crm.doctype.lead.lead import Lead
 
 
+import frappe
+from erpnext.crm.doctype.lead.lead import Lead
+import frappe
+from erpnext.crm.doctype.lead.lead import Lead
+
+import frappe
+from erpnext.crm.doctype.lead.lead import Lead
+
+
+class CustomLead(Lead):
+
+    def after_insert(self):
+        super().after_insert()
+        # self.create_account()
+
+    def create_account(self):
+
+        company_name = (self.get("custom_client_company") or "").strip()
+
+        if not company_name:
+            return
+
+        # 1. Find or create Account
+        account_name = frappe.db.get_value(
+            "Accounts",
+            {"account_name": company_name},
+            "name"
+        )
+
+        if not account_name:
+
+            account = frappe.get_doc({
+                "doctype": "Accounts",
+                "account_name": company_name,
+                "type": self.get("type"),
+                "webiste": self.get("website"),
+                "account_owner": self.get("lead_owner"),
+                "industry": self.get("industry"),
+                "country": self.get("country"),
+                "region": self.get("custom_region_name")
+            })
+
+            account.insert(ignore_permissions=True)
+            account_name = account.name
+
+        # 2. Find existing Contact
+        email = (self.get("email_id") or "").strip().lower()
+
+        contact_name = None
+
+        if email:
+            contact_name = frappe.db.get_value(
+                "Contacts",
+                {
+                    "email": email,
+                    "parent_account": account_name
+                },
+                "name"
+            )
+
+        # 3. Create Contact if it doesn't exist
+        if not contact_name:
+
+            buying_role_map = {
+                "Decision Maker": "Decission Maker",
+                "Influencer": "Influencer",
+                "Evaluator": "Evaluator",
+                "Gate Keeper": "Gate Keeper"
+            }
+
+            contact = frappe.get_doc({
+                "doctype": "Contacts",
+                "parent_account": account_name,
+                "title": self.get("job_title"),
+                "full_name": self.get("lead_name"),
+                "email": email,
+                "buying_role": buying_role_map.get(
+                    self.get("custom_lead_qualification")
+                ),
+                "mobile_no": self.get("mobile_no"),
+                "phone": self.get("phone"),
+                "is_primary": 1
+            })
+
+            contact.insert(ignore_permissions=True)
+
+
+
+def validate(self):
+    config = frappe.get_single("Lead Scoring Configuration")
+
+    self.custom_lead_score = (
+        LeadScoringConfiguration.calculate_single_lead_score(self)
+    )
+    self.custom_lead_potential = (
+        LeadScoringConfiguration.get_lead_potential(
+            self.custom_lead_score,
+            config
+        )
+    )
+    
 @frappe.whitelist()
 def get_lead_dashboard_counts():
-    """Status counts + pending follow-up buckets (respects user permissions)."""
+    """Status counts + pending follow-ups + lead potential counts."""
 
-    # ---------- Status counts (no SQL functions) ----------
+    # ---------- Status and Lead Potential counts ----------
     leads = frappe.get_list(
         "Lead",
-        fields=["status"],
+        fields=["name", "status", "custom_lead_potential"],
         limit_page_length=0,
     )
-    statuses = dict(Counter(l.status for l in leads if l.status))
 
-    # ---------- Pending follow-ups (child table: Lead Activity) ----------
+    statuses = Counter(
+        lead.status for lead in leads if lead.status
+    )
+
+    potential_counts = Counter(
+        lead.custom_lead_potential
+        for lead in leads
+        if lead.custom_lead_potential
+    )
+
+    # ---------- Pending follow-ups ----------
     activities = frappe.get_list(
         "Lead Activity",
         parent_doctype="Lead",
@@ -33,31 +148,45 @@ def get_lead_dashboard_counts():
     now = now_datetime()
     today_date = getdate(today())
 
-    pending, overdue, due_today = set(), set(), set()
+    pending = set()
+    overdue = set()
+    due_today = set()
 
-    for a in activities:
-        due = get_datetime(a.follow_up_date) if a.follow_up_date else None
+    for activity in activities:
+        due = (
+            get_datetime(activity.follow_up_date)
+            if activity.follow_up_date
+            else None
+        )
 
         if due and due < now:
-            overdue.add(a.parent)        # date already passed
+            overdue.add(activity.parent)
         else:
-            pending.add(a.parent)        # upcoming or no date
+            pending.add(activity.parent)
 
         if due and due.date() == today_date:
-            due_today.add(a.parent)
+            due_today.add(activity.parent)
 
-    # a lead that is already overdue shouldn't also count as pending
+    # Remove overdue leads from pending
     pending -= overdue
+
     return {
         "total": sum(statuses.values()),
-        "statuses": statuses,
+
+        "statuses": dict(statuses),
+
+        "lead_potential": {
+            "Hot": potential_counts.get("Hot", 0),
+            "Warm": potential_counts.get("Warm", 0),
+            "Cold": potential_counts.get("Cold", 0),
+        },
+
         "followups": {
             "pending": sorted(pending),
             "overdue": sorted(overdue),
             "today": sorted(due_today),
         },
     }
-
 
 
 import frappe

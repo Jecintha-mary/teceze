@@ -1,9 +1,14 @@
-# Copyright (c) 2026, Teceze Consultancy Pvt. Ltd. and contributors
-# For license information, please see license.txt
-
-# import frappe
+import frappe
 from frappe.model.document import Document
 
 
 class Contacts(Document):
-	pass
+
+    def autoname(self):
+        if not self.parent_account:
+            frappe.throw("Parent Account is required")
+
+        if not self.full_name:
+            frappe.throw("Full Name is required")
+
+        self.name = f"{self.parent_account} - {self.full_name}"

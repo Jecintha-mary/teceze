@@ -3329,7 +3329,7 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-01-03 15:05:23.983099",
+  "modified": "2026-11-26 12:59:44.590303",
   "module": "CRM",
   "name": "CRM",
   "number_cards": [
@@ -7975,7 +7975,7 @@
   "link_to": null,
   "link_type": "DocType",
   "links": [],
-  "modified": "2026-08-13 12:41:32.524014",
+  "modified": "2026-11-26 14:24:14.868119",
   "module": "Teceze",
   "name": "P2P",
   "number_cards": [
@@ -14472,7 +14472,7 @@
   "link_to": null,
   "link_type": "DocType",
   "links": [],
-  "modified": "2026-08-13 18:43:28.910400",
+  "modified": "2026-11-26 14:44:56.789781",
   "module": "Teceze",
   "name": "Teceze CRM",
   "number_cards": [],
@@ -16004,7 +16004,7 @@
   "link_to": null,
   "link_type": "DocType",
   "links": [],
-  "modified": "2026-11-24 18:15:00.324530",
+  "modified": "2026-11-27 17:54:07.340987",
   "module": "Dispatch Model",
   "name": "Dispatch",
   "number_cards": [],
@@ -16027,6 +16027,9 @@
    },
    {
     "role": "FSO Head"
+   },
+   {
+    "role": "FSO Owner"
    }
   ],
   "sequence_id": 0.0,
@@ -16103,44 +16106,9 @@
   "type": "Workspace"
  },
  {
-  "app": "teceze",
-  "charts": [],
-  "content": "[]",
-  "custom_blocks": [],
-  "docstatus": 0,
-  "doctype": "Workspace",
-  "external_link": null,
-  "for_user": null,
-  "hide_custom": 0,
-  "icon": null,
-  "indicator_color": "green",
-  "is_hidden": 0,
-  "label": "Engineer Portal",
-  "link_to": null,
-  "link_type": "DocType",
-  "links": [],
-  "modified": "2026-11-24 14:39:33.380038",
-  "module": "Teceze",
-  "name": "Engineer Portal",
-  "number_cards": [],
-  "parent_page": null,
-  "public": 1,
-  "quick_lists": [],
-  "restrict_to_domain": null,
-  "roles": [
-   {
-    "role": "FSO Engineer"
-   }
-  ],
-  "sequence_id": 0.0,
-  "shortcuts": [],
-  "title": "Engineer Portal",
-  "type": "Workspace"
- },
- {
   "app": null,
   "charts": [],
-  "content": "[]",
+  "content": "[{\"id\":\"rMDATfHEr3\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Welcome to the Recruit workspace</span>\",\"col\":12}},{\"id\":\"mNBnd1Phre\",\"type\":\"paragraph\",\"data\":{\"text\":\"Click on \\n\\t\\t\\t\\n\\t\\t\\t\\n\\t\\t to edit\",\"col\":12}},{\"id\":\"6Tr5Zakx7T\",\"type\":\"custom_block\",\"data\":{\"custom_block_name\":\"Recruit Dashboard\",\"col\":12}}]",
   "custom_blocks": [],
   "docstatus": 0,
   "doctype": "Workspace",
@@ -16154,7 +16122,7 @@
   "link_to": null,
   "link_type": "DocType",
   "links": [],
-  "modified": "2026-11-25 13:24:13.673616",
+  "modified": "2026-12-10 11:19:34.198833",
   "module": null,
   "name": "Recruit",
   "number_cards": [],
@@ -16164,13 +16132,16 @@
   "restrict_to_domain": null,
   "roles": [
    {
+    "role": "Recruiter Lead"
+   },
+   {
     "role": "Recruiter"
    },
    {
     "role": "Interviewer"
    },
    {
-    "role": "Department Head"
+    "role": "HR Manager"
    },
    {
     "role": "Department Manager"

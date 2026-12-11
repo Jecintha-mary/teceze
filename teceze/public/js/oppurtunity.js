@@ -476,6 +476,205 @@ window.teceze = window.teceze || {};
             frappe.msgprint({ title: __("Quotation Creation Failed"), message: __("Unable to create the Quotation."), indicator: "red" });
         }
     }
+    
+/* ---------- Sales Order Workflow ---------- */
+
+async function create_sales_order_from_opportunity (frm) {
+    
+
+    if (frm.is_new()) return;
+
+    try {
+
+        // 1. Get Quotation number from Opportunity
+        const quotation_name = frm.doc.custom_quotation_number;
+
+        if (!quotation_name) {
+            throw new Error(
+                __("No Quotation linked to this Opportunity.")
+            );
+        }
+
+        // 2. Fetch Quotation document
+        const quotation_result = await frappe.call({
+            method: "frappe.client.get",
+            args: {
+                doctype: "Quotation",
+                name: quotation_name
+            }
+        });
+
+        if (!quotation_result.message) {
+            throw new Error(
+                __("Quotation {0} does not exist.", [quotation_name])
+            );
+        }
+
+        let quotation_doc = quotation_result.message;
+
+        // 3. Submit Quotation if it is in Draft
+        if (Number(quotation_doc.docstatus) === 0) {
+
+            frappe.dom.freeze(__("Submitting Quotation..."));
+
+            try {
+
+                const submit_result = await frappe.call({
+                    method: "frappe.client.submit",
+                    args: {
+                        doc: quotation_doc
+                    }
+                });
+
+                quotation_doc = submit_result.message;
+
+                frappe.show_alert({
+                    message: __(
+                        "Quotation {0} submitted successfully",
+                        [quotation_name]
+                    ),
+                    indicator: "green"
+                });
+
+            } finally {
+                frappe.dom.unfreeze();
+            }
+
+        } else if (Number(quotation_doc.docstatus) === 2) {
+
+            throw new Error(
+                __("Quotation {0} is cancelled.", [quotation_name])
+            );
+
+        }
+
+        // 4. Create Sales Order using submitted Quotation
+        if (Number(quotation_doc.docstatus) !== 1) {
+            throw new Error(
+                __("Quotation submission was unsuccessful.")
+            );
+        }
+
+        const mapped = await frappe.call({
+            method: "erpnext.selling.doctype.quotation.quotation.make_sales_order",
+            args: {
+                source_name: quotation_name
+            }
+        });
+
+        if (!mapped.message) {
+            throw new Error(
+                __("Sales Order mapping returned no document.")
+            );
+        }
+
+        // 5. Ask user for Delivery Date
+        frappe.prompt(
+            [
+                {
+                    fieldname: "delivery_date",
+                    label: __("Delivery Date"),
+                    fieldtype: "Date",
+                    reqd: 1,
+                    default: frappe.datetime.add_days(
+                        frappe.datetime.get_today(),
+                        7
+                    )
+                }
+            ],
+
+            async function (values) {
+
+                try {
+
+                    // 6. Set Delivery Date
+                    mapped.message.delivery_date = values.delivery_date;
+
+                    (mapped.message.items || []).forEach(item => {
+                        item.delivery_date = values.delivery_date;
+                    });
+
+                    // 7. Insert Sales Order
+                    frappe.dom.freeze(__("Creating Sales Order..."));
+
+                    let result;
+
+                    try {
+
+                        result = await frappe.call({
+                            method: "frappe.client.insert",
+                            args: {
+                                doc: mapped.message
+                            }
+                        });
+
+                    } finally {
+                        frappe.dom.unfreeze();
+                    }
+
+                    if (!result.message) {
+                        throw new Error(
+                            __("Sales Order was not created.")
+                        );
+                    }
+
+                    // 8. Success message
+                    frappe.show_alert({
+                        message: __(
+                            "Sales Order {0} created successfully",
+                            [result.message.name]
+                        ),
+                        indicator: "green"
+                    });
+
+                    // 9. Open Sales Order
+                    frappe.set_route(
+                        "Form",
+                        "Sales Order",
+                        result.message.name
+                    );
+
+                } catch (error) {
+
+                    frappe.dom.unfreeze();
+
+                    console.error(
+                        "Sales Order creation failed:",
+                        error
+                    );
+
+                    frappe.msgprint({
+                        title: __("Sales Order Creation Failed"),
+                        message: error.message ||
+                            __("Unable to create Sales Order."),
+                        indicator: "red"
+                    });
+
+                }
+            },
+
+            __("Create Sales Order"),
+            __("Create")
+        );
+
+    } catch (error) {
+
+        frappe.dom.unfreeze();
+
+        console.error(
+            "Sales Order creation failed:",
+            error
+        );
+
+        frappe.msgprint({
+            title: __("Sales Order Creation Failed"),
+            message: error.message ||
+                __("Unable to create Sales Order."),
+            indicator: "red"
+        });
+
+    }
+}
 
     // Ask for a reason, save it on Opportunity + Quotation, then allow the workflow action
     function ask_revision_reason(frm) {
@@ -786,7 +985,29 @@ async function load_presales_owners(frm) {
         },
 
         refresh(frm) {
+                    frm.wrapper.classList.add("lead-lightning");
+
             frm.remove_custom_button(__("Fetch Latest Exchange Rate"));
+            if (frm.doc.workflow_state === "Preparing Quotation") {
+
+            frm.page.wrapper
+                .find(".dropdown-menu a, .dropdown-menu button")
+                .filter(function () {
+                    return $(this).text().trim() === "Submit Quotation";
+                })
+                .hide();
+
+        }
+         if (frm.doc.workflow_state === "Sent Revision Request") {
+
+            frm.page.wrapper
+                .find(".dropdown-menu a, .dropdown-menu button")
+                .filter(function () {
+                    return $(this).text().trim() === "Submit";
+                })
+                .hide();
+
+        }
 
             // Hide ERPNext exchange rate, keep our custom one
             frm.set_df_property("conversion_rate", "hidden", 1);
@@ -906,10 +1127,15 @@ async function load_presales_owners(frm) {
 
         after_workflow_action(frm) {
             if (frm.doc.workflow_state === "Preparing Quotation") create_quotation_from_workflow(frm);
+            if (frm.doc.workflow_state === "Preparing Quotation")
+                         create_quotation_from_workflow(frm);
         },
 
         before_workflow_action(frm) {
             if (frm.selected_workflow_action === "Sent Revision Request") return ask_revision_reason(frm);
+            if (frm.selected_workflow_action === "Create Sales Order") {
+                        return create_sales_order_from_opportunity(frm);
+                    }
         },
     });
 

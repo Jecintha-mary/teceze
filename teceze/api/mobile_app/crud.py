@@ -85,10 +85,11 @@ class CRUD:
     }
 
     @classmethod
-    def handle(cls, doctype, permission=False):
+    def handle(cls, doctype, permission=False,authentication_required=True):
 
         cls.validate_doctype(doctype)
-        cls.check_authentication()
+        if authentication_required:
+            cls.check_authentication()
 
         method = frappe.request.method.upper()
 
@@ -99,7 +100,7 @@ class CRUD:
             return cls.handle_post(doctype, permission)
 
         if method in ("PUT", "PATCH"):
-            return cls.handle_update(doctype)
+            return cls.handle_update(doctype,permission)
 
         if method == "DELETE":
             return cls.handle_delete(doctype)
@@ -109,9 +110,7 @@ class CRUD:
             frappe.ValidationError
         )
 
-    # ---------------------------------------------------------
     # AUTHENTICATION
-    # ---------------------------------------------------------
 
     @classmethod
     def check_authentication(cls):
@@ -123,9 +122,7 @@ class CRUD:
                 frappe.PermissionError
             )
 
-    # ---------------------------------------------------------
     # DOCTYPE VALIDATION
-    # ---------------------------------------------------------
 
     @classmethod
     def validate_doctype(cls, doctype):
@@ -144,10 +141,7 @@ class CRUD:
                 frappe.DoesNotExistError
             )
 
-    # ---------------------------------------------------------
     # GET
-    # ---------------------------------------------------------
-
     @classmethod
     def handle_get(cls, doctype,permission):
 
@@ -191,10 +185,7 @@ class CRUD:
         # Normal list
         return cls.get_list(doctype, permission)
 
-    # ---------------------------------------------------------
     # GET SINGLE DOCTYPE
-    # ---------------------------------------------------------
-
     @classmethod
     def get_single_doctype(cls, doctype):
 
@@ -212,10 +203,7 @@ class CRUD:
             "data": doc.as_dict()
         }
 
-    # ---------------------------------------------------------
     # GET ONE DOCUMENT
-    # ---------------------------------------------------------
-
     @classmethod
     def get_document(cls, doctype, name):
 
@@ -245,10 +233,7 @@ class CRUD:
             "data": doc.as_dict()
         }
 
-    # ---------------------------------------------------------
     # GET LIST
-    # ---------------------------------------------------------
-
     @classmethod
     def get_list(cls, doctype,permission):
 
@@ -279,7 +264,6 @@ class CRUD:
             ignore_permissions=permission
         )
 
-        # -----------------------------------------------------
         # GET TOTAL COUNT WITH USER PERMISSIONS
         #
         # IMPORTANT:
@@ -288,7 +272,6 @@ class CRUD:
         # ignore Frappe permission filtering.
         #
         # frappe.get_list respects user permissions.
-        # -----------------------------------------------------
 
         allowed_records = frappe.get_list(
             doctype,
@@ -327,10 +310,7 @@ class CRUD:
             }
         }
 
-    # ---------------------------------------------------------
     # PAGINATION
-    # ---------------------------------------------------------
-
     @classmethod
     def get_pagination(cls):
 
@@ -370,10 +350,7 @@ class CRUD:
 
         return page, page_size
 
-    # ---------------------------------------------------------
     # FILTER BUILDER
-    # ---------------------------------------------------------
-
     @classmethod
     def build_filters(cls, doctype):
 
@@ -502,10 +479,7 @@ class CRUD:
 
         return filters
 
-    # ---------------------------------------------------------
     # OR FILTERS
-    # ---------------------------------------------------------
-
     @classmethod
     def build_or_filters(cls, doctype):
 
@@ -548,10 +522,7 @@ class CRUD:
 
         return raw_or_filters
 
-    # ---------------------------------------------------------
     # PARSE FILTER
-    # ---------------------------------------------------------
-
     @classmethod
     def parse_filter_key(cls, key):
 
@@ -576,10 +547,7 @@ class CRUD:
             cls.OPERATORS[operator_name]
         )
 
-    # ---------------------------------------------------------
     # PARSE LIST
-    # ---------------------------------------------------------
-
     @classmethod
     def parse_list_value(cls, value):
 
@@ -605,10 +573,7 @@ class CRUD:
             if item.strip()
         ]
 
-    # ---------------------------------------------------------
     # PARSE BETWEEN
-    # ---------------------------------------------------------
-
     @classmethod
     def parse_between_value(cls, value):
 
@@ -651,10 +616,7 @@ class CRUD:
             else values[1]
         ]
 
-    # ---------------------------------------------------------
-    # VALIDATE FILTER
-    # ---------------------------------------------------------
-
+    # VALIDATE FILTEr
     @classmethod
     def validate_filter(cls, doctype, item):
 
@@ -691,9 +653,8 @@ class CRUD:
             fieldname
         )
 
-    # ---------------------------------------------------------
     # SORTING
-    # ---------------------------------------------------------
+
 
     @classmethod
     def build_order_by(cls, doctype):
@@ -724,9 +685,9 @@ class CRUD:
 
         return f"{sort_by} {sort_order}"
 
-    # ---------------------------------------------------------
+
     # GET CHILD TABLE
-    # ---------------------------------------------------------
+
 
     @classmethod
     def get_child_table(
@@ -785,9 +746,9 @@ class CRUD:
             ]
         }
 
-    # ---------------------------------------------------------
+
     # GET TABLE FIELD
-    # ---------------------------------------------------------
+
 
     @classmethod
     def get_table_field(
@@ -828,9 +789,9 @@ class CRUD:
 
         return field
 
-    # ---------------------------------------------------------
+
     # POST
-    # ---------------------------------------------------------
+
 
     @classmethod
     def handle_post(cls, doctype, permission):
@@ -847,7 +808,7 @@ class CRUD:
 
             return cls.create_bulk(
                 doctype,
-                data
+                data,permission
             )
 
         # Single create
@@ -871,9 +832,9 @@ class CRUD:
             permission
         )
 
-    # ---------------------------------------------------------
+
     # CREATE DOCUMENT
-    # ---------------------------------------------------------
+
 
     @classmethod
     def create_document(
@@ -912,15 +873,13 @@ class CRUD:
             "data": doc.as_dict()
         }
 
-    # ---------------------------------------------------------
-    # BULK CREATE
-    # ---------------------------------------------------------
 
+    # BULK CREATE
     @classmethod
     def create_bulk(
         cls,
         doctype,
-        items
+        items,permission
     ):
 
         cls.validate_bulk_size(items)
@@ -953,7 +912,9 @@ class CRUD:
                     **clean_data
                 })
 
-                doc.insert()
+                doc.insert(
+                    ignore_permissions=permission
+                )
 
                 results.append(
                     doc.as_dict()
@@ -962,11 +923,6 @@ class CRUD:
             except Exception as e:
 
                 frappe.db.rollback()
-
-                frappe.log_error(
-                    frappe.get_traceback(),
-                    "Common CRUD Bulk Create Error"
-                )
 
                 errors.append({
                     "index": index,
@@ -985,12 +941,10 @@ class CRUD:
             "errors": errors
         }
 
-    # ---------------------------------------------------------
-    # UPDATE HANDLER
-    # ---------------------------------------------------------
 
+    # UPDATE HANDLER
     @classmethod
-    def handle_update(cls, doctype):
+    def handle_update(cls, doctype,permission):
 
         payload = cls.get_json_payload()
 
@@ -1004,7 +958,8 @@ class CRUD:
 
             return cls.update_bulk(
                 doctype,
-                data
+                data,
+                permission
             )
 
         if not isinstance(data, dict):
@@ -1030,19 +985,19 @@ class CRUD:
         return cls.update_document(
             doctype=doctype,
             name=name,
-            data=data
+            data=data,
+            permission=permission
         )
 
-    # ---------------------------------------------------------
-    # UPDATE DOCUMENT
-    # ---------------------------------------------------------
 
+    # UPDATE DOCUMENT
     @classmethod
     def update_document(
         cls,
         doctype,
         name,
-        data
+        data,
+        permission
     ):
 
         try:
@@ -1059,12 +1014,12 @@ class CRUD:
                 "message": "Document not found"
             }
 
-        if not doc.has_permission("write"):
+        # if not doc.has_permission("write"):
 
-            frappe.throw(
-                "Permission denied",
-                frappe.PermissionError
-            )
+        #     frappe.throw(
+        #         "Permission denied",
+        #         frappe.PermissionError
+        #     )
 
         data = data.copy()
 
@@ -1082,7 +1037,9 @@ class CRUD:
                 value
             )
 
-        doc.save()
+        doc.save(
+            ignore_permissions=permission
+        )
 
         return {
             "success": True,
@@ -1090,15 +1047,14 @@ class CRUD:
             "data": doc.as_dict()
         }
 
-    # ---------------------------------------------------------
     # BULK UPDATE
-    # ---------------------------------------------------------
 
     @classmethod
     def update_bulk(
         cls,
         doctype,
-        items
+        items,
+        permission
     ):
 
         cls.validate_bulk_size(items)
@@ -1135,11 +1091,11 @@ class CRUD:
                     name
                 )
 
-                if not doc.has_permission("write"):
+                # if not doc.has_permission("write"):
 
-                    raise frappe.PermissionError(
-                        "Permission denied"
-                    )
+                #     raise frappe.PermissionError(
+                #         "Permission denied"
+                #     )
 
                 data = item.copy()
 
@@ -1160,7 +1116,9 @@ class CRUD:
                         value
                     )
 
-                doc.save()
+                doc.save(
+                ignore_permissions=permission
+                )
 
                 results.append(
                     doc.as_dict()
@@ -1170,10 +1128,6 @@ class CRUD:
 
                 frappe.db.rollback()
 
-                frappe.log_error(
-                    frappe.get_traceback(),
-                    "Common CRUD Bulk Update Error"
-                )
 
                 errors.append({
                     "index": index,
@@ -1193,9 +1147,9 @@ class CRUD:
             "errors": errors
         }
 
-    # ---------------------------------------------------------
+
     # DELETE
-    # ---------------------------------------------------------
+
 
     @classmethod
     def handle_delete(cls, doctype):
@@ -1269,9 +1223,9 @@ class CRUD:
             name
         )
 
-    # ---------------------------------------------------------
+
     # DELETE DOCUMENT
-    # ---------------------------------------------------------
+
 
     @classmethod
     def delete_document(
@@ -1312,9 +1266,9 @@ class CRUD:
             "name": name
         }
 
-    # ---------------------------------------------------------
+
     # BULK DELETE
-    # ---------------------------------------------------------
+
 
     @classmethod
     def delete_bulk(
@@ -1362,12 +1316,6 @@ class CRUD:
             except Exception as e:
 
                 frappe.db.rollback()
-
-                frappe.log_error(
-                    frappe.get_traceback(),
-                    "Common CRUD Bulk Delete Error"
-                )
-
                 errors.append({
                     "index": index,
                     "name": name,
@@ -1386,9 +1334,9 @@ class CRUD:
             "errors": errors
         }
 
-    # ---------------------------------------------------------
+
     # CLEAN DOCUMENT DATA
-    # ---------------------------------------------------------
+
 
     @classmethod
     def clean_document_data(
@@ -1467,9 +1415,9 @@ class CRUD:
 
         return clean_data
 
-    # ---------------------------------------------------------
+
     # CLEAN CHILD TABLE
-    # ---------------------------------------------------------
+
 
     @classmethod
     def clean_child_table(
@@ -1510,9 +1458,9 @@ class CRUD:
 
         return clean_rows
 
-    # ---------------------------------------------------------
+
     # FIELD VALIDATION
-    # ---------------------------------------------------------
+
 
     @classmethod
     def validate_field(
@@ -1534,9 +1482,9 @@ class CRUD:
                 frappe.ValidationError
             )
 
-    # ---------------------------------------------------------
+
     # BULK SIZE VALIDATION
-    # ---------------------------------------------------------
+
 
     @classmethod
     def validate_bulk_size(cls, items):
@@ -1563,9 +1511,9 @@ class CRUD:
                 frappe.ValidationError
             )
 
-    # ---------------------------------------------------------
+
     # JSON PAYLOAD
-    # ---------------------------------------------------------
+
 
     @classmethod
     def get_json_payload(
@@ -1621,8 +1569,6 @@ def calculate_time_function_taken():
 @frappe.whitelist(allow_guest=False)
 @calculate_time_function_taken()
 def employee_checkin():
-    frappe.log_error("employee_checkin called",now_datetime)
-
     payload = CRUD.get_json_payload()
     data = payload.get("data", payload)
 
@@ -1653,7 +1599,6 @@ def employee_checkin():
             _("You are not allowed to check in for another employee."),
             frappe.PermissionError,
         )
-    frappe.log_error("funciton end",now_datetime)
 
     return desktop_employee_checkin(
         employee=employee,
@@ -1663,10 +1608,9 @@ def employee_checkin():
         source="Mobile"
     )
 
-
-
 @frappe.whitelist(allow_guest=False)
 def app_policy():
+    
     return CRUD.handle(
         doctype="Terms and Conditions",
          permission=True
@@ -1690,7 +1634,12 @@ def project():
     return CRUD.handle(
         doctype="Project"
     )
-
+@frappe.whitelist(allow_guest=False, methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+def policy_tracking():
+    return CRUD.handle(
+        doctype="Employee Policy Tracking",
+         permission=True
+    )
 @frappe.whitelist(allow_guest=False)
 def tasklist():
     return CRUD.handle(
@@ -1772,24 +1721,17 @@ def employee():
         ["name", "custom_first_login_time", "custom_is_time_over"],
         as_dict=True
     )
+    threshold = frappe.db.get_single_value(
+                        "Teceze Settings",
+                        "threshold_allowed_hours"
+                    )
 
     if emp and emp.custom_first_login_time and not emp.custom_is_time_over:
 
         first_login = get_datetime(emp.custom_first_login_time)
         current_time = now_datetime()
 
-        expiry_time = first_login.add(hours=48) if hasattr(first_login, "add") else first_login + __import__("datetime").timedelta(hours=48)
-
-        frappe.log_error(
-            title="Employee Time Check",
-            message=f"""
-            Employee: {emp.name}
-            First Login: {first_login}
-            Current Time: {current_time}
-            Expiry Time: {expiry_time}
-            Is Expired: {current_time >= expiry_time}
-            """
-        )
+        expiry_time = first_login.add(hours=threshold) if hasattr(first_login, "add") else first_login + __import__("datetime").timedelta(hours=threshold)
 
         if current_time >= expiry_time:
 
@@ -1802,7 +1744,7 @@ def employee():
             )
 
             frappe.db.commit()
-
+ 
     return CRUD.handle(
         doctype="Employee",
     )
@@ -1834,11 +1776,6 @@ def update_first_time():
     if data.get("custom_first_login_time"):
         if not frappe.db.get_value("Employee", employee, "custom_first_login_time"):
             updates["custom_first_login_time"] = data["custom_first_login_time"]
-
-    # Update Is Agree independently
-    if "custom_is_agree" in data:
-        updates["custom_is_agree"] = data["custom_is_agree"]
-
     if updates:
         frappe.db.set_value("Employee", employee, updates)
 
@@ -2200,9 +2137,9 @@ Setup (once):
  
 
  
-# ---------------------------------------------------------
+
 # Settings
-# ---------------------------------------------------------
+
 # An IN left open longer than this is checked out automatically.
 AUTO_CHECKOUT_AFTER = 24 * 3600
  
@@ -2223,9 +2160,9 @@ AUTO_CHECKOUT_DEVICE = "auto-checkout"
 AUTO_CHECKOUT_LOOKBACK_DAYS = 7
  
  
-# ---------------------------------------------------------
+
 # Data access
-# ---------------------------------------------------------
+
 def _employee():
     emp = frappe.db.get_value(
         "Employee",
@@ -2296,9 +2233,8 @@ def _lock(emp):
     frappe.db.get_value("Employee", emp.name, "name", for_update=True)
  
  
-# ---------------------------------------------------------
+
 # Shift
-# ---------------------------------------------------------
 def _shift_name(emp, on_date):
     rows = frappe.get_all(
         "Shift Assignment",
@@ -2361,9 +2297,8 @@ def _window(emp, on_date):
     }
  
  
-# ---------------------------------------------------------
+
 # Automatic check-out (after 24 h)
-# ---------------------------------------------------------
 def _overdue(latest, now):
     """True when the latest punch is an IN left open longer than 24 h."""
     return bool(
@@ -2415,12 +2350,10 @@ def auto_checkout_open_sessions():
                 frappe.db.commit()
         except Exception:
             frappe.db.rollback()
-            frappe.log_error(title=f"Auto checkout failed for {name}")
  
  
-# ---------------------------------------------------------
+
 # Timer maths
-# ---------------------------------------------------------
 def _pair(rows, now):
     closed, open_start, first_in, last_out = 0, None, None, None
  
@@ -2441,9 +2374,8 @@ def _pair(rows, now):
     return closed, max(running, 0), open_start, first_in, last_out
  
  
-# ---------------------------------------------------------
+
 # Status (also reusable for any employee, e.g. team_members)
-# ---------------------------------------------------------
 def build_status(emp, now=None):
     now = now or now_datetime()
     latest = _latest(emp.name, now)
@@ -2628,9 +2560,8 @@ def team_members():
 
     current_employee = get_logged_in_employee()
 
-    # ---------------------------------------------------------
+
     # GET REPORTING MANAGER
-    # ---------------------------------------------------------
     reports_to = frappe.db.get_value(
         "Employee",
         current_employee,
@@ -2658,18 +2589,13 @@ def team_members():
         reports_to,
         "employee_name"
     )
-    # ---------------------------------------------------------
-    # REUSE GENERIC CRUD PAGINATION
-    # ---------------------------------------------------------
 
+    # REUSE GENERIC CRUD PAGINATION
     page, page_size = CRUD.get_pagination()
 
     start = (page - 1) * page_size
 
-    # ---------------------------------------------------------
     # GET TOTAL TEAM MEMBERS
-    # ---------------------------------------------------------
-
     total_records = frappe.db.count(
         "Employee",
         filters={
@@ -2685,10 +2611,8 @@ def team_members():
         else 0
     )
 
-    # ---------------------------------------------------------
-    # GET PAGINATED TEAM MEMBERS
-    # ---------------------------------------------------------
 
+    # GET PAGINATED TEAM MEMBERS
     employees = frappe.get_all(
         "Employee",
         filters={
@@ -2714,22 +2638,16 @@ def team_members():
         page_length=page_size,
     )
 
-    # ---------------------------------------------------------
-    # TODAY
-    # ---------------------------------------------------------
 
+    # TODAY
     today = getdate(now_datetime())
 
-    # ---------------------------------------------------------
-    # CALCULATE MEMBER STATUS
-    # ---------------------------------------------------------
 
+    # CALCULATE MEMBER STATUS
     for member in employees:
 
-        # -----------------------------------------------------
+        
         # CHECK APPROVED LEAVE TODAY
-        # -----------------------------------------------------
-
         leave = frappe.get_all(
             "Leave Application",
             filters=[
@@ -2746,19 +2664,15 @@ def team_members():
             member["status"] = "LEAVE"
             continue
 
-        # -----------------------------------------------------
+        
         # CHECK CURRENT CHECK-IN STATUS
-        # -----------------------------------------------------
-
         member["status"] = get_current_checkin_status(
             member.name,
             today
         )
 
-    # ---------------------------------------------------------
-    # RESPONSE
-    # ---------------------------------------------------------
 
+    # RESPONSE
     return {
         "success": True,
         "data": employees,
@@ -3039,19 +2953,8 @@ def leave():
 
     data = frappe.form_dict.copy()
     if method == "POST" and data.get("name") and data.get("action") in ("Approve", "Reject"):        
-        frappe.log_error(
-            title="Leave Workflow Debug",
-            message={
-                "document": data.get("name"),
-                "requested_action": data.get("action"),
-                "current_user": frappe.session.user,
-                "roles": frappe.get_roles()
-            }
-        )
+       
         method = "PUT"
-    frappe.log_error("Leave API Method", method)
-
-    """Need remove next build in app"""
 
     # POST = Create + Submit
     if method == "POST":
@@ -3105,21 +3008,6 @@ def leave():
             
 
             transitions = get_transitions(doc)
-
-            frappe.log_error(
-                title="Leave Workflow Debug",
-                message={
-                    "document": doc.name,
-                    "workflow_state": doc.workflow_state,
-                    "docstatus": doc.docstatus,
-                    "current_user": frappe.session.user,
-                    "roles": frappe.get_roles(),
-                    "requested_action": action,
-                    "available_actions": [
-                        row.action for row in transitions
-                    ]
-                }
-            )
            
             doc = apply_workflow(doc, action)
 
@@ -3511,6 +3399,8 @@ def attendance_request_cancellation(name, comment):
     "message": "Cancellation request sent successfully"
 }
 
+import frappe
+
 @frappe.whitelist(allow_guest=False)
 def policy_details():
     
@@ -3536,26 +3426,112 @@ def policy_details():
         "data": data,
     }
 
+import frappe
+
+import frappe
+
 
 @frappe.whitelist(allow_guest=False)
 def agree_details():
-    
-    
-    policy_fields = {
-        "work_etiquete": "workplace_etiquette",
-        "male_accomodation": "male_accomodation",
-       
-    }
-    settings = frappe.get_single("Teceze Settings").as_dict()
 
-    data = {
-        key: (settings.get(fieldname) or "").strip()
-        for key, fieldname in policy_fields.items()
-    }
+    # Check policy visibility setting
+    value = frappe.db.get_single_value(
+        "Teceze Settings",
+        "is_show_policy"
+    )
+
+    if not value:
+        return {
+            "success": True,
+            "message": "Policy details fetched successfully",
+            "data": []
+        }
+
+    # Get logged-in employee details
+    employee = frappe.db.get_value(
+        "Employee",
+        {"user_id": frappe.session.user},
+        [
+            "name",
+            "gender",
+            "custom_country",
+            "custom_work_location"
+        ],
+        as_dict=True
+    )
+
+    if not employee:
+        frappe.throw("Employee not found")
+
+    # Fetch applicable policies
+    policies = frappe.db.sql("""
+        SELECT
+            p.name AS policy_id,
+            p.title,
+            p.policy_attachments AS attachment,
+            p.country,
+            p.location,
+            p.gender,
+
+            CASE
+                WHEN t.viewed_time IS NOT NULL THEN 1
+                ELSE 0
+            END AS is_view,
+
+            t.name AS tracking_id,
+
+            IFNULL(t.is_agree, 0) AS is_agree,
+            t.viewed_time
+
+        FROM `tabPolicy and agreement` p
+
+        LEFT JOIN `tabEmployee Policy Tracking` t
+            ON t.policy_and_agreement = p.name
+            AND t.employee = %(employee)s
+
+        WHERE
+            p.is_active = 1
+
+            -- Gender: Blank, All, or exact match
+            AND (
+                IFNULL(TRIM(p.gender), '') = ''
+                OR LOWER(TRIM(p.gender)) = 'all'
+                OR LOWER(TRIM(p.gender)) = LOWER(%(gender)s)
+            )
+
+            -- Country: Blank, All, or exact match
+            AND (
+                IFNULL(TRIM(p.country), '') = ''
+                OR LOWER(TRIM(p.country)) = 'all'
+                OR LOWER(TRIM(p.country)) = LOWER(%(country)s)
+            )
+
+            -- Location: Blank, All, or exact match
+            AND (
+                IFNULL(TRIM(p.location), '') = ''
+                OR LOWER(TRIM(p.location)) = 'all'
+                OR LOWER(TRIM(p.location)) = LOWER(%(location)s)
+            )
+
+            -- Exclude already agreed policies
+            AND (
+                t.name IS NULL
+                OR IFNULL(t.is_agree, 0) = 0
+            )
+
+        ORDER BY p.creation DESC
+
+    """, {
+        "employee": employee.name,
+        "gender": employee.gender or "",
+        "country": employee.custom_country or "",
+        "location": employee.custom_work_location or ""
+    }, as_dict=True)
+
     return {
         "success": True,
         "message": "Policy details fetched successfully",
-        "data": data,
+        "data": policies
     }
 
 from frappe.utils import getdate, get_last_day
