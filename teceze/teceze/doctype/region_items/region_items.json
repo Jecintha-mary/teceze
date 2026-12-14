@@ -1,0 +1,37 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "field:region_name",
+ "creation": "2026-12-12 12:28:01.880934",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "region_name"
+ ],
+ "fields": [
+  {
+   "fieldname": "region_name",
+   "fieldtype": "Link",
+   "label": "Region Name",
+   "options": "Region",
+   "unique": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-12 12:28:31.146039",
+ "modified_by": "Administrator",
+ "module": "Teceze",
+ "name": "Region Items",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}
