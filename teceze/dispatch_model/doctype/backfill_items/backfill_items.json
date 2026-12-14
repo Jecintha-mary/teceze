@@ -1,0 +1,37 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "field:backfill",
+ "creation": "2026-12-12 12:14:03.712457",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "backfill"
+ ],
+ "fields": [
+  {
+   "fieldname": "backfill",
+   "fieldtype": "Link",
+   "label": "BackFill",
+   "options": "BackFill",
+   "unique": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-12 12:18:01.720999",
+ "modified_by": "Administrator",
+ "module": "Dispatch Model",
+ "name": "Backfill Items",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}
