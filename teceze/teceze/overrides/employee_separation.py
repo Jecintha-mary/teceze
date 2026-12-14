@@ -4,8 +4,14 @@ import re
 import frappe
 from frappe import _
 from frappe.model.workflow import apply_workflow
-from frappe.utils import add_days, add_months, getdate
+from frappe.utils import add_days, add_months, cint, flt, getdate
 
+# ============================================================
+# CONFIGURATION
+# ============================================================
+
+# Employee Separation workflow state field (custom field)
+STATE_FIELD = "custom_workflow_state"
 
 CLEARANCES = {
     "IT Clearance": {
@@ -18,12 +24,29 @@ CLEARANCES = {
     },
 }
 
-FULL_ACCESS_ROLES = {"System Manager", "HR Manager"}
-
+# Field on Employee Separation holding the link to each clearance
 CLEARANCE_LINK_FIELDS = {
     "IT Clearance": "custom_it",
     "Finance Clearance": "custom_finance_",
 }
+
+# Fields on Employee Separation updated when a clearance completes
+SEPARATION_COMPLETION_FIELDS = {
+    "IT Clearance": {
+        "status": "custom_it_clearance_status",
+        "completed_on": "custom_it_clearance_completed_on",
+        "completed_by": "custom_it_clearance_completed_by",
+        "title": "IT Clearance Completed",
+    },
+    "Finance Clearance": {
+        "status": "custom_finance_clearance_status",
+        "completed_on": "custom_finance_clearance_completed_on",
+        "completed_by": "custom_cleared_by",
+        "title": "Finance Clearance Completed",
+    },
+}
+
+FULL_ACCESS_ROLES = {"System Manager", "HR Manager"}
 
 EXIT_INTERVIEW_FIELDS = (
     "custom_reason_for_leaving",
@@ -32,6 +55,7 @@ EXIT_INTERVIEW_FIELDS = (
     "custom_management_feedback",
     "custom_suggestions_for_improvement",
 )
+
 EXIT_INTERVIEW_SUBMITTED_FIELD = "custom_exit_interview_submitted"
 
 FINAL_CLOSURE_FIELDS = (
@@ -41,10 +65,110 @@ FINAL_CLOSURE_FIELDS = (
     "custom_final_hr_comments",
 )
 
+MANAGER_FIELDS = (
+    "custom_kt_transfer_employee_name",
+    "custom_kt_handover_plan",
+    "custom_pending_tasks__responsibilities",
+    "custom_manager_comments",
+)
+
+HR_FIELDS = (
+    "custom_early_exit_requested",
+    "custom_early_exit_approval",
+    "custom_notice_period_waiver",
+    "custom_waived_notice_period_days",
+    "custom_hr_comments",
+    "custom_revised_last_working_date",
+)
+
 ACTIVITY_FIELD = "custom_activity_history"
 
+TRANSITION_TITLES = {
+    ("Draft", "Pending Manager Approval"): "Resignation Submitted",
+    ("Draft", "Cancelled"): "Resignation Cancelled",
+    ("Pending Manager Approval", "Pending HR Review"): "Manager Approved",
+    ("Pending Manager Approval", "Rejected"): "Manager Rejected",
+    ("Pending Manager Approval", "Draft"): "Manager Revoked",
+    ("Pending HR Review", "Pending Exit Process"): "HR Approved - Exit Process Initiated",
+    ("Pending HR Review", "Rejected"): "HR Rejected",
+    ("Pending HR Review", "Draft"): "HR Revoked",
+    ("Pending Exit Process", "Exit Interview Submitted"): "Exit Interview Submitted",
+    ("Exit Interview Submitted", "Pending Final Closure"): "Exit Process Approved",
+    ("Pending Final Closure", "Completed"): "Final Exit Completed",
+    ("Pending Final Closure", "Draft"): "Final Closure Revoked",
+}
 
-#helpers
+
+# ============================================================
+# GENERAL HELPERS
+# ============================================================
+
+def _to_date(value):
+    return getdate(value) if value else None
+
+
+def _changed(doc, old_doc, field):
+    """Compare by field type: the form sends strings, the DB returns dates."""
+    old, new = old_doc.get(field), doc.get(field)
+    df = doc.meta.get_field(field)
+    fieldtype = df.fieldtype if df else None
+
+    if fieldtype == "Date":
+        return _to_date(old) != _to_date(new)
+
+    if fieldtype in ("Check", "Int"):
+        return cint(old) != cint(new)
+
+    if fieldtype in ("Float", "Currency", "Percent"):
+        return flt(old) != flt(new)
+
+    return (old or None) != (new or None)
+
+
+def _has_full_access(user, roles):
+    return user == "Administrator" or bool(FULL_ACCESS_ROLES & roles)
+
+
+def _is_admin(user=None):
+    user = user or frappe.session.user
+    return user == "Administrator" or "System Manager" in frappe.get_roles(user)
+
+
+def _employee_user(employee):
+    return frappe.db.get_value("Employee", employee, "user_id") if employee else None
+
+
+def _moved(doc, from_state, to_state):
+    """True only when the Employee Separation moves between the given states."""
+    old_doc = doc.get_doc_before_save()
+    return bool(
+        old_doc
+        and old_doc.get(STATE_FIELD) == from_state
+        and doc.get(STATE_FIELD) == to_state
+    )
+
+
+def _exit_interview_done(doc):
+    return all(doc.get(field) for field in EXIT_INTERVIEW_FIELDS)
+
+
+def _keep_server_values(doc, old_doc):
+    """
+    Clearances write these with db.set_value, so an already open form holds
+    stale values. Keep what is in the database.
+    """
+    if not old_doc:
+        return
+
+    fields = list(CLEARANCE_LINK_FIELDS.values())
+
+    for targets in SEPARATION_COMPLETION_FIELDS.values():
+        fields += [targets["status"], targets["completed_on"], targets["completed_by"]]
+
+    for field in fields:
+        if doc.meta.has_field(field):
+            doc.set(field, old_doc.get(field))
+
 
 def _get_state_field(doctype):
     return (
@@ -57,11 +181,13 @@ def _get_state_field(doctype):
     )
 
 
-def _get_status_field(doctype, candidates):
+def _get_status_field(doctype):
     meta = frappe.get_meta(doctype)
-    for fieldname in candidates:
+
+    for fieldname in CLEARANCES[doctype]["status_fields"]:
         if meta.has_field(fieldname):
             return fieldname
+
     return None
 
 
@@ -71,45 +197,20 @@ def _get_clearance_state(doctype, separation):
     )
 
 
-def _to_date(value):
-    return getdate(value) if value else None
-
-
-def _has_full_access(user, roles):
-    return user == "Administrator" or bool(FULL_ACCESS_ROLES & roles)
-
-
-def _is_admin(user=None):
-    user = user or frappe.session.user
-    return user == "Administrator" or "System Manager" in frappe.get_roles(user)
-
-
-def _moved(doc, from_state, to_state):
-    """True only on the save where the workflow moves from_state -> to_state."""
-    old_doc = doc.get_doc_before_save()
-    return bool(
-        old_doc
-        and old_doc.custom_workflow_state == from_state
-        and doc.custom_workflow_state == to_state
-    )
-
-
-def _exit_interview_done(doc):
-    """True when all five exit interview fields are filled."""
-    return all(doc.get(field) for field in EXIT_INTERVIEW_FIELDS)
-
-
 def _get_policy_notice_period():
-    return (frappe.db.get_single_value("Teceze Settings", "notice_period") or "").strip()
+    return (
+        frappe.db.get_single_value("Teceze Settings", "notice_period") or ""
+    ).strip()
 
 
 def _add_notice_period(start_date, notice_period):
-    """Understands '3 Months', '1 Month', '45 Days', '2 Weeks'. Returns None if unreadable."""
+    """Supports Days, Weeks and Months, e.g. '3 Months'."""
     match = re.match(
         r"^\s*(\d+)\s*(day|days|week|weeks|month|months)\s*$",
         notice_period or "",
         re.IGNORECASE,
     )
+
     if not start_date or not match:
         return None
 
@@ -118,24 +219,41 @@ def _add_notice_period(start_date, notice_period):
 
     if unit.startswith("month"):
         return add_months(start_date, value)
+
     if unit.startswith("week"):
         return add_days(start_date, value * 7)
+
     return add_days(start_date, value)
 
 
+def _load_history(value):
+    try:
+        history = json.loads(value or "[]")
+        return history if isinstance(history, list) else []
+    except (ValueError, TypeError):
+        return []
+
+
+def _user_full_name(user):
+    return frappe.db.get_value("User", user, "full_name") or user
+
+
+# ============================================================
+# NOTICE PERIOD API
+# ============================================================
+
 @frappe.whitelist()
 def get_default_notice_period():
-    """Returns only the notice period, so employees don't need
-    permission on Teceze Settings. Used by the form to show the value
-    before the resignation is saved or submitted."""
+    """Notice period from Teceze Settings (employees need no direct access)."""
     return _get_policy_notice_period()
 
-# TEAM EMAIL FETCHING
 
+# ============================================================
+# DATA FETCHING
+# ============================================================
 
 def set_team_emails(doc, method=None):
-    """Fetch team emails from Teceze Settings."""
-
+    """Fetch team email addresses from Teceze Settings."""
     it_email = frappe.db.get_single_value("Teceze Settings", "it_team") or ""
     hr_email = frappe.db.get_single_value("Teceze Settings", "hr_team") or ""
 
@@ -150,16 +268,17 @@ def set_team_emails(doc, method=None):
         doc.custom_hr_team_mail = hr_email
 
 
-#  EMPLOYEE -> MANAGER -> HR
-
 def fetch_reporting_manager_email(doc, method=None):
-    # the resigning employee's own user (used to stop self-approval)
-    doc.custom_employee_user = (
-        frappe.db.get_value("Employee", doc.employee, "user_id") if doc.employee else None
-    )
+    """Fetch employee user id and reporting manager user id."""
+    if doc.doctype != "Employee Separation":
+        return
+
+    doc.custom_employee_user = _employee_user(doc.employee)
 
     reporting_manager = (
-        frappe.db.get_value("Employee", doc.employee, "reports_to") if doc.employee else None
+        frappe.db.get_value("Employee", doc.employee, "reports_to")
+        if doc.employee
+        else None
     )
 
     if not reporting_manager:
@@ -167,311 +286,322 @@ def fetch_reporting_manager_email(doc, method=None):
         return
 
     manager = frappe.db.get_value(
-        "Employee", reporting_manager, ["user_id", "company_email"], as_dict=True
+        "Employee",
+        reporting_manager,
+        ["user_id", "company_email"],
+        as_dict=True,
     )
+
     doc.custom_reporting_manager_user = (
         (manager.user_id or manager.company_email) if manager else None
     )
 
 
 def calculate_last_working_date(doc, method=None):
-    # Notice period comes from Teceze Settings. 
+    """Calculate LWD from the notice period configured in Teceze Settings."""
     if doc.is_new() or not doc.get("custom_resignation_submitted"):
         policy = _get_policy_notice_period()
+
         if policy:
             doc.custom_notice_period = policy
 
-    # Last Working Date is calculated
     doc.custom_last_working_date = _add_notice_period(
-        doc.custom_resignation_date, doc.custom_notice_period
+        doc.custom_resignation_date,
+        doc.custom_notice_period,
     )
 
-    # HR's revised date cannot be before the resignation date
     if (
         doc.get("custom_revised_last_working_date")
         and doc.custom_resignation_date
-        and getdate(doc.custom_revised_last_working_date) < getdate(doc.custom_resignation_date)
+        and getdate(doc.custom_revised_last_working_date)
+        < getdate(doc.custom_resignation_date)
     ):
-        frappe.throw(_("Revised Last Working Date cannot be before the Resignation Date."))
+        frappe.throw(
+            _("Revised Last Working Date cannot be before the Resignation Date.")
+        )
 
-    # Mirror HR's revised date into the Details tab (read only there)
     doc.custom_revised_lwd = doc.get("custom_revised_last_working_date") or None
 
 
-def validate_own_resignation(doc, method=None):
-    if not doc.is_new():
+# ============================================================
+# MASTER EMPLOYEE SEPARATION VALIDATION
+# ============================================================
+
+def validate_employee_separation(doc, method=None):
+    if doc.doctype != "Employee Separation":
         return
 
     user = frappe.session.user
-    if _has_full_access(user, set(frappe.get_roles(user))):
-        return
-
-    if frappe.db.get_value("Employee", doc.employee, "user_id") != user:
-        frappe.throw("You can only create a resignation for yourself.")
-
-
-def validate_duplicate_resignation(doc, method=None):
-    if not doc.is_new():
-        return
-
-    if not doc.employee:
-        return
-
-    existing = frappe.db.sql(
-        """
-        SELECT name, custom_workflow_state
-        FROM `tabEmployee Separation`
-        WHERE employee = %s
-          AND docstatus < 2
-          AND IFNULL(custom_workflow_state, 'Draft') NOT IN ('Cancelled', 'Rejected')
-          AND (
-              IFNULL(custom_resignation_submitted, 0) = 1
-              OR custom_workflow_state != 'Draft'
-          )
-        LIMIT 1
-        """,
-        (doc.employee,),
-        as_dict=True,
-    )
-
-    if existing:
-        frappe.throw(
-            _("You already have an active or submitted resignation: {0}").format(
-                existing[0].name
-            )
-        )
-
-
-def track_resignation_submission(doc, method=None):
+    roles = set(frappe.get_roles(user))
     old_doc = doc.get_doc_before_save()
 
-    if (
-        old_doc
-        and old_doc.custom_workflow_state != "Pending Manager Approval"
-        and doc.custom_workflow_state == "Pending Manager Approval"
+    new_state = doc.get(STATE_FIELD)
+    old_state = old_doc.get(STATE_FIELD) if old_doc else None
+
+    # 1. FETCH LATEST DATA
+    _keep_server_values(doc, old_doc)
+    set_team_emails(doc)
+    fetch_reporting_manager_email(doc)
+
+    # 2. CALCULATE LAST WORKING DATE
+    calculate_last_working_date(doc)
+
+    # 3. EMPLOYEE CAN CREATE ONLY OWN RESIGNATION
+    if doc.is_new() and not _has_full_access(user, roles):
+        if _employee_user(doc.employee) != user:
+            frappe.throw(_("You can only create a resignation for yourself."))
+
+    # 4. PREVENT DUPLICATE RESIGNATIONS
+    if doc.is_new() and doc.employee:
+        existing = frappe.db.sql(
+            """
+            SELECT name, custom_workflow_state
+            FROM `tabEmployee Separation`
+            WHERE employee = %s
+              AND docstatus < 2
+              AND IFNULL(custom_workflow_state, 'Draft')
+                    NOT IN ('Cancelled', 'Rejected')
+              AND (
+                    IFNULL(custom_resignation_submitted, 0) = 1
+                    OR IFNULL(custom_workflow_state, 'Draft') != 'Draft'
+              )
+            LIMIT 1
+            """,
+            (doc.employee,),
+            as_dict=True,
+        )
+
+        if existing:
+            frappe.throw(
+                _("You already have an active or submitted resignation: {0}").format(
+                    existing[0].name
+                )
+            )
+
+    # 5. RESIGNATION SUBMISSION
+    if _moved(doc, "Draft", "Pending Manager Approval") or (
+        doc.is_new() and new_state == "Pending Manager Approval"
     ):
+        if not doc.custom_reporting_manager_user:
+            frappe.throw(
+                _(
+                    "No reporting manager (with a user ID) is set for this "
+                    "employee. Please contact HR."
+                )
+            )
+
         doc.custom_resignation_submitted = 1
 
-
-def validate_reporting_manager_exists(doc, method=None):
-    if not _moved(doc, "Draft", "Pending Manager Approval"):
-        return
-
-    if not doc.custom_reporting_manager_user:
-        frappe.throw(
-            _("No reporting manager (with a user ID) is set for this employee. Please contact HR.")
-        )
-
-
-def prevent_self_approval(doc, method=None):
-    """The resigning employee cannot move their own request forward.
-    Covers a reporting manager or HR Manager who is also the employee.
-    The employee may still raise or cancel (withdraw) their own request."""
-    old_doc = doc.get_doc_before_save()
-    if not old_doc or old_doc.custom_workflow_state == doc.custom_workflow_state:
-        return
-
-    user = frappe.session.user
-    if _is_admin(user):
-        return
-
-    if not doc.employee or frappe.db.get_value("Employee", doc.employee, "user_id") != user:
-        return
-
-    # Raising the request is allowed
-    if (
-        old_doc.custom_workflow_state == "Draft"
-        and doc.custom_workflow_state == "Pending Manager Approval"
-    ):
-        return
-
-    # cancelling their own request is allowed
-    if doc.custom_workflow_state == "Cancelled":
-        return
-
-    frappe.throw(
-        _("You cannot approve or process your own separation request. Another approver must do this."),
-        title=_("Not Allowed"),
-    )
-
-
-def validate_reporting_manager_fields(doc, method=None):
-
-    if not _moved(doc, "Pending Manager Approval", "Pending HR Review"):
-        return
-
-    if frappe.session.user != doc.custom_reporting_manager_user:
-        return
-
-    for field in (
-        "custom_kt_transfer_employee_name",
-        "custom_kt_handover_plan",
-        "custom_pending_tasks__responsibilities",
-        "custom_manager_comments",
-    ):
-        if not doc.get(field):
-            frappe.throw(f"{doc.meta.get_label(field)} is mandatory.")
-
-
-def validate_hr_fields(doc, method=None):
-    old_doc = doc.get_doc_before_save()
-
-    if not old_doc or old_doc.custom_workflow_state == doc.custom_workflow_state:
-        return
-
-    if old_doc.custom_workflow_state != "Pending HR Review":
-        return
-
-    if doc.custom_workflow_state == "Pending Exit Process":
-        # HR clicks "Approve"
-        if not (doc.get("custom_revised_last_working_date") or doc.custom_last_working_date):
-            frappe.throw(
-                _("Last Working Date could not be calculated. Check the Notice Period in Teceze Settings (for example: 3 Months).")
+    # 6. PREVENT SELF APPROVAL
+    if old_doc and old_state != new_state and not _is_admin(user):
+        if _employee_user(doc.employee) == user:
+            allowed_submission = (old_state, new_state) in (
+                ("Draft", "Pending Manager Approval"),
+                ("Pending Exit Process", "Exit Interview Submitted"),
             )
-        required = ["custom_hr_comments"]
-    elif doc.custom_workflow_state == "Rejected":
-        required = ["custom_hr_comments"]
-    else:
-        return
+            allowed_cancellation = new_state == "Cancelled"
 
-    for field in required:
-        if not doc.get(field):
-            frappe.throw(f"{doc.meta.get_label(field)} is mandatory.")
+            if not (allowed_submission or allowed_cancellation):
+                frappe.throw(
+                    _(
+                        "You cannot approve or process your own separation "
+                        "request. Another approver must do this."
+                    ),
+                    title=_("Not Allowed"),
+                )
 
+    # 7. REPORTING MANAGER APPROVAL VALIDATIONS
+    if _moved(doc, "Pending Manager Approval", "Pending HR Review"):
+        if user == doc.custom_reporting_manager_user:
+            for field in MANAGER_FIELDS:
+                if not doc.get(field):
+                    frappe.throw(_("{0} is mandatory.").format(doc.meta.get_label(field)))
 
-# EXIT PROCESS: EXIT INTERVIEW + IT + FINANCE
+    # 8. HR APPROVAL / REJECTION VALIDATIONS
+    if old_state == "Pending HR Review" and old_state != new_state:
+        if new_state == "Pending Exit Process":
+            if not (
+                doc.get("custom_revised_last_working_date")
+                or doc.custom_last_working_date
+            ):
+                frappe.throw(
+                    _(
+                        "Last Working Date could not be calculated. Check the "
+                        "Notice Period in Teceze Settings (for example: 3 Months)."
+                    )
+                )
 
-def validate_exit_interview_submission(doc, method=None):
-    """Auto-submit: the exit interview counts as submitted the first time the
-    employee saves it with all five fields filled (during the exit process).
-    The hidden 'submitted' marker is what opens the tab to the manager and HR
-    and locks the interview. Nobody ticks it by hand."""
-    if (
-        doc.custom_workflow_state == "Pending Exit Process"
-        and not doc.get(EXIT_INTERVIEW_SUBMITTED_FIELD)
-        and _exit_interview_done(doc)
-    ):
+        if new_state in ("Pending Exit Process", "Rejected"):
+            if not doc.get("custom_hr_comments"):
+                frappe.throw(
+                    _("{0} is mandatory.").format(
+                        doc.meta.get_label("custom_hr_comments")
+                    )
+                )
+
+    # 9. EXIT INTERVIEW SUBMISSION
+    if _moved(doc, "Pending Exit Process", "Exit Interview Submitted"):
+        if not _exit_interview_done(doc):
+            frappe.throw(_("Please fill all Exit Interview fields before submitting."))
+
         doc.set(EXIT_INTERVIEW_SUBMITTED_FIELD, 1)
 
+    elif new_state == "Draft":
+        # Revoked: the interview can be edited and submitted again
+        doc.set(EXIT_INTERVIEW_SUBMITTED_FIELD, 0)
 
-def validate_department_clearances_completed(doc, method=None):
-    # HR clicks "Complete Process" (the three tasks can finish in any order)
-    if not _moved(doc, "Pending Exit Process", "Pending Final Closure"):
-        return
-
-    pending = []
-
-    for doctype in CLEARANCES:
-        state = _get_clearance_state(doctype, doc.name)
-        if (state or "").strip().lower() != "completed":
-            pending.append(f"{doctype} is {state or 'not created'}")
-
-    if not _exit_interview_done(doc):
-        pending.append("Exit Interview is not filled by the employee")
-
-    if pending:
-        frappe.throw(
-            "Cannot complete the exit process. " + "; ".join(pending) + ".",
-            title="Exit Process Pending",
+    elif old_doc and not _is_admin(user):
+        # Only the submit action may set this flag
+        doc.set(
+            EXIT_INTERVIEW_SUBMITTED_FIELD,
+            old_doc.get(EXIT_INTERVIEW_SUBMITTED_FIELD),
         )
 
+    # 10. DEPARTMENT CLEARANCE COMPLETION VALIDATION
+    if _moved(doc, "Exit Interview Submitted", "Pending Final Closure"):
+        pending = []
 
-def validate_final_closure_fields(doc, method=None):
-    # HR clicks "Close Exit"
-    if not _moved(doc, "Pending Final Closure", "Completed"):
+        for doctype in CLEARANCES:
+            state = _get_clearance_state(doctype, doc.name)
+
+            if (state or "").strip().lower() != "completed":
+                pending.append(f"{doctype} is {state or 'not created'}")
+
+        if not _exit_interview_done(doc):
+            pending.append("Exit Interview is not filled by the employee")
+
+        if pending:
+            frappe.throw(
+                "Cannot complete the exit process. " + "; ".join(pending) + ".",
+                title=_("Exit Process Pending"),
+            )
+
+    # 11. FINAL CLOSURE VALIDATIONS
+    if _moved(doc, "Pending Final Closure", "Completed"):
+        for field in FINAL_CLOSURE_FIELDS:
+            if not doc.get(field):
+                frappe.throw(_("{0} is mandatory.").format(doc.meta.get_label(field)))
+
+    # 12. FIELD ACCESS VALIDATIONS
+    if user == "Administrator" or "System Manager" in roles or not old_doc:
         return
 
-    for field in FINAL_CLOSURE_FIELDS:
-        if not doc.get(field):
-            frappe.throw(f"{doc.meta.get_label(field)} is mandatory.")
-
-
-# FIELD ACCESS VALIDATION
-
-def validate_field_access(doc, method=None):
-    user = frappe.session.user
-    roles = frappe.get_roles(user)
-
-    if user == "Administrator" or "System Manager" in roles:
-        return
-
-    old_doc = doc.get_doc_before_save()
-    if not old_doc:
-        return
-
-    own_record = bool(doc.employee) and (
-        frappe.db.get_value("Employee", doc.employee, "user_id") == user
-    )
+    own_record = bool(doc.employee) and _employee_user(doc.employee) == user
     is_hr = "HR Manager" in roles and not own_record
     is_manager = user == doc.custom_reporting_manager_user and not own_record
 
-    # Resignation date and notice period are locked once the resignation is raised
-    if (old_doc.custom_workflow_state or "Draft") != "Draft":
-        if _to_date(old_doc.custom_resignation_date) != _to_date(doc.custom_resignation_date):
-            frappe.throw(
-                _("{0} cannot be changed after the resignation is raised.").format(
-                    doc.meta.get_label("custom_resignation_date")
+    # Resignation date and notice period are locked once raised
+    if (old_state or "Draft") != "Draft":
+        for field in ("custom_resignation_date", "custom_notice_period"):
+            if _changed(doc, old_doc, field):
+                frappe.throw(
+                    _("{0} cannot be changed after the resignation is raised.").format(
+                        doc.meta.get_label(field)
+                    )
                 )
-            )
 
-        if (old_doc.custom_notice_period or None) != (doc.custom_notice_period or None):
-            frappe.throw(
-                _("{0} cannot be changed after the resignation is raised.").format(
-                    doc.meta.get_label("custom_notice_period")
-                )
-            )
-
-    manager_fields = {
-        "custom_kt_transfer_employee_name",
-        "custom_kt_handover_plan",
-        "custom_pending_tasks__responsibilities",
-        "custom_manager_comments",
-    }
-    hr_fields = {
-        "custom_early_exit_requested",
-        "custom_early_exit_approval",
-        "custom_notice_period_waiver",
-        "custom_waived_notice_period_days",
-        "custom_hr_comments",
-        "custom_revised_last_working_date",
-    }
-
-    for field in manager_fields | hr_fields:
-        if (old_doc.get(field) or None) == (doc.get(field) or None):
+    for field in MANAGER_FIELDS + HR_FIELDS:
+        if not _changed(doc, old_doc, field):
             continue
 
-        if field in manager_fields and not (is_manager or is_hr):
-            frappe.throw("You are not allowed to modify Reporting Manager Review fields.")
+        if field in MANAGER_FIELDS and not (is_manager or is_hr):
+            frappe.throw(
+                _("You are not allowed to modify Reporting Manager Review fields.")
+            )
 
-        if field in hr_fields and not is_hr:
-            frappe.throw("You are not allowed to modify HR Manager Review fields.")
+        if field in HR_FIELDS and not is_hr:
+            frappe.throw(_("You are not allowed to modify HR Manager Review fields."))
 
-    # Exit interview: only the resigning employee fills it, only during the exit
+    # Exit interview fields
     interview_changed = any(
-        (old_doc.get(field) or None) != (doc.get(field) or None)
-        for field in EXIT_INTERVIEW_FIELDS
+        _changed(doc, old_doc, field) for field in EXIT_INTERVIEW_FIELDS
     )
+
     if interview_changed:
         if not own_record:
-            frappe.throw("Only the employee can fill the Exit Interview.")
-        if old_doc.custom_workflow_state != "Pending Exit Process":
-            frappe.throw("The Exit Interview can only be filled during the exit process.")
-        if _exit_interview_done(old_doc):
+            frappe.throw(_("Only the employee can fill the Exit Interview."))
+
+        if old_state != "Pending Exit Process":
             frappe.throw(
-                "The Exit Interview has already been submitted and can no longer be changed."
+                _("The Exit Interview can only be filled during the exit process.")
+            )
+
+        if old_doc.get(EXIT_INTERVIEW_SUBMITTED_FIELD):
+            frappe.throw(
+                _(
+                    "The Exit Interview has already been submitted and can no "
+                    "longer be changed."
+                )
             )
 
 
-# CLEARANCES
+# ============================================================
+# EMPLOYEE SEPARATION ACTIVITY LOG
+# ============================================================
+
+def track_state_history(doc, method=None):
+    """Record Employee Separation workflow transitions (validate hook)."""
+    if doc.doctype != "Employee Separation":
+        return
+
+    old_doc = doc.get_doc_before_save()
+
+    # Start from the database copy so clearance milestones are not overwritten
+    if old_doc:
+        doc.set(ACTIVITY_FIELD, old_doc.get(ACTIVITY_FIELD))
+
+    new_state = doc.get(STATE_FIELD)
+
+    if not new_state:
+        return
+
+    old_state = old_doc.get(STATE_FIELD) if old_doc else None
+
+    if old_state == new_state:
+        return
+
+    if doc.is_new() and new_state == "Draft":
+        return
+
+    if not old_doc and new_state != "Pending Manager Approval":
+        return
+
+    history = _load_history(doc.get(ACTIVITY_FIELD))
+    user = frappe.session.user
+
+    history.append(
+        {
+            "event": (
+                "Raised"
+                if not old_state and new_state == "Pending Manager Approval"
+                else "Transition"
+            ),
+            "title": TRANSITION_TITLES.get((old_state, new_state), "Workflow Updated"),
+            "old_state": old_state,
+            "new_state": new_state,
+            "user": user,
+            "user_name": _user_full_name(user),
+            "creation": frappe.utils.now(),
+        }
+    )
+
+    doc.set(ACTIVITY_FIELD, json.dumps(history))
+
+# ============================================================
+# CREATE IT AND FINANCE CLEARANCES
+# ============================================================
 
 def create_department_clearances(doc, method=None):
-    if doc.custom_workflow_state != "Pending Exit Process":
+    if doc.doctype != "Employee Separation":
+        return
+
+    if doc.get(STATE_FIELD) != "Pending Exit Process":
         return
 
     if not doc.employee:
-        frappe.throw("Employee is mandatory to initiate department clearances.")
+        frappe.throw(_("Employee is mandatory to initiate department clearances."))
 
-    for doctype, config in CLEARANCES.items():
+    for doctype in CLEARANCES:
         if frappe.db.exists(doctype, {"employee_separation": doc.name}):
             continue
 
@@ -480,7 +610,7 @@ def create_department_clearances(doc, method=None):
         clearance.employee = doc.employee
 
         state_field = _get_state_field(doctype)
-        status_field = _get_status_field(doctype, config["status_fields"])
+        status_field = _get_status_field(doctype)
 
         if status_field:
             clearance.set(status_field, "Pending")
@@ -494,10 +624,13 @@ def create_department_clearances(doc, method=None):
             clearance.insert(ignore_permissions=True)
 
 
+# ============================================================
+# LINK / PUSH CLEARANCE VALUES TO EMPLOYEE SEPARATION
+# ============================================================
+
 def link_clearance_to_separation(doc, method=None):
-    """Runs on IT / Finance Clearance insert. Sets the link on the separation
-    so the Fetch From fields in the IT / Finance tabs can read the clearance values."""
     link_field = CLEARANCE_LINK_FIELDS.get(doc.doctype)
+
     if not link_field or not doc.get("employee_separation"):
         return
 
@@ -514,50 +647,127 @@ def link_clearance_to_separation(doc, method=None):
 
 
 def push_clearance_values_to_separation(doc, method=None):
-    """Runs on every IT / Finance Clearance save. Copies the values into the
-    Employee Separation fields that use Fetch From, so the tabs show current
-    values even though the separation itself was not saved."""
+    """
+    Copy clearance values into Employee Separation fields whose fetch_from
+    points at this clearance (fetch_from only runs in the browser).
+    """
     link_field = CLEARANCE_LINK_FIELDS.get(doc.doctype)
     separation = doc.get("employee_separation")
+
     if not link_field or not separation:
         return
 
     values = {}
+
     for df in frappe.get_meta("Employee Separation").fields:
         fetch_from = df.fetch_from or ""
+
         if fetch_from.startswith(link_field + "."):
-            values[df.fieldname] = doc.get(fetch_from.split(".", 1)[1])
+            source_field = fetch_from.split(".", 1)[1]
+            values[df.fieldname] = doc.get(source_field)
 
     if values:
         frappe.db.set_value(
-            "Employee Separation", separation, values, update_modified=False
+            "Employee Separation",
+            separation,
+            values,
+            update_modified=False,
         )
 
 
+# ============================================================
+# CLEARANCE COMPLETION TRACKING
+# ============================================================
+
+def track_clearance_completion(doc, method=None):
+    """
+    When IT / Finance Clearance reaches Completed:
+    1. Mark the clearance status field as Completed.
+    2. Save completion date on Employee Separation.
+    3. Add a milestone to the Employee Separation activity log.
+
+    Must run BEFORE push_clearance_values_to_separation.
+    """
+    if doc.doctype not in CLEARANCES:
+        return
+
+    separation_name = doc.get("employee_separation")
+
+    if not separation_name:
+        return
+
+    if doc.get(_get_state_field(doc.doctype)) != "Completed":
+        return
+
+    status_field = _get_status_field(doc.doctype)
+    targets = SEPARATION_COMPLETION_FIELDS[doc.doctype]
+
+    # 1. Keep the clearance's own status field in sync, so the push hook
+    #    does not overwrite the separation status with "Pending".
+    if status_field and doc.get(status_field) != "Completed":
+        doc.db_set(status_field, "Completed", update_modified=False)
+
+    # 2. Milestone and completion date (only once per clearance)
+    user = frappe.session.user
+    completed_on = frappe.utils.now_datetime()
+
+    history = _load_history(
+        frappe.db.get_value("Employee Separation", separation_name, ACTIVITY_FIELD)
+    )
+
+    already_recorded = any(
+        entry.get("event") == "Milestone"
+        and entry.get("title") == targets["title"]
+        and entry.get("clearance_id") == doc.name
+        for entry in history
+    )
+
+    values = {targets["status"]: "Completed"}
+
+    if not already_recorded:
+        history.append(
+            {
+                "event": "Milestone",
+                "title": targets["title"],
+                "clearance_id": doc.name,
+                "user": user,
+                "user_name": _user_full_name(user),
+                "creation": str(completed_on),
+            }
+        )
+        values[targets["completed_on"]] = completed_on
+        values[targets["completed_by"]] = (
+            doc.get("cleared_by") if doc.doctype == "Finance Clearance" else None
+        ) or user
+        values[ACTIVITY_FIELD] = json.dumps(history)
+
+    frappe.db.set_value(
+        "Employee Separation",
+        separation_name,
+        values,
+        update_modified=False,
+    )
+
+
+# ============================================================
+# PREVENT EDITING COMPLETED CLEARANCES
+# ============================================================
+
 def prevent_completed_clearance_edit(doc, method=None):
-    """Prevent editing IT and Finance Clearance after completion (admin excepted)."""
-    if _is_admin():
+    if doc.doctype not in CLEARANCES or _is_admin() or doc.is_new():
         return
-
-    if doc.is_new():
-        return
-
-    state_field = _get_state_field(doc.doctype)
 
     old_doc = doc.get_doc_before_save()
 
-    if not old_doc:
-        return
-
-    old_state = old_doc.get(state_field)
-
-    if old_state == "Completed":
+    if old_doc and old_doc.get(_get_state_field(doc.doctype)) == "Completed":
         frappe.throw(
             _("This clearance is already Completed. Further modifications are not allowed.")
         )
 
 
-# PERMISSIONS
+# ============================================================
+# PERMISSION QUERY CONDITIONS
+# ============================================================
 
 def get_permission_query_conditions(user=None):
     user = user or frappe.session.user
@@ -570,34 +780,51 @@ def get_permission_query_conditions(user=None):
 
     conditions = [
         f"`tabEmployee Separation`.owner = {u}",
-        f"""(`tabEmployee Separation`.custom_reporting_manager_user = {u}
-            and IFNULL(`tabEmployee Separation`.custom_workflow_state, 'Draft') != 'Draft')""",
-        f"""`tabEmployee Separation`.employee in (
-            select name from `tabEmployee` where user_id = {u})""",
-        f"""(`tabEmployee Separation`.employee in (
-            select name from `tabEmployee` where reports_to in (
-                select name from `tabEmployee` where user_id = {u}))
-            and IFNULL(`tabEmployee Separation`.custom_workflow_state, 'Draft') != 'Draft')""",
+        f"""
+        (
+            `tabEmployee Separation`.custom_reporting_manager_user = {u}
+            and IFNULL(`tabEmployee Separation`.custom_workflow_state, 'Draft') != 'Draft'
+        )
+        """,
+        f"""
+        `tabEmployee Separation`.employee in (
+            select name from `tabEmployee` where user_id = {u}
+        )
+        """,
+        f"""
+        (
+            `tabEmployee Separation`.employee in (
+                select name from `tabEmployee`
+                where reports_to in (
+                    select name from `tabEmployee` where user_id = {u}
+                )
+            )
+            and IFNULL(`tabEmployee Separation`.custom_workflow_state, 'Draft') != 'Draft'
+        )
+        """,
     ]
 
-    # IT / Finance see only separations that have their clearance record
+    # IT and Finance can see only records that have their clearance
     for doctype, config in CLEARANCES.items():
         if config["role"] in roles:
             conditions.append(
-                f"""`tabEmployee Separation`.name in (
+                f"""
+                `tabEmployee Separation`.name in (
                     select employee_separation from `tab{doctype}`
-                    where employee_separation is not null)"""
+                    where employee_separation is not null
+                )
+                """
             )
 
     return "(" + " or ".join(conditions) + ")"
 
 
+# ============================================================
+# DOCUMENT PERMISSIONS
+# ============================================================
+
 def _is_hidden_draft(doc):
-    """True only if the SAVED record is already in Draft (or is a saved Draft).
-    During Revoke the saved state is still the earlier state."""
-    saved_state = frappe.db.get_value(
-        "Employee Separation", doc.name, "custom_workflow_state"
-    )
+    saved_state = frappe.db.get_value("Employee Separation", doc.name, STATE_FIELD)
     return (saved_state or "Draft") == "Draft"
 
 
@@ -612,7 +839,7 @@ def _is_reporting_manager(doc, user, employee):
 
 
 def has_employee_separation_permission(doc, ptype=None, user=None, **kwargs):
-    """Must return True or False. Role Permissions are still required."""
+    """Document-level permission check. Role Permissions are still required."""
     user = user or frappe.session.user
     roles = set(frappe.get_roles(user))
     ptype = ptype or kwargs.get("permission_type") or "read"
@@ -628,17 +855,18 @@ def has_employee_separation_permission(doc, ptype=None, user=None, **kwargs):
         else None
     )
 
-    # Owner and the resigning employee: every state
+    # Owner and resigning employee
     if user == doc.owner or (employee and employee.user_id == user):
         return True
 
-    # Reporting manager: every state except a saved Draft
+    # Reporting manager
     if _is_reporting_manager(doc, user, employee):
         if ptype in ("write", "submit", "cancel", "delete"):
             return not _is_hidden_draft(doc)
+
         return True
 
-    # IT / Finance: read only, once their clearance exists
+    # IT and Finance read access
     if ptype in ("read", "select"):
         for doctype, config in CLEARANCES.items():
             if config["role"] in roles and frappe.db.exists(
@@ -649,192 +877,61 @@ def has_employee_separation_permission(doc, ptype=None, user=None, **kwargs):
     return False
 
 
-# ACTIVITY LOG
-
-
-def track_state_history(doc, method=None):
-    """Track meaningful Employee Separation workflow transitions."""
-
-    new_state = doc.get("custom_workflow_state")
-    if not new_state:
-        return
-
-    old_doc = doc.get_doc_before_save()
-    old_state = old_doc.get("custom_workflow_state") if old_doc else None
-
-    if old_state == new_state:
-        return
-
-    if doc.is_new() and new_state == "Draft":
-        return
-
-    if not old_doc and new_state != "Pending Manager Approval":
-        return
-
-    try:
-        history = json.loads(doc.get(ACTIVITY_FIELD) or "[]")
-        if not isinstance(history, list):
-            history = []
-    except (ValueError, TypeError):
-        history = []
-
-    transition_titles = {
-        ("Draft", "Pending Manager Approval"): "Resignation Submitted",
-        ("Draft", "Cancelled"): "Resignation Cancelled",
-        ("Pending Manager Approval", "Pending HR Review"): "Manager Approved",
-        ("Pending Manager Approval", "Rejected"): "Manager Rejected",
-        ("Pending Manager Approval", "Draft"): "Manager Revoked",
-        ("Pending HR Review", "Pending Exit Process"): "HR Approved - Exit Process Initiated",
-        ("Pending HR Review", "Rejected"): "HR Rejected",
-        ("Pending HR Review", "Draft"): "HR Revoked",
-        ("Pending Exit Process", "Exit Interview Submitted"): "Exit Interview Submitted",
-        ("Exit Interview Submitted", "Pending Final Closure"): "Exit Process Approved",
-        ("Pending Final Closure", "Completed"): "Final Exit Completed",
-        ("Pending Final Closure", "Draft"): "Final Closure Revoked",
-    }
-
-    user = frappe.session.user
-    user_name = frappe.db.get_value("User", user, "full_name") or user
-
-    title = transition_titles.get(
-        (old_state, new_state),
-        "Workflow Updated"
-    )
-
-    history.append({
-        "event": "Raised" if not old_state and new_state == "Pending Manager Approval" else "Transition",
-        "title": title,
-        "old_state": old_state,
-        "new_state": new_state,
-        "user": user,
-        "user_name": user_name,
-        "creation": frappe.utils.now(),
-    })
-
-    doc.set(ACTIVITY_FIELD, json.dumps(history))
-
-
-def track_clearance_completion(doc, method=None):
-    """
-    When IT or Finance Clearance reaches Completed:
-    1. Update the linked Employee Separation status.
-    2. Save completion date and completed-by details.
-    3. Append a milestone to the Employee Separation Activity Log.
-    """
-
-    if doc.doctype not in ("IT Clearance", "Finance Clearance"):
-        return
-
-    if not doc.employee_separation:
-        return
-
-    # Get the workflow state field for the clearance DocType.
-    state_field = _get_state_field(doc.doctype)
-    new_state = doc.get(state_field)
-
-    # Continue only when clearance reaches Completed.
-    if new_state != "Completed":
-        return
-
-    old_doc = doc.get_doc_before_save()
-    old_state = old_doc.get(state_field) if old_doc else None
-
-    # Prevent duplicate completion entries on ordinary saves.
-    if old_state == "Completed":
-        return
-
-    separation_name = doc.employee_separation
-
-    user = frappe.session.user
-    user_name = frappe.db.get_value("User", user, "full_name") or user
-
-    completed_on = frappe.utils.now_datetime()
-
-    # IT CLEARANCE FIELD MAPPING
-    if doc.doctype == "IT Clearance":
-        status_field = "custom_it_clearance_status"
-        completed_on_field = "custom_it_clearance_completed_on"
-        completed_by_field = "custom_it_clearance_completed_by"
-
-        # IT Clearance does not have a cleared_by field.
-        completed_by_value = user
-        title = "IT Clearance Completed"
-
-    # FINANCE CLEARANCE FIELD MAPPING
-    else:
-        status_field = "custom_finance_clearance_status"
-        completed_on_field = "custom_finance_clearance_completed_on"
-        completed_by_field = "custom_cleared_by"
-
-        # Finance Clearance has the cleared_by field.
-        completed_by_value = doc.get("cleared_by") or user
-
-        title = "Finance Clearance Completed"
-
-    # READ EXISTING PARENT ACTIVITY HISTORY
-    history_value = frappe.db.get_value(
-        "Employee Separation",
-        separation_name,
-        ACTIVITY_FIELD,
-    )
-
-    try:
-        history = json.loads(history_value or "[]")
-
-        if not isinstance(history, list):
-            history = []
-
-    except (ValueError, TypeError):
-        history = []
-
-    # PREVENT DUPLICATE MILESTONE ENTRIES
-    already_recorded = any(
-        entry.get("event") == "Milestone"
-        and entry.get("title") == title
-        and entry.get("clearance_id") == doc.name
-        for entry in history
-    )
-
-    if already_recorded:
-        return
-
-    # APPEND ACTIVITY LOG MILESTONE
-    history.append({
-        "event": "Milestone",
-        "title": title,
-        "clearance_id": doc.name,
-        "user": user,
-        "user_name": user_name,
-        "creation": str(completed_on),
-    })
-
-    # UPDATE EMPLOYEE SEPARATION
-    frappe.db.set_value(
-        "Employee Separation",
-        separation_name,
-        {
-            status_field: "Completed",
-            completed_on_field: completed_on,
-            completed_by_field: completed_by_value,
-            ACTIVITY_FIELD: json.dumps(history),
-        },
-        update_modified=False,
-    )
-
-
+# ============================================================
 # ADMIN DELETE
+# ============================================================
 
 def delete_separation_clearances(doc, method=None):
-    """Admin / System Manager deleting a separation also removes its clearances,
-    which breaks the circular link between the two records."""
+    """When an admin deletes an Employee Separation, delete its clearances."""
     if not _is_admin():
         return
 
     meta = frappe.get_meta("Employee Separation")
+
     for doctype, link_field in CLEARANCE_LINK_FIELDS.items():
         if meta.has_field(link_field):
             frappe.db.set_value(
-                "Employee Separation", doc.name, link_field, None, update_modified=False
+                "Employee Separation",
+                doc.name,
+                link_field,
+                None,
+                update_modified=False,
             )
-        for name in frappe.get_all(doctype, {"employee_separation": doc.name}, pluck="name"):
+
+        for name in frappe.get_all(
+            doctype,
+            filters={"employee_separation": doc.name},
+            pluck="name",
+        ):
             frappe.delete_doc(doctype, name, force=1, ignore_permissions=True)
+
+
+# ============================================================
+# SINGLE ENTRY POINT (the only function used in doc_events)
+# ============================================================
+
+def validate_exit_module(doc, method=None):
+    """Register this for every event listed in hooks.py."""
+    if doc.doctype == "Employee Separation":
+        if method == "validate":
+            validate_employee_separation(doc)
+            track_state_history(doc)
+
+        elif method == "on_update":
+            create_department_clearances(doc)
+
+        elif method == "on_trash":
+            delete_separation_clearances(doc)
+
+    elif doc.doctype in CLEARANCES:
+        if method == "validate":
+            set_team_emails(doc)
+            prevent_completed_clearance_edit(doc)
+
+        elif method == "after_insert":
+            link_clearance_to_separation(doc)
+
+        elif method == "on_update":
+            # Order matters: completion first, then the push
+            track_clearance_completion(doc)
+            push_clearance_values_to_separation(doc)

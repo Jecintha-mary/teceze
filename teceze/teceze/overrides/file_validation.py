@@ -5,6 +5,28 @@ import filetype
 import frappe
 from frappe import _
 
+RESUME_EXTENSIONS = ("pdf", "doc", "docx")
+RESUME_CHECK = {
+	"Job Applicant": "resume_attachment",
+	"Interview": "custom_resume",
+	"Job Requisition": "custom_attach",
+}
+
+def check_resume_upload(file_name, doctype, fieldname=None):
+	if doctype != "Job Applicant":
+		return
+	expected = RESUME_CHECK[doctype]
+
+	if expected and fieldname and fieldname != expected:
+		return
+
+	ext = (file_name or "").rsplit(".", 1)[-1].lower()
+	if ext not in RESUME_EXTENSIONS:
+		frappe.throw(
+			_("Resume must be a PDF, DOC or DOCX file."),
+			title=_("Invalid File"),
+		)
+
 def check_file(file_name, content, doctype, docname):
 	file_name = file_name or ""
 	mime = mimetypes.guess_type(file_name)[0]
@@ -38,6 +60,11 @@ def check_file(file_name, content, doctype, docname):
 def validate_upload_request():
 	file = frappe.request.files.get("file")
 	if file:
+		# check_resume_upload(
+		# 	file.filename,
+		# 	frappe.form_dict.doctype,
+		# 	frappe.form_dict.fieldname,
+		# )
 		check_file(file.filename, file.stream.read(8192), frappe.form_dict.doctype, frappe.form_dict.docname)
 		file.stream.seek(0) 
 
@@ -45,3 +72,4 @@ def validate_uploaded_file(doc, method=None):
 	if not frappe.request or doc.is_folder or (doc.file_url or "").startswith(("http://", "https://")):
 		return
 	check_file(doc.file_name, doc.get_content(), doc.attached_to_doctype, doc.attached_to_name)
+	# check_resume_upload(doc.file_name, frappe.form_dict.doctype, frappe.form_dict.fieldname)

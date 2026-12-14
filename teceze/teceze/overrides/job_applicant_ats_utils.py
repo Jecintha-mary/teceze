@@ -1,0 +1,786 @@
+# ==========================================================
+#  ATS RESUME SCORING
+# ==========================================================
+import html
+import os
+import re
+import json
+from collections import Counter
+from datetime import date
+
+import frappe
+from frappe import _
+from frappe.utils import flt, strip_html
+from rapidfuzz import fuzz
+
+WEIGHTS_CONFIG = "Ats Score Configuration"
+WEIGHT_FIELDS = {"skills": "required_skills", "description": "job_description", "experience": "work_experience"}
+JOB_OPENING_FIELDS = {
+	"skills": "custom_required_skills",
+	"description": "description",
+	"experience": "custom_work_experience",
+}
+FUZZY_THRESHOLD = 85
+DESCRIPTION_KEYWORDS = 30
+MAX_FILE_SIZE_MB = 10
+MAX_PDF_PAGES = 10
+
+STOPWORDS = frozenset(
+	"""
+	a about above after again all also an and any are as at be been being both but by can could did do
+	does during each etc for from had has have he her here his how i if in into is it its just may more
+	most must my no not of on once only or other our out over per same she should so some such than that
+	the their them then there these they this those through to too under until up us very via was we
+	were what when where which while who why will with within without would you your
+	ability able apply applicant candidate candidates company daily day description duties duty ensure
+	excellent experience experienced good great help including job jobs looking minimum new one
+	opportunity plus position preferred related required requirement requirements responsibilities
+	responsibility role roles skill skills strong team teams two using well work working year years
+	""".split()
+)
+
+TOKEN = re.compile(r"[a-z0-9][a-z0-9+#]*(?:[./][a-z0-9+#]+)*")
+EDUCATION = re.compile(
+	r"\b(b\.?\s?e|b\.?\s?tech|m\.?\s?tech|b\.?\s?sc|m\.?\s?sc|b\.?\s?com|m\.?\s?com|bca|mca|mba|bachelor|"
+	r"master|degree|diploma|university|college|school|institute|hsc|sslc|cgpa|gpa|graduat\w*|education)\b",
+	re.IGNORECASE,
+)
+EXPLICIT_YEARS = re.compile(
+	r"(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:years?|yrs?)(?:\s+of)?(?:\s+\w+){0,3}\s+experience"
+	r"|experience\s*(?:of|:|-)?\s*(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:years?|yrs?)",
+	re.IGNORECASE,
+)
+YEAR_RANGE = re.compile(
+	r"\b((?:19|20)\d{2})\s*(?:-|–|—|to|till|until)\s*((?:19|20)\d{2}|present|current|now|date)\b",
+	re.IGNORECASE,
+)
+
+
+class ATSResumeError(Exception):
+	"""Resume could not be read; the message is safe to show to the user."""
+
+
+def calculate_ats_score(applicant) -> float | None:
+	"""ATS Score (0-100) of the applicant's resume against the linked Job Opening.
+
+	Returns None when there is no Job Opening or resume. Raises ATSResumeError for unreadable resumes.
+	"""
+	if not applicant.job_title or not (applicant.cover_letter or applicant.resume_attachment):
+		return None
+
+	opening = get_job_opening_details(applicant.job_title)
+	if opening is None:
+		return None
+	if not (opening.get("skills") or opening.get("description")):
+		return 0.0  # nothing to compare against, so skip reading the resume file
+
+	resume_text = "\n".join(
+		[applicant.cover_letter or "", get_resume_text(applicant.resume_attachment) if applicant.resume_attachment else ""]
+	)
+	return score_resume(resume_text, opening)["score"]
+
+
+def score_resume(resume_text: str, opening: dict) -> dict:
+	"""Score out of 100, plus per-part details (useful for debugging a score).
+
+	Weights come from Ats Score Configuration.
+	With Required Skills: the parts the Job Opening has share the full 100 by their weights.
+	Without Required Skills: fixed weights, so the score can reach at most Description + Experience.
+	"""
+	weights = get_weights()
+	resume = _prepare(resume_text)
+	parts = {
+		"skills": _score_skills(opening.get("skills"), resume),
+		"description": _score_description(opening.get("description"), resume),
+		"experience": _score_experience(opening.get("experience"), resume),
+	}
+
+	if not resume["text"] or not (parts["skills"] or parts["description"]):
+		return {"score": 0.0, "breakdown": parts}
+
+	given = {key: part for key, part in parts.items() if part}
+	if parts["skills"]:
+		total_weight = sum(weights[key] for key in given)
+		score = sum(weights[key] * part["score"] for key, part in given.items()) / total_weight if total_weight else 0
+	else:
+		score = sum(weights[key] * part["score"] / 100 for key, part in given.items())
+	return {"score": flt(score, 2), "breakdown": parts}
+
+
+def get_weights() -> dict:
+	"""Weights from Ats Score Configuration (cached by Frappe, refreshed when HR saves it)."""
+	config = frappe.get_cached_doc(WEIGHTS_CONFIG)
+	return {key: flt(config.get(field)) for key, field in WEIGHT_FIELDS.items()}
+
+
+def get_job_opening_details(job_opening: str) -> dict | None:
+	meta = frappe.get_meta("Job Opening")
+	fields = {key: field for key, field in JOB_OPENING_FIELDS.items() if meta.has_field(field)}
+	values = frappe.db.get_value("Job Opening", job_opening, list(fields.values()), as_dict=True)
+	return {key: values.get(field) for key, field in fields.items()} if values else None
+
+
+def get_resume_text(file_url: str) -> str:
+	"""Text of an uploaded PDF/DOCX resume."""
+	extension = os.path.splitext(file_url.split("?", 1)[0])[1].lower()
+	if extension not in (".pdf", ".docx"):
+		raise ATSResumeError(_("ATS Score supports only PDF and DOCX resumes. Please upload one of these formats."))
+
+	file_name = frappe.db.get_value("File", {"file_url": file_url}, "name")
+	path = frappe.get_doc("File", file_name).get_full_path() if file_name else ""
+	if path.startswith(("http://", "https://")):
+		raise ATSResumeError(_("Resume links are not supported for ATS Score. Please upload the file."))
+	if not os.path.isfile(path):
+		raise ATSResumeError(_("Resume file not found."))
+	if os.path.getsize(path) > MAX_FILE_SIZE_MB * 1024 * 1024:
+		raise ATSResumeError(_("Resume is larger than {0} MB and was not scored.").format(MAX_FILE_SIZE_MB))
+
+	try:
+		text = _read_pdf(path) if extension == ".pdf" else _read_docx(path)
+	except Exception as e:
+		raise ATSResumeError(_("Could not read the resume. Check that it is a valid, unprotected PDF or DOCX.")) from e
+
+	if not text.strip():
+		raise ATSResumeError(_("No text found in the resume. Scanned or image-only resumes cannot be scored."))
+	return text
+
+
+def _read_pdf(path: str) -> str:
+	from pypdf import PdfReader
+
+	reader = PdfReader(path)
+	if reader.is_encrypted:
+		reader.decrypt("")
+	return "\n".join(page.extract_text() or "" for page in reader.pages[:MAX_PDF_PAGES])
+
+
+def _read_docx(path: str) -> str:
+	import docx
+
+	document = docx.Document(path)
+	lines = [p.text for p in document.paragraphs]
+	lines += [" | ".join(cell.text for cell in row.cells) for table in document.tables for row in table.rows]
+	lines += [p.text for s in document.sections for part in (s.header, s.footer) for p in part.paragraphs]
+	return "\n".join(lines)
+
+
+def _normalize(text: str | None) -> str:
+	"""Lowercase, keep tech characters (+ # . /) and collapse spaces: "TCP / IP" -> "tcp/ip"."""
+	# tags become spaces, so "<p>years</p><p>Employment" does not glue into "yearsemployment"
+	text = html.unescape(re.sub(r"<[^>]+>", " ", text or "")).lower()
+	text = re.sub(r"[^\w+#./]+", " ", text)
+	text = re.sub(r"\.(?=\s|$)", " ", text)  # full stops ending a word: "python." -> "python"
+	return re.sub(r"\s+", " ", re.sub(r"\s*/\s*", "/", text)).strip()
+
+
+def _tokens(normalized_text: str) -> list[str]:
+	return [t for t in TOKEN.findall(normalized_text) if len(t) >= 2 and not t.isdigit()]
+
+
+def _stem(word: str) -> str:
+	for suffix in ("ations", "ation", "ings", "ing", "ies", "ers", "er", "ed", "es", "s"):
+		if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+			return word[: -len(suffix)]
+	return word
+
+
+def _prepare(resume_text: str) -> dict:
+	text = _normalize(resume_text)
+	words = set(_tokens(f"{text} {text.replace('/', ' ')}"))
+	return {"raw": resume_text, "text": text, "stems": {_stem(w) for w in words}}
+
+
+def _score_skills(skills: str | None, resume: dict) -> dict | None:
+	"""Share of Required Skills found. "ospf (open shortest path first)" matches either form."""
+	matched, missing, seen = [], [], set()
+	for raw in re.split(r"[,;\n]+", strip_html(skills or "")):
+		if raw.strip().endswith(":") or _normalize(raw) in ("required skills", "technical skills", "skills"):
+			continue  # a heading line like "Technical Skills:", not a skill
+		raw = re.sub(r"^\s*(and|or)\s+", "", raw, flags=re.IGNORECASE)  # "HTML, CSS, and Bootstrap"
+		aliases = [_normalize(raw)]
+		if alias := re.match(r"^(.*?)\s*\((.+)\)$", raw.strip()):
+			aliases += [_normalize(a) for a in alias.groups()]
+		aliases += [re.sub(r"\.js\b", "", a) for a in aliases if ".js" in a]  # "react.js" also matches "react"
+		aliases = [a for a in aliases if a]
+		if aliases and aliases[0] not in seen:
+			seen.add(aliases[0])
+			(matched if _skill_in_resume(aliases, resume) else missing).append(aliases[0])
+
+	if not matched and not missing:
+		return None
+	return {"score": 100.0 * len(matched) / (len(matched) + len(missing)), "matched": matched, "missing": missing}
+
+
+def _skill_in_resume(aliases: list[str], resume: dict) -> bool:
+	text = resume["text"]
+	for alias in aliases:
+		# 1. exact phrase as whole words (substring check first, it is much faster)
+		if alias in text and re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", text):
+			return True
+		# 2. every word of a multi-word skill present: "cisco switches/routers"
+		words = [w for w in re.split(r"[\s/]+", alias) if len(w) >= 2 and w not in STOPWORDS]
+		if len(words) >= 2 and all(_stem(w) in resume["stems"] for w in words):
+			return True
+	# 3. fuzzy match for spelling variants; short skills like "ip" must match exactly
+	return any(len(a) >= 5 and fuzz.partial_ratio(a, text) >= FUZZY_THRESHOLD for a in aliases)
+
+
+def _score_description(description: str | None, resume: dict) -> dict | None:
+	"""Share of the Job Description's most frequent keywords found in the resume."""
+	counts = Counter(t for t in _tokens(_normalize(description)) if len(t) >= 3 and t not in STOPWORDS)
+	keywords, seen_stems = [], set()
+	for token, _count in counts.most_common():  # most frequent first; one word per stem
+		token_stem = _stem(token)
+		if token_stem not in seen_stems:
+			seen_stems.add(token_stem)
+			keywords.append(token)
+			if len(keywords) == DESCRIPTION_KEYWORDS:
+				break
+	if not keywords:
+		return None
+
+	matched = [k for k in keywords if _stem(k) in resume["stems"]]
+	missing = [k for k in keywords if k not in matched]
+	return {"score": 100.0 * len(matched) / len(keywords), "matched": matched, "missing": missing}
+
+
+def _score_experience(band: str | None, resume: dict) -> dict | None:
+	"""Resume years vs the minimum of the Work Experience band ("Fresher", "2-4 years", "5+ years")."""
+	band = (band or "").strip()
+	numbers = re.findall(r"\d+(?:\.\d+)?", band)
+	# "Fresher" (or a band like "0-2 years") is no experience requirement: treated as not given
+	if not numbers or "fresher" in band.lower() or float(numbers[0]) <= 0:
+		return None
+
+	minimum = float(numbers[0])
+	years = _experience_years(resume["raw"])
+	score = 100.0 if years >= minimum else 100.0 * years / minimum
+	return {"score": score, "required": band, "resume_years": years}
+
+
+def _experience_years(resume_text: str) -> float:
+	"""Years stated in the resume ("5 years of experience"), else summed from work date ranges."""
+	stated = [flt(m.group(1) or m.group(2)) for m in EXPLICIT_YEARS.finditer(resume_text)]
+	stated = [y for y in stated if 0 < y <= 40]
+	if stated:
+		return max(stated)
+
+	this_year = date.today().year
+	ranges = sorted(
+		(int(start), int(end) if end[:1].isdigit() else this_year)
+		for line in resume_text.splitlines()
+		if not EDUCATION.search(line)  # skip study periods
+		for start, end in YEAR_RANGE.findall(line)
+	)
+
+	total, covered_until = 0, 0
+	for start, end in ranges:
+		if end <= this_year:
+			total += max(0, end - max(start, covered_until))  # overlapping jobs counted once
+			covered_until = max(covered_until, end)
+	return float(min(total, 40))
+
+
+# ==========================================================
+# SCREENING CONFIGURATION AND CALCULATIONS
+# ==========================================================
+
+SCREENING_CONFIG = "Ats Score Configuration"
+
+
+# ----------------------------------------------------------
+# COMMON HELPERS
+# ----------------------------------------------------------
+
+def _get_screening_value(doc, fieldname):
+    """Get a configured field value safely."""
+
+    if not fieldname:
+        return None
+
+    value = doc.get(fieldname)
+
+    if value is None:
+        return None
+
+    return str(value).strip()
+
+
+def _get_screening_skills(doc, fieldname):
+    """Get skill names from a Table MultiSelect field."""
+
+    if not fieldname:
+        return set()
+
+    rows = doc.get(fieldname) or []
+
+    return {
+        str(row.get("required_skills")).strip().casefold()
+        for row in rows
+        if row.get("required_skills")
+    }
+
+
+def _get_screening_number(value):
+    """Return a valid numeric value or None."""
+
+    if value is None or str(value).strip() == "":
+        return None
+
+    value = str(value).strip()
+
+    if not re.fullmatch(r"-?\d+(?:\.\d+)?", value):
+        return None
+
+    return flt(value)
+
+
+def _validate_screening_field(doctype, fieldname):
+    """Validate that the configured field exists."""
+
+    if not fieldname:
+        frappe.throw(_("A screening field is missing in the configuration."))
+
+    if not frappe.get_meta(doctype).has_field(fieldname):
+        frappe.throw(
+            _("Field {0} does not exist in {1}.").format(
+                fieldname, doctype
+            )
+        )
+
+
+# ----------------------------------------------------------
+# 1. SKILLS MATCH
+# ----------------------------------------------------------
+
+def calculate_skills_match(
+    job_opening,
+    job_applicant,
+    opening_field,
+    applicant_field
+):
+    """Calculate the percentage of required skills matched."""
+
+    required_skills = _get_screening_skills(
+        job_opening, opening_field
+    )
+
+    applicant_skills = _get_screening_skills(
+        job_applicant, applicant_field
+    )
+
+    if not required_skills:
+        return 0.0
+
+    matched_skills = required_skills.intersection(
+        applicant_skills
+    )
+
+    return round(
+        len(matched_skills) / len(required_skills) * 100,
+        2
+    )
+
+
+# ----------------------------------------------------------
+# 2. EXACT MATCH
+# ----------------------------------------------------------
+
+def calculate_exact_match(
+    job_opening,
+    job_applicant,
+    opening_field,
+    applicant_field
+):
+    """Return 100 when both values are equal."""
+
+    opening_value = _get_screening_value(
+        job_opening, opening_field
+    )
+
+    applicant_value = _get_screening_value(
+        job_applicant, applicant_field
+    )
+
+    if not opening_value or not applicant_value:
+        return 0.0
+
+    return (
+        100.0
+        if opening_value.casefold() == applicant_value.casefold()
+        else 0.0
+    )
+
+
+# ----------------------------------------------------------
+# 3. PARTIAL MATCH
+# ----------------------------------------------------------
+
+def calculate_partial_match(
+    job_opening,
+    job_applicant,
+    opening_field,
+    applicant_field
+):
+    """Return 100 when the required text appears in applicant value."""
+
+    opening_value = _get_screening_value(
+        job_opening, opening_field
+    )
+
+    applicant_value = _get_screening_value(
+        job_applicant, applicant_field
+    )
+
+    if not opening_value or not applicant_value:
+        return 0.0
+
+    return (
+        100.0
+        if opening_value.casefold() in applicant_value.casefold()
+        else 0.0
+    )
+
+
+# ----------------------------------------------------------
+# 4. MINIMUM REQUIREMENT
+# ----------------------------------------------------------
+
+def calculate_minimum_requirement(
+    job_opening,
+    job_applicant,
+    opening_field,
+    applicant_field
+):
+    """Check whether applicant meets the minimum numeric requirement."""
+
+    minimum_value = _get_screening_number(
+        job_opening.get(opening_field)
+    )
+
+    applicant_value = _get_screening_number(
+        job_applicant.get(applicant_field)
+    )
+
+    if minimum_value is None or applicant_value is None:
+        return 0.0
+
+    return (
+        100.0
+        if applicant_value >= minimum_value
+        else 0.0
+    )
+
+
+# ----------------------------------------------------------
+# 5. RANGE MATCH
+# ----------------------------------------------------------
+
+def calculate_range_match(
+    job_opening,
+    job_applicant,
+    opening_field,
+    applicant_field
+):
+    """Check whether applicant value falls within the configured range."""
+
+    range_value = _get_screening_value(
+        job_opening, opening_field
+    )
+
+    applicant_value = _get_screening_number(
+        job_applicant.get(applicant_field)
+    )
+
+    if not range_value or applicant_value is None:
+        return 0.0
+
+    number_pattern = r"-?\d+(?:\.\d+)?"
+
+    range_match = re.fullmatch(
+        rf"\s*({number_pattern})\s*(?:to|[-–—])\s*({number_pattern})\s*",
+        range_value,
+        re.IGNORECASE
+    )
+
+    if not range_match:
+        return 0.0
+
+    minimum = flt(range_match.group(1))
+    maximum = flt(range_match.group(2))
+
+    if minimum > maximum:
+        return 0.0
+
+    return (
+        100.0
+        if minimum <= applicant_value <= maximum
+        else 0.0
+    )
+
+
+# ----------------------------------------------------------
+# COMPARISON METHOD MAPPING
+# ----------------------------------------------------------
+
+SCREENING_COMPARISON_METHODS = {
+    "Skills Match": calculate_skills_match,
+    "Exact Match": calculate_exact_match,
+    "Partial Match": calculate_partial_match,
+    "Minimum Requirement": calculate_minimum_requirement,
+    "Range Match": calculate_range_match,
+}
+
+
+# ----------------------------------------------------------
+# WEIGHTED SCREENING CALCULATION
+# ----------------------------------------------------------
+
+def calculate_configured_skills_score(
+    job_opening,
+    job_applicant
+):
+    """Calculate weighted screening score using enabled criteria."""
+
+    config = frappe.get_cached_doc(SCREENING_CONFIG)
+
+    opening = (
+        frappe.get_doc("Job Opening", job_opening)
+        if isinstance(job_opening, str)
+        else job_opening
+    )
+
+    applicant = (
+        frappe.get_doc("Job Applicant", job_applicant)
+        if isinstance(job_applicant, str)
+        else job_applicant
+    )
+
+    if opening.doctype != "Job Opening":
+        frappe.throw(_("Invalid Job Opening document."))
+
+    if applicant.doctype != "Job Applicant":
+        frappe.throw(_("Invalid Job Applicant document."))
+
+    criteria = [
+        row
+        for row in (config.get("screening_criteria") or [])
+        if row.enabled
+    ]
+
+    if not criteria:
+        frappe.throw(
+            _("No enabled screening criteria found in Ats Score Configuration.")
+        )
+
+    total_weight = sum(
+        flt(row.score_percentage)
+        for row in criteria
+    )
+
+    if round(total_weight, 2) != 100:
+        frappe.throw(
+            _("Enabled screening criteria must total 100%. Current total: {0}%").format(
+                total_weight
+            )
+        )
+
+    total_score = 0.0
+    breakdown = []
+
+    opening_meta = frappe.get_meta("Job Opening")
+    applicant_meta = frappe.get_meta("Job Applicant")
+
+    for row in criteria:
+
+        method = row.comparison_method
+
+        comparison_function = SCREENING_COMPARISON_METHODS.get(
+            method
+        )
+
+        if not comparison_function:
+            frappe.throw(
+                _("Unsupported comparison method: {0}").format(
+                    method
+                )
+            )
+
+        opening_field = row.job_opening_field
+        applicant_field = row.job_applicant_field
+
+        _validate_screening_field(
+            "Job Opening",
+            opening_field
+        )
+
+        _validate_screening_field(
+            "Job Applicant",
+            applicant_field
+        )
+
+        match_percentage = comparison_function(
+            opening,
+            applicant,
+            opening_field,
+            applicant_field
+        )
+
+        weight = flt(row.score_percentage)
+
+        contribution = match_percentage * weight / 100
+
+        total_score += contribution
+
+        opening_df = opening_meta.get_field(opening_field)
+        applicant_df = applicant_meta.get_field(applicant_field)
+
+        breakdown.append({
+            "comparison_method": method,
+            "job_opening_field": opening_field,
+            "job_opening_label": (
+                opening_df.label if opening_df else opening_field
+            ),
+            "job_applicant_field": applicant_field,
+            "job_applicant_label": (
+                applicant_df.label if applicant_df else applicant_field
+            ),
+            "match_percentage": round(match_percentage, 2),
+            "weight": weight,
+            "contribution": round(contribution, 2)
+        })
+
+    return {
+        "score": round(total_score, 2),
+        "total_weight": round(total_weight, 2),
+        "breakdown": breakdown
+    }
+
+
+# ==========================================================
+# RESUME SCREENING API
+# ==========================================================
+
+@frappe.whitelist()
+def get_configured_screening_score(job_applicant):
+    """Get configured screening score for a Job Applicant."""
+
+    if not job_applicant:
+        frappe.throw(_("Job Applicant is required."))
+
+    applicant = frappe.get_doc(
+        "Job Applicant",
+        job_applicant
+    )
+
+    applicant.check_permission("read")
+
+    if not applicant.job_title:
+        frappe.throw(
+            _("Please select a Job Opening first.")
+        )
+
+    opening = frappe.get_doc(
+        "Job Opening",
+        applicant.job_title
+    )
+
+    opening.check_permission("read")
+
+    return calculate_configured_skills_score(
+        opening,
+        applicant
+    )
+
+
+
+# ==========================================================
+# SAVE RESUME SCREENING RESULTS
+# ==========================================================
+
+
+
+@frappe.whitelist()
+def save_resume_screening(job_applicant, action, remarks=None):
+    """Save screening results after validating the configured workflow permission."""
+
+    if not job_applicant:
+        frappe.throw(_("Job Applicant is required."))
+
+    if action not in ("Select", "Reject"):
+        frappe.throw(_("Invalid screening action."))
+
+    remarks = (remarks or "").strip()
+
+    if not remarks:
+        frappe.throw(_("Please enter screening remarks."))
+
+    applicant = frappe.get_doc("Job Applicant", job_applicant)
+
+    applicant.check_permission("write")
+
+    if applicant.docstatus != 0:
+        frappe.throw(_("Only saved Job Applicants can be screened."))
+
+    if applicant.workflow_state != "Screening In Progress":
+        frappe.throw(
+            _("Applicant must be in Screening In Progress to complete screening.")
+        )
+
+    # Validate access using the configured Workflow transition.
+    from frappe.model.workflow import get_transitions
+
+    available_transitions = get_transitions(applicant)
+
+    allowed_actions = [
+        transition.get("action")
+        for transition in available_transitions
+    ]
+
+    if "Resume Screening" not in allowed_actions:
+        frappe.throw(
+            _("You are not permitted to complete resume screening.")
+        )
+
+    if not applicant.job_title:
+        frappe.throw(_("Please select a Job Opening before screening."))
+
+    opening = frappe.get_doc("Job Opening", applicant.job_title)
+    opening.check_permission("read")
+
+    result = calculate_configured_skills_score(opening, applicant)
+
+    if action == "Select":
+        workflow_state = "Screening Finalized"
+        screening_result = "Selected"
+    else:
+        workflow_state = "Rejected"
+        screening_result = "Rejected"
+
+    frappe.db.set_value(
+        "Job Applicant",
+        applicant.name,
+        {
+            "custom_screening_score": result["score"],
+            "custom_screening_result": screening_result,
+            "custom_screening_remarks": remarks,
+            "custom_screened_by": frappe.session.user,
+            "custom_screened_on": frappe.utils.now_datetime(),
+            "custom_screening_criteria_results": json.dumps(
+                result["breakdown"],
+                indent=2
+            ),
+            "workflow_state": workflow_state,
+            "status": workflow_state
+        },
+        update_modified=True
+    )
+
+    return {
+        "success": True,
+        "score": result["score"],
+        "result": screening_result,
+        "workflow_state": workflow_state,
+        "status": workflow_state,
+        "message": _("Resume screening completed successfully.")
+    }

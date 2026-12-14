@@ -2,7 +2,44 @@ import frappe
 from frappe.utils import flt
 from frappe.utils.pdf import get_pdf
 from teceze.esign.service import ESignService
-#dharshini
+
+
+STATUS_MAP = {
+    "Awaiting Response": "Offer Sent to Candidate",
+    "Accepted": "Offer Accepted",
+    "Rejected": "Offer Rejected",
+}
+def sync_job_applicant_status(doc, method=None):
+    if not doc.job_applicant or doc.docstatus == 2:
+        return
+
+    new_status = STATUS_MAP.get(doc.status)
+    if not new_status:
+        return
+
+    meta = frappe.get_meta("Job Applicant")
+    options = (meta.get_field("status").options or "").split("\n")
+    if new_status not in options:
+        frappe.log_error(f"'{new_status}' not in Job Applicant status options: {options}",
+                         "Job Offer status sync")
+        return
+
+    if frappe.db.get_value("Job Applicant", doc.job_applicant, "status") == new_status:
+        return
+
+    values = {"status": new_status}
+    if meta.has_field("workflow_state"):
+        values["workflow_state"] = new_status
+
+    frappe.db.set_value("Job Applicant", doc.job_applicant, values)
+    frappe.get_doc("Job Applicant", doc.job_applicant).add_comment("Workflow", new_status)
+
+    frappe.publish_realtime(
+        "doc_update",
+        {"doctype": "Job Applicant", "name": doc.job_applicant},
+        doctype="Job Applicant",
+        docname=doc.job_applicant,
+    )
 def validate(doc, method):
     
     gross = flt(doc.custom_gross_per_annum)

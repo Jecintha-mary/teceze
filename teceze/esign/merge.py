@@ -7,21 +7,10 @@ except ImportError:
 
 
 class PDFMergeService:
-    """
-    Handles merging multiple PDF files.
-    """
 
     @staticmethod
     def merge_pdfs(pdf_list):
-        """
-        Merge multiple PDF byte contents.
 
-        Args:
-            pdf_list (list): List of PDF bytes
-
-        Returns:
-            bytes: Merged PDF bytes
-        """
 
         writer = PdfWriter()
 

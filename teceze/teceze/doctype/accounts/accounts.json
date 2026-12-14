@@ -30,6 +30,8 @@
   {
    "fieldname": "account_name",
    "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Account Name",
    "unique": 1
   },
@@ -50,18 +52,24 @@
    "fetch_from": "opportunity.lead_owner",
    "fieldname": "account_owner",
    "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Account Owner"
   },
   {
    "fetch_from": "opportunity.industry",
    "fieldname": "industry",
    "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Industry"
   },
   {
    "fetch_from": "opportunity.no_of_employees",
    "fieldname": "no_of_employee",
    "fieldtype": "Int",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "No of Employee"
   },
   {
@@ -79,12 +87,16 @@
    "fetch_from": "opportunity.country",
    "fieldname": "country",
    "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "country"
   },
   {
    "fetch_from": "opportunity.custom_region_name",
    "fieldname": "region",
    "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Region"
   },
   {
@@ -130,7 +142,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-04 22:56:23.151218",
+ "modified": "2026-12-14 12:10:05.448983",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Accounts",
@@ -163,9 +175,9 @@
   },
   {
    "create": 1,
-   "delete": 1,
    "email": 1,
    "export": 1,
+   "if_owner": 1,
    "print": 1,
    "read": 1,
    "report": 1,

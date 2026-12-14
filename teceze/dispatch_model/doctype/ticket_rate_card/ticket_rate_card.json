@@ -21,7 +21,8 @@
   "nbd_hourly",
   "2bd_hourly",
   "additional_hour",
-  "retainerstandby"
+  "retainerstandby",
+  "notes"
  ],
  "fields": [
   {
@@ -113,13 +114,21 @@
    "fieldtype": "Float",
    "in_list_view": 1,
    "label": "Retainer/Standby"
+  },
+  {
+   "columns": 3,
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Notes",
+   "sticky": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-09 19:31:10.409229",
+ "modified": "2026-12-11 18:39:03.450745",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Ticket Rate Card",
