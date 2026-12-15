@@ -51,29 +51,18 @@ app_license = "mit"
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
-# def _policy_gate_asset(path):
-#     """URL of a policy gate file with its last-modified time added, so browsers
-#     load the new file after every update instead of a cached old copy."""
-#     import os
-
-#     try:
-#         version = int(os.path.getmtime(os.path.join(os.path.dirname(__file__), "public", path)))
-#     except OSError:
-#         return f"/assets/teceze/{path}"
-#     return f"/assets/teceze/{path}?v={version}"
-
 
 app_include_css = [
     "/assets/teceze/css/custom.css",
     *_policy_gate.APP_INCLUDE_CSS, # styles for the policies screen
-     "/assets/teceze/css/lead_lightning.css"
+    "/assets/teceze/css/lead_lightning.css"
 ]
 
 # Script for the policies screen (shows it and stops users from leaving it)
 app_include_js = [*_policy_gate.APP_INCLUDE_JS]
 
 override_whitelisted_methods = {
-    "erpnext.crm.doctype.lead.lead.make_quotation":
+        "erpnext.crm.doctype.lead.lead.make_quotation":
         "teceze.teceze.overrides.leaditems.make_quotation"
 }
 doctype_js = {
@@ -90,25 +79,23 @@ doctype_js = {
     "Compensatory Leave Request" : ["public/js/compensatory_leave_request.js"],
     "Shift Request" : ["public/js/shift_request.js"],
     "Leave Encashment" : ["public/js/leave_encashment.js"],
-    # "Job Requisition" : ["public/js/job_requisition.js"],
-    # "Job Opening": ["public/js/job_opening.js"],
-    # "Job Applicant": ["public/js/job_applicant.js"],
-    # "Ats Score Configuration": ["public/js/ats_score_configuration.js"],
-    # "Interview": ["public/js/interview.js"],
-    # "Job Offer": ["public/js/job_offer.js"],
-    # "Offer Request": ["public/js/offer_request.js"],
+    "Job Requisition" : ["public/js/job_requisition.js"],
+    "Job Opening": ["public/js/job_opening.js"],
+    "Job Applicant": ["public/js/job_applicant.js","public/js/resume_parser.js"],
+    "Ats Score Configuration": ["public/js/ats_score_configuration.js"],
+    "Interview": ["public/js/interview.js"],
+    "Job Offer": ["public/js/job_offer.js"],
+    "Offer Request": ["public/js/offer_request.js"],
     "Employee Separation": ["public/js/employee_separation.js"],
-
-    
 
 }
 doctype_list_js = {
 	"Attendance Request" : ["public/js/attendance_request_list.js"],
     "Lead" : ["public/js/lead_list.js"],
     "Opportunity":["public/js/opportunity_list.js"],
-    # "Job Applicant":["public/js/job_applicant_list.js"],
-    # "Job Requisition": ["public/js/job_requisition_list.js"],
-    # "Job Opening": ["public/js/job_opening_list.js"],
+    "Job Applicant":["public/js/job_applicant_list.js"],
+    "Job Requisition": ["public/js/job_requisition_list.js"],
+    "Job Opening": ["public/js/job_opening_list.js"],
     "Shift Request":["public/js/shift_request_list.js"],
     "Shift Request":["public/js/shift_request_list.js"],
     #  "Sales Order":["public/js/sales_order.js"],
@@ -135,12 +122,12 @@ doc_events = {
         "on_submit": ["teceze.api.attendance_regularization.update_attendance_working_hours"]
     },
 
-	# "Job Offer":{
-	# 	"validate":"teceze.teceze.overrides.job_offer.validate",
-	# 	"on_submit": "teceze.teceze.overrides.job_offer.send_offer_email",
-    #     "on_change": "teceze.teceze.overrides.job_offer.sync_job_applicant_status"
+	"Job Offer":{
+		"validate":"teceze.teceze.overrides.job_offer.validate",
+		"on_submit": "teceze.teceze.overrides.job_offer.send_offer_email",
+        "on_change": "teceze.teceze.overrides.job_offer.sync_job_applicant_status"
 
-	# },
+	},
 	"Salary Structure Assignment": {
         "validate": ["teceze.teceze.overrides.salary_assignment.validate"]
     },
@@ -167,80 +154,29 @@ doc_events = {
     "File": {
 		"before_insert": "teceze.teceze.overrides.file_validation.validate_uploaded_file",
 	},
-    # "Job Opening": {
-    #     "on_update": "teceze.teceze.overrides.job_requisition.update_job_requisition_owner"
-    # },
-    # "Job Requisition": {
-    #     "on_update": "teceze.teceze.overrides.job_requisition.create_job_opening"
-    # },
-    # "Job Applicant": {
-    #     "validate": "teceze.teceze.overrides.job_applicant.validate_job_applicant",
-    #      "on_update": "teceze.support_documents.service.on_job_applicant_update",
-    #     "after_insert": "teceze.teceze.overrides.job_applicant.auto_associate_job_applicant"
-    # },
-    # "Ats Score Configuration": {
-    # "validate": "teceze.teceze.overrides.screening_configuration.validate_screening_criteria"
-    # },
-    # "Support Documents": {
-    # "validate": "teceze.support_documents.service.validate_support_documents",
-    # "on_update": "teceze.support_documents.service.on_support_documents_update"
-    # },
-    # "Interview":{
-    #     "on_update": [
-    #         "teceze.teceze.overrides.interview.update_job_applicant_status",
-    #         "teceze.teceze.overrides.interview.update_teams_for_interview",
-    #     ],
-    #     "validate": "teceze.teceze.overrides.interview.validate_interview",
-    #     "after_insert": "teceze.teceze.overrides.interview.create_teams_for_interview",
-    #     # "on_update": "teceze.teceze.overrides.interview.update_teams_for_interview",
-    #     # "on_trash": "teceze.teceze.overrides.interview.cancel_teams_on_delete",
-    # },
-    #  "Offer Request": {
-    #     "on_update": "teceze.teceze.overrides.offer_request.sync_job_applicant_status"
-    # },
-    # "E-Sign Request": {
-    #     "on_change": "teceze.esign.esign.sync_job_offer_status"
-    # },
+    "Job Opening": {
+        "on_update": "teceze.teceze.overrides.job_requisition.update_job_requisition_owner"
+    },
+    "Job Requisition": {
+        "on_update": "teceze.teceze.overrides.job_requisition.create_job_opening"
+    },
+    "Job Applicant": {
+        "validate": "teceze.teceze.overrides.job_applicant.validate_job_applicant",
+        "on_update": "teceze.api.support_documents.service.on_job_applicant_update",
+        "after_insert": "teceze.teceze.overrides.job_applicant.auto_associate_job_applicant"
+    },
+    "Interview": {
+        "validate": "teceze.teceze.overrides.interview.validate_interview",
+        "after_insert": "teceze.teceze.overrides.interview.create_teams_for_interview",
+        "on_update": "teceze.teceze.overrides.interview.update_teams_for_interview",
+        "on_change": "teceze.teceze.overrides.interview.update_job_applicant_status",
+        "on_trash": "teceze.teceze.overrides.interview.cancel_teams_on_delete",
+    },
     "Employee Separation": {
-        "validate": [
-            "teceze.teceze.overrides.employee_separation.fetch_reporting_manager_email",
-            "teceze.teceze.overrides.employee_separation.calculate_last_working_date",
-            "teceze.teceze.overrides.employee_separation.validate_own_resignation",
-            "teceze.teceze.overrides.employee_separation.validate_duplicate_resignation",
-            "teceze.teceze.overrides.employee_separation.track_resignation_submission",
-            "teceze.teceze.overrides.employee_separation.validate_reporting_manager_exists",
-            "teceze.teceze.overrides.employee_separation.prevent_self_approval",
-            "teceze.teceze.overrides.employee_separation.validate_reporting_manager_fields",
-            "teceze.teceze.overrides.employee_separation.validate_hr_fields",
-            "teceze.teceze.overrides.employee_separation.validate_exit_interview_submission",
-            "teceze.teceze.overrides.employee_separation.validate_final_closure_fields",
-            "teceze.teceze.overrides.employee_separation.validate_field_access",
-            "teceze.teceze.overrides.employee_separation.validate_department_clearances_completed",
-            "teceze.teceze.overrides.employee_separation.set_team_emails",
-            "teceze.teceze.overrides.employee_separation.track_state_history",
-        ],
-        "on_update": [
-            "teceze.teceze.overrides.employee_separation.create_department_clearances",
-        ],
-        "on_trash": "teceze.teceze.overrides.employee_separation.delete_separation_clearances",
+        "validate":"teceze.teceze.overrides.employee_separation.validate_exit_module",
+        "on_update":"teceze.teceze.overrides.employee_separation.validate_exit_module",
+        "on_trash": "teceze.teceze.overrides.employee_separation.validate_exit_module",
     },
-    "IT Clearance": {
-        "validate": [
-            "teceze.teceze.overrides.employee_separation.set_team_emails",
-        ],
-         "on_update": ["teceze.teceze.overrides.employee_separation.track_clearance_completion"
-        ],
-        "after_insert":["teceze.teceze.overrides.employee_separation.link_clearance_to_separation"],
-    },
-    "Finance Clearance": {
-        "validate": ["teceze.teceze.overrides.employee_separation.set_team_emails",
-                     "teceze.teceze.overrides.employee_separation.prevent_completed_clearance_edit",
-        ],
-        "on_update": ["teceze.teceze.overrides.employee_separation.track_clearance_completion"
-        ],
-        "after_insert": ["teceze.teceze.overrides.employee_separation.link_clearance_to_separation"],
-    },
-
     "Lead": {
             "validate": ["teceze.teceze.overrides.lead.validate"],
         },
@@ -248,11 +184,9 @@ doc_events = {
 override_doctype_class = {
     "Shift Request": "teceze.teceze.overrides.shift_request.CustomShiftRequest",
     "Leave Encashment": "teceze.teceze.overrides.leave_encashment.CustomLeaveEncashment",
-        "Opportunity": "teceze.teceze.overrides.opportunity.CustomOpportunity",
-        # "Job Opening": "teceze.teceze.overrides.job_opening.CustomJobOpening",
-        "Lead": "teceze.teceze.overrides.lead.CustomLead",
-
-
+    "Opportunity": "teceze.teceze.overrides.opportunity.CustomOpportunity",
+    "Job Opening": "teceze.teceze.overrides.job_opening.CustomJobOpening",
+    "Lead": "teceze.teceze.overrides.lead.CustomLead",
 
 }
 
@@ -350,7 +284,7 @@ doctype_tree_js = {
 # permission_query_conditions = {
 # 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
 # }
-#
+
 
 permission_query_conditions = {
     "Opportunity": "teceze.teceze.overrides.sales_permissions.opportunity_query_conditions",
@@ -360,10 +294,8 @@ permission_query_conditions = {
     "FSO Engineer Alignment": "teceze.dispatch_model.doctype.fso_engineer_alignment.fso_engineer_alignment.get_engineer_permission_query",
     "Activity And Sign-Off": "teceze.dispatch_model.doctype.activity_and_sign_off.activity_and_sign_off.get_sign_off_permission_query",
     "Dispatch Payment Request": "teceze.dispatch_model.doctype.dispatch_payment_request.dispatch_payment_request.get_payment_permission_query",
-     "User": "teceze.teceze.overrides.user.get_user_permission_query_conditions",
+    "User": "teceze.teceze.overrides.user.get_user_permission_query_conditions",
     "Employee Separation":"teceze.teceze.overrides.employee_separation.get_permission_query_conditions",
-    "IT Clearance": "teceze.teceze.doctype.it_clearance.it_clearance.get_it_clearance_permission_query",
-    "Finance Clearance": "teceze.teceze.doctype.finance_clearance.finance_clearance.get_finance_clearance_permission_query",
     }   
 
 
@@ -551,15 +483,15 @@ fixtures = [
 	# {
 	# "doctype": "Dashboard Chart",
 	# "filters": [{"is_standard":0}]
-	# # },
+	# },
    	"Custom Field",
    	"Property Setter",
-	"Workflow",
-   	"Workflow Action Master",
-   	"Workflow State",
-   	"Role",
+	# "Workflow",
+   	# "Workflow Action Master",
+   	# "Workflow State",
+   	# "Role",
    	"Workspace",
-	"Print Format",
+	# "Print Format",
    	"Custom DocPerm",
    	# "Report",
 	# "Number Card",
