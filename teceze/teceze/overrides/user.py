@@ -13,7 +13,9 @@ def get_user_permission_query_conditions(user=None):
     # Administrator, System Manager and HR Manager have full access
     if user == "Administrator" or roles.intersection({
         "System Manager",
-        "HR Manager"
+        "HR Manager",
+        "Recruiter",
+        "Recruiter Lead"
     }):
         return ""
 

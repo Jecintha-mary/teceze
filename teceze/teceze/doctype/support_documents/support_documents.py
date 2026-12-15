@@ -1,9 +1,15 @@
-# Copyright (c) 2026, Teceze Consultancy Pvt. Ltd. and contributors
-# For license information, please see license.txt
-
-# import frappe
 from frappe.model.document import Document
+
+from teceze.api.support_documents.service import (
+	on_support_documents_update,
+	validate_support_documents,
+)
 
 
 class SupportDocuments(Document):
-	pass
+
+	def validate(self):
+		validate_support_documents(self)
+
+	def on_update(self):
+		on_support_documents_update(self)

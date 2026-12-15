@@ -1,0 +1,125 @@
+<style>
+.rd { font-family: inherit; color: #0f172a; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
+
+/* header bar */
+.rd .topbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; background: #fff; border-bottom: 1px solid #e2e8f0; }
+.rd .brand { display: flex; align-items: center; gap: 12px; }
+.rd .rd-logo { width: 38px; height: 38px; border-radius: 10px; background: #e0f2fe; color: #0284c7; display: grid; place-items: center; }
+.rd .rd-title { font-size: 17px; font-weight: 700; }
+.rd .rd-sync { display: flex; align-items: center; gap: 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px; padding: 6px 14px; font-size: 13px; color: #334155; }
+.rd .rd-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+
+/* page heading + tabs */
+.rd .rd-body { padding: 0 24px 24px; }
+.rd .page-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 22px 0 16px; border-bottom: 1px solid #e2e8f0; }
+.rd h1 { margin: 0; font-size: 24px; font-weight: 700; color: #0f172a; }
+.rd .seg { display: inline-flex; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 10px; padding: 3px; }
+.rd .seg-btn { border: none; background: transparent; padding: 7px 18px; border-radius: 8px; font: inherit; font-size: 13px; color: #64748b; cursor: pointer; }
+.rd .seg-btn.active { background: #fff; color: #0f172a; font-weight: 600; box-shadow: 0 1px 2px rgba(15,23,42,.1); }
+
+/* filter panel */
+.rd .rd-panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; margin: 18px 0; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+.rd .filters { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+.rd .f { flex: 1 1 260px; display: flex; flex-direction: column; gap: 8px; }
+.rd .f label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #475569; margin: 0; }
+.rd .rng { display: flex; align-items: center; gap: 6px; }
+.rd .rng span { font-size: 12px; color: #94a3b8; }
+.rd input, .rd select { width: 100%; height: 38px; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 13px; color: #0f172a; background: #fff; box-shadow: none; }
+.rd input:focus, .rd select:focus { outline: none; border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20,184,166,.15); }
+.rd .actions { display: flex; gap: 8px; }
+.rd .rd-btn { height: 38px; padding: 0 16px; border-radius: 8px; border: 1px solid transparent; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.rd .reset { background: #f1f5f9; border-color: #e2e8f0; color: #334155; }
+.rd .reset:hover { background: #e2e8f0; }
+.rd .apply { background: #14b8a6; color: #fff; }
+.rd .apply:hover { background: #0d9488; }
+
+/* KPI cards */
+/* .rd .rd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; transition: opacity .2s; } */
+/* .rd .rd-grid { display: flex; flex-wrap: wrap; gap: 16px; transition: opacity .2s; }
+.rd .rd-grid .rd-card { flex: 1 1 calc(25% - 12px); min-width: 220px; box-sizing: border-box; } */
+.rd .rd-grid { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 16px; transition: opacity .2s; }
+.rd .rd-grid .rd-card { flex: 0 1 calc(25% - 12px); min-width: 220px; box-sizing: border-box; }
+@media (max-width: 1100px) { .rd .rd-grid .rd-card { flex-basis: calc(50% - 8px); } }
+@media (max-width: 600px)  { .rd .rd-grid .rd-card { flex-basis: 100%; } }
+.rd .rd-grid.loading { opacity: .45; }
+.rd .rd-card { display: block; background: #fff; border: 1px solid #e2e8f0; border-top: 4px solid var(--c); border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(15,23,42,.05); transition: border-color .2s, box-shadow .2s, transform .2s; }
+/* hover: whole border takes the card colour, soft glow + slight lift */
+.rd .rd-card:hover { border-color: var(--ci, var(--c)); box-shadow: 0 0 0 1px var(--ci, var(--c)), 0 8px 20px rgba(15,23,42,.08); transform: translateY(-2px); }
+/* card header: label on the left, icon badge on the right */
+.rd .rd-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.rd .rd-ico { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--ci, var(--c)); background: color-mix(in srgb, var(--ci, var(--c)) 12%, #fff); transition: background .2s; }
+.rd .rd-ico svg { width: 18px; height: 18px; }
+.rd .rd-card:hover .rd-ico { background: color-mix(in srgb, var(--ci, var(--c)) 20%, #fff); }
+.rd .rd-card .lbl { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #475569; }
+.rd .rd-card .val { font-size: 32px; font-weight: 700; margin: 12px 0 8px; }
+.rd .rd-card .unit { font-size: 14px; font-weight: 500; color: #64748b; margin-left: 4px; }
+.rd .rd-card .sub { font-size: 13px; color: #64748b; line-height: 1.4; }
+.rd .rd-bar { height: 6px; background: #f1f5f9; border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
+.rd .rd-bar span { display: block; height: 100%; background: var(--c); border-radius: 99px; }
+
+/* top-strip colours */
+.rd .grey { --c: #cbd5e1; --ci: #64748b; }.rd .blue { --c: #0ea5e9; } .rd .green { --c: #10b981; }
+.rd .red { --c: #f43f5e; } .rd .orange { --c: #f59e0b; } .rd .purple { --c: #a855f7; }
+
+.rd .rd-hidden { display: none !important; }
+
+/* Job Opening link (type & search) field: strip Frappe form spacing so it lines up with the other filters */
+.rd #job_opening_wrap .frappe-control { margin-bottom: 0; }
+.rd #job_opening_wrap .form-group { margin-bottom: 0; }
+</style>
+
+<div class="rd">
+  <header class="topbar">
+    <div class="brand">
+      <div class="rd-logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>
+      </div>
+      <div class="rd-title">Teceze Recruit Dashboard</div>
+    </div>
+    <div class="rd-sync"><span class="rd-dot"></span><span id="synced">Loading…</span></div>
+  </header>
+
+  <div class="rd-body">
+    <div class="page-head">
+      <h1 id="page_title">Jobs Performance Overview</h1>
+      <div class="seg">
+        <button class="seg-btn active" data-tab="jobs">Jobs</button>
+        <button class="seg-btn" data-tab="apps">Applications</button>
+      </div>
+    </div>
+
+    <section id="jobs" class="pane">
+      <div class="rd-panel filters">
+        <div class="f"><label>Created Date</label>
+          <div class="rng"><input type="date" id="c_from"><span>to</span><input type="date" id="c_to"></div></div>
+        <div class="f"><label>Date Closed</label>
+          <div class="rng"><input type="date" id="cl_from"><span>to</span><input type="date" id="cl_to"></div></div>
+        <div class="f"><label>Target Date</label>
+          <div class="rng"><input type="date" id="t_from"><span>to</span><input type="date" id="t_to"></div></div>
+        <div class="actions">
+          <button class="rd-btn reset" data-pane="jobs">Reset</button>
+          <button class="rd-btn apply" data-pane="jobs">Apply filters</button>
+        </div>
+      </div>
+      <div class="rd-grid" id="job_cards"></div>
+    </section>
+
+    <section id="apps" class="pane rd-hidden">
+      <div class="rd-panel filters">
+        <div class="f"><label>Created Time</label>
+          <div class="rng"><input type="date" id="ac_from"><span>to</span><input type="date" id="ac_to"></div></div>
+        <div class="f"><label>Status Time</label>
+          <div class="rng"><input type="date" id="s_from"><span>to</span><input type="date" id="s_to"></div></div>
+        <div class="f"><label>Application Owner</label>
+          <select id="owner"><option value="">All owners</option></select></div>
+        <div class="f"><label>Job Opening</label>
+          <div id="job_opening_wrap"></div></div>
+        <div class="actions">
+          <button class="rd-btn reset" data-pane="apps">Reset</button>
+          <button class="rd-btn apply" data-pane="apps">Apply filters</button>
+        </div>
+      </div>
+      <div class="rd-grid" id="app_cards"></div>
+    </section>
+  </div>
+</div>

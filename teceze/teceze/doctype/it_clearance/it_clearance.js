@@ -5,9 +5,7 @@
 
 frappe.ui.form.on("IT Clearance", {
 
-    // =====================================================
     // 1. REFRESH - LOCK COMPLETED IT CLEARANCE
-    // =====================================================
 
     refresh(frm) {
 
@@ -20,9 +18,7 @@ frappe.ui.form.on("IT Clearance", {
     },
 
 
-    // =====================================================
     // 2. VALIDATE IT CLEARANCE CHECKBOXES
-    // =====================================================
 
     validate(frm) {
 

@@ -6,9 +6,7 @@ from frappe import _
 from frappe.model.workflow import apply_workflow
 from frappe.utils import add_days, add_months, cint, flt, getdate
 
-# ============================================================
 # CONFIGURATION
-# ============================================================
 
 # Employee Separation workflow state field (custom field)
 STATE_FIELD = "custom_workflow_state"
@@ -99,9 +97,7 @@ TRANSITION_TITLES = {
 }
 
 
-# ============================================================
 # GENERAL HELPERS
-# ============================================================
 
 def _to_date(value):
     return getdate(value) if value else None
@@ -197,14 +193,27 @@ def _get_clearance_state(doctype, separation):
     )
 
 
-def _get_policy_notice_period():
+def _get_policy_notice_period(employment_type):
+    if employment_type == "Probation":
+        field = "probation_notice_period"
+
+    elif employment_type == "Full Time":
+        field = "notice_period"
+
+    else:
+        frappe.throw(
+            _("Notice period policy is not configured for Employment Type: {0}").format(
+                employment_type or _("Not Set")
+            )
+        )
+
     return (
-        frappe.db.get_single_value("Teceze Settings", "notice_period") or ""
+        frappe.db.get_single_value("Teceze Settings", field) or ""
     ).strip()
 
-
 def _add_notice_period(start_date, notice_period):
-    """Supports Days, Weeks and Months, e.g. '3 Months'."""
+    """Supports Days, Weeks and Months."""
+
     match = re.match(
         r"^\s*(\d+)\s*(day|days|week|weeks|month|months)\s*$",
         notice_period or "",
@@ -226,6 +235,7 @@ def _add_notice_period(start_date, notice_period):
     return add_days(start_date, value)
 
 
+
 def _load_history(value):
     try:
         history = json.loads(value or "[]")
@@ -238,19 +248,28 @@ def _user_full_name(user):
     return frappe.db.get_value("User", user, "full_name") or user
 
 
-# ============================================================
 # NOTICE PERIOD API
-# ============================================================
 
 @frappe.whitelist()
-def get_default_notice_period():
-    """Notice period from Teceze Settings (employees need no direct access)."""
-    return _get_policy_notice_period()
+def get_default_notice_period(employee=None):
+    """Get notice period based on employee employment type."""
+
+    if not employee:
+        return ""
+
+    employment_type = frappe.db.get_value(
+        "Employee",
+        employee,
+        "employment_type"
+    )
+
+    if not employment_type:
+        return ""
+
+    return _get_policy_notice_period(employment_type)
 
 
-# ============================================================
 # DATA FETCHING
-# ============================================================
 
 def set_team_emails(doc, method=None):
     """Fetch team email addresses from Teceze Settings."""
@@ -296,11 +315,18 @@ def fetch_reporting_manager_email(doc, method=None):
         (manager.user_id or manager.company_email) if manager else None
     )
 
-
 def calculate_last_working_date(doc, method=None):
-    """Calculate LWD from the notice period configured in Teceze Settings."""
+    """Calculate LWD based on employee employment type and company policy."""
+
     if doc.is_new() or not doc.get("custom_resignation_submitted"):
-        policy = _get_policy_notice_period()
+
+        employment_type = frappe.db.get_value(
+            "Employee",
+            doc.employee,
+            "employment_type"
+        )
+
+        policy = _get_policy_notice_period(employment_type)
 
         if policy:
             doc.custom_notice_period = policy
@@ -320,12 +346,12 @@ def calculate_last_working_date(doc, method=None):
             _("Revised Last Working Date cannot be before the Resignation Date.")
         )
 
-    doc.custom_revised_lwd = doc.get("custom_revised_last_working_date") or None
+    doc.custom_revised_lwd = (
+        doc.get("custom_revised_last_working_date") or None
+    )
 
 
-# ============================================================
 # MASTER EMPLOYEE SEPARATION VALIDATION
-# ============================================================
 
 def validate_employee_separation(doc, method=None):
     if doc.doctype != "Employee Separation":
@@ -535,9 +561,7 @@ def validate_employee_separation(doc, method=None):
             )
 
 
-# ============================================================
 # EMPLOYEE SEPARATION ACTIVITY LOG
-# ============================================================
 
 def track_state_history(doc, method=None):
     """Record Employee Separation workflow transitions (validate hook)."""
@@ -587,9 +611,7 @@ def track_state_history(doc, method=None):
 
     doc.set(ACTIVITY_FIELD, json.dumps(history))
 
-# ============================================================
 # CREATE IT AND FINANCE CLEARANCES
-# ============================================================
 
 def create_department_clearances(doc, method=None):
     if doc.doctype != "Employee Separation":
@@ -624,9 +646,7 @@ def create_department_clearances(doc, method=None):
             clearance.insert(ignore_permissions=True)
 
 
-# ============================================================
 # LINK / PUSH CLEARANCE VALUES TO EMPLOYEE SEPARATION
-# ============================================================
 
 def link_clearance_to_separation(doc, method=None):
     link_field = CLEARANCE_LINK_FIELDS.get(doc.doctype)
@@ -647,10 +667,7 @@ def link_clearance_to_separation(doc, method=None):
 
 
 def push_clearance_values_to_separation(doc, method=None):
-    """
-    Copy clearance values into Employee Separation fields whose fetch_from
-    points at this clearance (fetch_from only runs in the browser).
-    """
+    """Copy clearance values into Employee Separation."""
     link_field = CLEARANCE_LINK_FIELDS.get(doc.doctype)
     separation = doc.get("employee_separation")
 
@@ -666,6 +683,13 @@ def push_clearance_values_to_separation(doc, method=None):
             source_field = fetch_from.split(".", 1)[1]
             values[df.fieldname] = doc.get(source_field)
 
+    # Status is always set directly, whatever Fetch From says
+    status_field = _get_status_field(doc.doctype)
+
+    if status_field:
+        target = SEPARATION_COMPLETION_FIELDS[doc.doctype]["status"]
+        values[target] = doc.get(status_field)
+
     if values:
         frappe.db.set_value(
             "Employee Separation",
@@ -674,10 +698,7 @@ def push_clearance_values_to_separation(doc, method=None):
             update_modified=False,
         )
 
-
-# ============================================================
 # CLEARANCE COMPLETION TRACKING
-# ============================================================
 
 def track_clearance_completion(doc, method=None):
     """
@@ -748,10 +769,7 @@ def track_clearance_completion(doc, method=None):
         update_modified=False,
     )
 
-
-# ============================================================
 # PREVENT EDITING COMPLETED CLEARANCES
-# ============================================================
 
 def prevent_completed_clearance_edit(doc, method=None):
     if doc.doctype not in CLEARANCES or _is_admin() or doc.is_new():
@@ -764,10 +782,7 @@ def prevent_completed_clearance_edit(doc, method=None):
             _("This clearance is already Completed. Further modifications are not allowed.")
         )
 
-
-# ============================================================
 # PERMISSION QUERY CONDITIONS
-# ============================================================
 
 def get_permission_query_conditions(user=None):
     user = user or frappe.session.user
@@ -818,10 +833,7 @@ def get_permission_query_conditions(user=None):
 
     return "(" + " or ".join(conditions) + ")"
 
-
-# ============================================================
 # DOCUMENT PERMISSIONS
-# ============================================================
 
 def _is_hidden_draft(doc):
     saved_state = frappe.db.get_value("Employee Separation", doc.name, STATE_FIELD)
@@ -876,10 +888,7 @@ def has_employee_separation_permission(doc, ptype=None, user=None, **kwargs):
 
     return False
 
-
-# ============================================================
 # ADMIN DELETE
-# ============================================================
 
 def delete_separation_clearances(doc, method=None):
     """When an admin deletes an Employee Separation, delete its clearances."""
@@ -906,9 +915,7 @@ def delete_separation_clearances(doc, method=None):
             frappe.delete_doc(doctype, name, force=1, ignore_permissions=True)
 
 
-# ============================================================
 # SINGLE ENTRY POINT (the only function used in doc_events)
-# ============================================================
 
 def validate_exit_module(doc, method=None):
     """Register this for every event listed in hooks.py."""

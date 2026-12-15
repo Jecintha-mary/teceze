@@ -195,6 +195,7 @@ def get_account_dashboard(account_name):
         ],
         order_by="creation desc",
         limit_page_length=100,
+        ignore_permissions=True
     )
 
     for row in comments:

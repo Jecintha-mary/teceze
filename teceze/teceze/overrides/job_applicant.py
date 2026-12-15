@@ -41,6 +41,20 @@ def validate_job_applicant(doc, method=None):
 
     if doc.status == "Open":
         return
+    state = (doc.get("workflow_state") or "").strip().lower()
+
+    if state == "supporting documents received":
+        if not (
+            doc.get("custom_supporting_docs_collected")
+            or doc.get("custom_supporting_docs_pending")
+        ):
+            frappe.throw(
+            _(
+                "Please select either 'Supporting Docs Collected' or "
+                "'Supporting Docs Pending' in the Onboarding Progress tab to proceed."
+            ),
+            title=_("Onboarding Checklist Incomplete"),
+        )
 
     if not doc.job_title:
         frappe.throw(

@@ -19,6 +19,7 @@
   "custom_internship_policy_url",
   "custom_india_leave_policy_url",
   "custom_whistleblower_policy_url",
+  "probation_notice_period",
   "column_break_qrqi",
   "process_auto_attendance_after",
   "max_monthly_regularization",
@@ -234,17 +235,21 @@
    "label": "HR Team"
   },
   {
-   "default": "3 Months",
    "fieldname": "notice_period",
    "fieldtype": "Data",
    "label": "Notice Period"
+  },
+  {
+   "fieldname": "probation_notice_period",
+   "fieldtype": "Data",
+   "label": "Probation Notice Period"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-08 15:47:54.333849",
+ "modified": "2026-12-14 15:45:16.066834",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Teceze Settings",

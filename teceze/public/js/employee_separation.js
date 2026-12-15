@@ -7,9 +7,7 @@ frappe.ui.form.on("Employee Separation", {
 });
 
 
-// =====================================================
 // 1. SHOW NOTICE PERIOD FROM TECEZE SETTINGS
-// =====================================================
 
 function show_notice_period(frm) {
 
@@ -47,9 +45,7 @@ function show_notice_period(frm) {
 }
 
 
-// =====================================================
 // 2. EMPLOYEE ACTIVITY LOG
-// =====================================================
 
 function render_employee_activity_log(frm) {
 
@@ -77,9 +73,7 @@ function render_employee_activity_log(frm) {
         frappe.utils.escape_html(String(value ?? ""));
 
 
-    // =================================================
     // NO ACTIVITY AVAILABLE
-    // =================================================
 
     if (!history.length) {
 
@@ -104,10 +98,8 @@ function render_employee_activity_log(frm) {
     const entries = [...history].reverse();
 
 
-    // =================================================
     // WORKFLOW STATUS LABELS
     // Used for older activity entries without titles
-    // =================================================
 
     const activity_labels = {
         "Draft": "Sent Back to Employee",
@@ -122,9 +114,7 @@ function render_employee_activity_log(frm) {
     };
 
 
-    // =================================================
     // ACTIVITY LOG CONTAINER
-    // =================================================
 
     let html = `
         <div style="
@@ -151,9 +141,7 @@ function render_employee_activity_log(frm) {
     `;
 
 
-    // =================================================
     // LOOP THROUGH ACTIVITY HISTORY
-    // =================================================
 
     entries.forEach((entry) => {
 
@@ -179,9 +167,7 @@ function render_employee_activity_log(frm) {
         let status_color = "#64748b";
 
 
-        // =================================================
         // 1. EMPLOYEE RESIGNATION SUBMITTED
-        // =================================================
 
         if (entry.event === "Raised") {
 
@@ -197,9 +183,7 @@ function render_employee_activity_log(frm) {
         }
 
 
-        // =================================================
         // 2. IT / FINANCE CLEARANCE COMPLETED
-        // =================================================
 
         else if (entry.event === "Milestone") {
 
@@ -232,9 +216,7 @@ function render_employee_activity_log(frm) {
         }
 
 
-        // =================================================
         // 3. NORMAL WORKFLOW STATE TRANSITIONS
-        // =================================================
 
         else {
 
@@ -301,9 +283,8 @@ function render_employee_activity_log(frm) {
         }
 
 
-        // =================================================
+        
         // 4. TIMELINE ENTRY
-        // =================================================
 
         html += `
             <div style="
@@ -380,9 +361,7 @@ function render_employee_activity_log(frm) {
     });
 
 
-    // =================================================
     // CLOSE ACTIVITY LOG CONTAINER
-    // =================================================
 
     html += `
             </div>

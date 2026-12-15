@@ -2241,7 +2241,7 @@ async function open_offer_request_dialog(frm, workflow_mode = true) {
 
                 try {
                     await frappe.call({
-                        method: "teceze.teceze.overrides.offer_request.create_offer_request",
+                        method: "teceze.teceze.doctype.offer_request.offer_request.create_offer_request",
                         args: {
                             applicant: frm.doc.name,
                             data: values,

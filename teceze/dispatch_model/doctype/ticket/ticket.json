@@ -499,6 +499,7 @@
    "fetch_from": "project_name.custom_country",
    "fieldname": "site_country",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Primary Country"
   }
  ],
@@ -506,7 +507,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-10 17:03:00.117728",
+ "modified": "2026-12-15 13:49:30.407590",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Ticket",
