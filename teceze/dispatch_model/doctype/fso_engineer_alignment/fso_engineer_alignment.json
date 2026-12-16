@@ -34,16 +34,24 @@
   "engineer_details_tab",
   "engineer_details_section",
   "engineer_name",
-  "recruiter_name",
-  "region",
+  "engineer_contact",
+  "currency",
   "column_break_jevy",
   "engineer",
-  "fso_owner",
+  "recruiter_name",
   "country",
+  "fso_owner",
   "column_break_csxe",
   "engineer_email",
-  "column_break_hqjr",
-  "engineer_contact",
+  "region",
+  "engineer_budget_section",
+  "budget_hourly_rate",
+  "budget_fixedvisit_rate",
+  "column_break_rlcd",
+  "budget_halfday_rate",
+  "budget_travel_cost",
+  "column_break_jfzp",
+  "budget_fullday_rate",
   "section_break_acnr",
   "rate_currency",
   "section_break_aabw",
@@ -183,12 +191,14 @@
    "fetch_from": "engineer_name.fso_owner",
    "fieldname": "fso_owner",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "FSO Owner"
   },
   {
    "depends_on": "eval:doc.workflow_state != \"FSO Assigned\"",
    "fieldname": "section_break_acnr",
    "fieldtype": "Section Break",
+   "hidden": 1,
    "label": "<b style=\"color:#2490EF;font-size:15px\">Engineer Rates</b>"
   },
   {
@@ -489,13 +499,10 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "column_break_hqjr",
-   "fieldtype": "Column Break"
-  },
-  {
    "depends_on": "eval:doc.workflow_state == \"In Progress\"",
    "fieldname": "section_break_aabw",
    "fieldtype": "Section Break",
+   "label": "<b style=\"color:#2490EF;font-size:15px\">Engineer Rates</b>",
    "read_only_depends_on": "eval:doc.workflow_state != \"In Progress\""
   },
   {
@@ -691,13 +698,57 @@
   {
    "fieldname": "column_break_bewg",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "budget_hourly_rate",
+   "fieldtype": "Float",
+   "label": "Hourly Rate"
+  },
+  {
+   "fieldname": "budget_fixedvisit_rate",
+   "fieldtype": "Float",
+   "label": "Fixed Visit Rate"
+  },
+  {
+   "fieldname": "column_break_rlcd",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "budget_halfday_rate",
+   "fieldtype": "Float",
+   "label": "Half Day Rate"
+  },
+  {
+   "fieldname": "budget_travel_cost",
+   "fieldtype": "Float",
+   "label": "Travel Cost"
+  },
+  {
+   "fieldname": "column_break_jfzp",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "budget_fullday_rate",
+   "fieldtype": "Float",
+   "label": "Full Day Rate"
+  },
+  {
+   "fieldname": "engineer_budget_section",
+   "fieldtype": "Section Break",
+   "label": "<b style=\"color:#2490EF;font-size:15px\">Engineer Budget</b>"
+  },
+  {
+   "fetch_from": "engineer_name.currency",
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-01 12:34:29.029988",
+ "modified": "2026-12-16 15:20:59.386552",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "FSO Engineer Alignment",
