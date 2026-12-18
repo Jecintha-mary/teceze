@@ -2845,11 +2845,16 @@ def employee_permission():
         "docstatus": doc.docstatus,
         "message": f"Employee Permission Request {action or 'updated'} successfully"
     }
+import frappe
+from frappe.utils import getdate, today, flt
+
+import frappe
+from frappe.utils import getdate, today, flt
+
 
 @frappe.whitelist(allow_guest=False)
 def leave_balance():
 
-    # Get logged-in employee
     employee = frappe.db.get_value(
         "Employee",
         {"user_id": frappe.session.user},
@@ -2862,81 +2867,70 @@ def leave_balance():
             "message": "Employee not found"
         }
 
-    leave_balance = {}
+    current_year = getdate(today()).year
 
-    # Get only submitted employee allocations
+    filters = {
+        "employee": employee,
+        "docstatus": 1,
+        "from_date": [">=", f"{current_year}-01-01"],
+        "to_date": ["<=", f"{current_year}-12-31"]
+    }
+
+    balances = {}
+
     allocations = frappe.get_list(
         "Leave Allocation",
-        filters={
-            "employee": employee,
-            "docstatus": 1
-        },
+        filters=filters.copy(),
         fields=[
             "leave_type",
-            "total_leaves_allocated"
-        ]
+            {"SUM": "total_leaves_allocated", "as": "total"}
+        ],
+        group_by="leave_type",
+        order_by="leave_type asc",
+        limit_page_length=0
     )
 
     for allocation in allocations:
+        total = flt(allocation.total)
 
-        leave_type = allocation.leave_type
+        balances[allocation.leave_type] = {
+            "leave_type": allocation.leave_type,
+            "total": total,
+            "used": 0,
+            "balance": total
+        }
 
-        if leave_type not in leave_balance:
-            leave_balance[leave_type] = {
-                "leave_type": leave_type,
-                "total": 0,
-                "used": 0,
-                "balance": 0
-            }
+    if not balances:
+        return {
+            "success": True,
+            "data": []
+        }
 
-        leave_balance[leave_type]["total"] += (
-            allocation.total_leaves_allocated or 0
-        )
-
-    # Get only submitted and approved leave applications
     applications = frappe.get_list(
         "Leave Application",
         filters={
-            "employee": employee,
+            **filters,
             "status": "Approved",
-            "docstatus": 1
+            "leave_type": ["in", list(balances)]
         },
         fields=[
             "leave_type",
-            "total_leave_days"
-        ]
+            {"SUM": "total_leave_days", "as": "used"}
+        ],
+        group_by="leave_type",
+        order_by="leave_type asc",
+        limit_page_length=0
     )
 
     for application in applications:
-
-        leave_type = application.leave_type
-
-        if leave_type not in leave_balance:
-            leave_balance[leave_type] = {
-                "leave_type": leave_type,
-                "total": 0,
-                "used": 0,
-                "balance": 0
-            }
-
-        leave_balance[leave_type]["used"] += (
-            application.total_leave_days or 0
-        )
-
-    # Calculate balance
-    for item in leave_balance.values():
-
-        item["balance"] = (
-            item["total"] - item["used"]
-        )
+        item = balances[application.leave_type]
+        item["used"] = flt(application.used)
+        item["balance"] = item["total"] - item["used"]
 
     return {
         "success": True,
-        "data": list(leave_balance.values())
+        "data": list(balances.values())
     }
-
-
-
 
 @frappe.whitelist(allow_guest=False)
 def leave():
@@ -3426,113 +3420,6 @@ def policy_details():
         "data": data,
     }
 
-import frappe
-
-import frappe
-
-
-@frappe.whitelist(allow_guest=False)
-def agree_details():
-
-    # Check policy visibility setting
-    value = frappe.db.get_single_value(
-        "Teceze Settings",
-        "is_show_policy"
-    )
-
-    if not value:
-        return {
-            "success": True,
-            "message": "Policy details fetched successfully",
-            "data": []
-        }
-
-    # Get logged-in employee details
-    employee = frappe.db.get_value(
-        "Employee",
-        {"user_id": frappe.session.user},
-        [
-            "name",
-            "gender",
-            "custom_country",
-            "custom_work_location"
-        ],
-        as_dict=True
-    )
-
-    if not employee:
-        frappe.throw("Employee not found")
-
-    # Fetch applicable policies
-    policies = frappe.db.sql("""
-        SELECT
-            p.name AS policy_id,
-            p.title,
-            p.policy_attachments AS attachment,
-            p.country,
-            p.location,
-            p.gender,
-
-            CASE
-                WHEN t.viewed_time IS NOT NULL THEN 1
-                ELSE 0
-            END AS is_view,
-
-            t.name AS tracking_id,
-
-            IFNULL(t.is_agree, 0) AS is_agree,
-            t.viewed_time
-
-        FROM `tabPolicy and agreement` p
-
-        LEFT JOIN `tabEmployee Policy Tracking` t
-            ON t.policy_and_agreement = p.name
-            AND t.employee = %(employee)s
-
-        WHERE
-            p.is_active = 1
-
-            -- Gender: Blank, All, or exact match
-            AND (
-                IFNULL(TRIM(p.gender), '') = ''
-                OR LOWER(TRIM(p.gender)) = 'all'
-                OR LOWER(TRIM(p.gender)) = LOWER(%(gender)s)
-            )
-
-            -- Country: Blank, All, or exact match
-            AND (
-                IFNULL(TRIM(p.country), '') = ''
-                OR LOWER(TRIM(p.country)) = 'all'
-                OR LOWER(TRIM(p.country)) = LOWER(%(country)s)
-            )
-
-            -- Location: Blank, All, or exact match
-            AND (
-                IFNULL(TRIM(p.location), '') = ''
-                OR LOWER(TRIM(p.location)) = 'all'
-                OR LOWER(TRIM(p.location)) = LOWER(%(location)s)
-            )
-
-            -- Exclude already agreed policies
-            AND (
-                t.name IS NULL
-                OR IFNULL(t.is_agree, 0) = 0
-            )
-
-        ORDER BY p.creation DESC
-
-    """, {
-        "employee": employee.name,
-        "gender": employee.gender or "",
-        "country": employee.custom_country or "",
-        "location": employee.custom_work_location or ""
-    }, as_dict=True)
-
-    return {
-        "success": True,
-        "message": "Policy details fetched successfully",
-        "data": policies
-    }
 
 from frappe.utils import getdate, get_last_day
 

@@ -25,6 +25,7 @@ EMPLOYEE_FIELDS = [
 	"custom_first_login_time",
 	"custom_is_time_over",
 	"custom_work_location",
+	"custom_country",
 ]
 
 
@@ -253,6 +254,9 @@ def _location_policies(emp):
 	if filter_by_gender:
 		fields.append(f"{POLICY_GENDER} as policy_gender")
 
+	# NEW: Country on the policy. Empty means every country.
+	fields.append("country as policy_country")
+
 	active = frappe.get_all(
 		POLICY_DOCTYPE,
 		filters={"is_active": 1},
@@ -272,7 +276,11 @@ def _location_policies(emp):
 	for policy in active:
 		if policy.name in agreed:
 			continue
-		if not employee_keys & keys.get(policy.location, set()):
+		# CHANGED: empty Location on the policy = applies to all locations.
+		if policy.location and not (employee_keys & keys.get(policy.location, set())):
+			continue
+		# NEW: empty Country on the policy = applies to all countries.
+		if not _country_matches(policy.policy_country, emp.custom_country):
 			continue
 		if filter_by_gender and not _gender_matches(policy.policy_gender, emp.gender):
 			continue
@@ -316,6 +324,17 @@ def _gender_matches(policy_gender, employee_gender):
 	if not wanted or wanted & ALL_GENDERS:
 		return True
 	return (employee_gender or "").strip().lower() in wanted
+
+
+# NEW
+def _country_matches(policy_country, employee_country):
+	"""Is a policy with this Country meant for an employee of this country.
+
+	Empty means every country."""
+	wanted = (policy_country or "").strip().lower()
+	if not wanted:
+		return True
+	return (employee_country or "").strip().lower() == wanted
 
 
 def _has_field(doctype, fieldname):
