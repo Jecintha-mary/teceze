@@ -3,6 +3,35 @@ from hrms.payroll.doctype.salary_slip.salary_slip import SalarySlip
 from frappe.utils import flt
 from frappe.utils import flt, getdate
 
+import frappe
+
+
+def get_salary_slip_permission_query_conditions(user=None):
+
+    user = user or frappe.session.user
+    roles = set(frappe.get_roles(user))
+
+    # HR and Admin can view all Salary Slips
+    if user == "Administrator" or roles.intersection({
+        "System Manager",
+        "HR Manager"
+    }):
+        return ""
+
+    employee = frappe.db.get_value(
+        "Employee",
+        {"user_id": user},
+        "name"
+    )
+
+    if not employee:
+        return "1=0"
+
+    # Employees can view only their own submitted Salary Slips
+    return f"""
+        `tabSalary Slip`.employee = {frappe.db.escape(employee)}
+        AND `tabSalary Slip`.docstatus = 1
+    """
 class CustomSalarySlip(SalarySlip):
 
     def validate(self):
