@@ -1,26 +1,32 @@
-# apps/teceze/teceze/overrides/opportunity.py
+
+import math
+import re
+
 import frappe
-from frappe.utils import flt
+import requests
+
+from frappe import _
+from frappe.utils import flt, escape_html, getdate, nowdate
+
+from erpnext.crm.doctype.opportunity.opportunity import Opportunity
+from erpnext import get_company_currency
 
 CLOSED_STATUSES = ("Converted", "Lost", "Closed")
-# teceze/teceze/overrides/opportunity.py
-import erpnext.crm.doctype.opportunity.opportunity as opportunity_module
-from erpnext.crm.doctype.opportunity.opportunity import Opportunity
+CLOSED_WORKFLOW_STATES = ("Won", "Lost", "Not Feasible")
 
+PRESALES_STATE = "Presales Assessment"
+PRESALES_MANAGER_ROLE = "Presales Manager"
 
-def _default_exchange_rate(*args, **kwargs):
-    # Never look up a rate; always use 1
-    return 1
+FRANKFURTER_API_URL = "https://api.frankfurter.dev/v2/rate"
 
+EXCHANGE_RATE_CACHE_TTL = 86400
+EXCHANGE_RATE_FALLBACK_TTL = 259200
+EXCHANGE_RATE_MAX_AGE_DAYS = 7
+EXCHANGE_RATE_TIMEOUT = (3, 5)
 
-# opportunity.py did "from erpnext.setup.utils import get_exchange_rate",
-# so replace the name inside that module
-opportunity_module.get_exchange_rate = _default_exchange_rate
-
-
-import frappe
-from erpnext.crm.doctype.opportunity.opportunity import Opportunity
-
+BATCH_SIZE = 200
+MAX_DASHBOARD_RECORDS = 10000
+MAX_DEPARTMENT_LENGTH = 140
 
 STAGE_MAP = {
     "Draft": "Qualified",
@@ -38,109 +44,238 @@ STAGE_MAP = {
 }
 
 
+def normalize_currency(currency):
+
+    if not isinstance(currency, str):
+        frappe.throw(_("Invalid currency."))
+
+    currency = currency.strip().upper()
+
+    if not re.fullmatch(r"[A-Z]{3}", currency):
+        frappe.throw(_("Invalid currency code."))
+
+    return currency
+
+
+def is_valid_exchange_rate(rate):
+
+    try:
+        rate = float(rate)
+        return math.isfinite(rate) and rate > 0
+
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def is_valid_rate_data(data, from_currency, to_currency):
+
+    if not isinstance(data, dict):
+        return False
+
+    if data.get("base") != from_currency:
+        return False
+
+    if data.get("quote") != to_currency:
+        return False
+
+    if not is_valid_exchange_rate(data.get("rate")):
+        return False
+
+    if not data.get("date"):
+        return False
+
+    try:
+        rate_date = getdate(data["date"])
+        current_date = getdate(nowdate())
+
+        age = (current_date - rate_date).days
+
+        return 0 <= age <= EXCHANGE_RATE_MAX_AGE_DAYS
+
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def fetch_frankfurter_rate(from_currency, to_currency):
+
+    from_currency = normalize_currency(from_currency)
+    to_currency = normalize_currency(to_currency)
+
+    url = (
+        f"{FRANKFURTER_API_URL}/"
+        f"{from_currency}/{to_currency}"
+    )
+
+    response = requests.get(
+        url,
+        timeout=EXCHANGE_RATE_TIMEOUT,
+        allow_redirects=False,
+        headers={"Accept": "application/json"},
+    )
+
+    if response.status_code != 200:
+        raise ValueError("Exchange rate provider request failed.")
+
+    data = response.json()
+
+    if not is_valid_rate_data(
+        data,
+        from_currency,
+        to_currency,
+    ):
+        raise ValueError(
+            "Invalid or outdated exchange rate response."
+        )
+
+    return {
+        "base": from_currency,
+        "quote": to_currency,
+        "rate": float(data["rate"]),
+        "date": data["date"],
+    }
+
+
+def get_currency_exchange_rate(from_currency, to_currency):
+    """Return a validated exchange rate using Frankfurter and Redis."""
+
+    from_currency = normalize_currency(from_currency)
+    to_currency = normalize_currency(to_currency)
+
+    if from_currency == to_currency:
+        return 1.0
+
+    cache = frappe.cache()
+
+    cache_key = (
+        f"teceze:frankfurter:rate:"
+        f"{from_currency}:{to_currency}"
+    )
+
+    fallback_key = f"{cache_key}:fallback"
+
+    cached_data = cache.get_value(cache_key)
+
+    if is_valid_rate_data(
+        cached_data,
+        from_currency,
+        to_currency,
+    ):
+        return float(cached_data["rate"])
+
+    try:
+
+        rate_data = fetch_frankfurter_rate(
+            from_currency,
+            to_currency,
+        )
+
+    except (requests.RequestException, ValueError):
+
+        fallback_data = cache.get_value(fallback_key)
+
+        if is_valid_rate_data(
+            fallback_data,
+            from_currency,
+            to_currency,
+        ):
+
+            frappe.logger("currency_exchange").warning(
+                "Using fallback exchange rate for %s/%s",
+                from_currency,
+                to_currency,
+            )
+
+            return float(fallback_data["rate"])
+
+        frappe.throw(
+            _(
+                "Exchange rate unavailable for {0} to {1}. "
+                "Please try again later."
+            ).format(
+                from_currency,
+                to_currency,
+            )
+        )
+
+    cache.set_value(
+        cache_key,
+        rate_data,
+        expires_in_sec=EXCHANGE_RATE_CACHE_TTL,
+    )
+
+    cache.set_value(
+        fallback_key,
+        rate_data,
+        expires_in_sec=EXCHANGE_RATE_FALLBACK_TTL,
+    )
+
+    return float(rate_data["rate"])
+
 
 class CustomOpportunity(Opportunity):
 
-    def after_insert(self):
-        frappe.log_error(f"Opportunity after_insert: {self.name}", "CustomOpportunity") 
-        super().after_insert()
-        self.create_account_from_lead()
-
-    def create_account_from_lead(self):
-        frappe.log_error(f"Creating Account and Contact from Lead for Opportunity: {self.name}", "CustomOpportunity")
-
-        # Only process opportunities created from Lead
-        if self.get("opportunity_from") != "Lead" or not self.get("party_name"):
-            return
-
-        # Get Lead document using Opportunity's party_name
-        lead = frappe.get_doc("Lead", self.party_name)
-
-        company_name = (lead.get("custom_client_company") or "").strip()
-        frappe.log_error(f"Lead: {lead.name} | Company: {company_name}", "CustomOpportunity")
-        if not company_name:
-            return
-
-        # 1. Find or create Account
-        account_name = frappe.db.get_value(
-            "Accounts",
-            {"account_name": company_name},
-            "name"
-        )
-
-        if not account_name:
-            frappe.log_error(f"Creating Account for Lead: {lead.name} | Company: {company_name}", "CustomOpportunity")
-
-            account = frappe.get_doc({
-                "doctype": "Accounts",
-                "account_name": company_name,
-                "type": lead.get("type"),
-                "webiste": lead.get("website"),
-                "account_owner": lead.get("lead_owner"),
-                "industry": lead.get("industry"),
-                "country": lead.get("country"),
-                "region": lead.get("custom_region_name"),
-                
-            })
-
-            account.insert(ignore_permissions=True)
-            account_name = account.name
-
-        # 2. Find existing Contact
-        email = (lead.get("email_id") or "").strip().lower()
-
-        contact_name = None
-
-        if email:
-            contact_name = frappe.db.get_value(
-                "Contacts",
-                {
-                    "email": email,
-                    "parent_account": account_name
-                },
-                "name"
-            )
-
-        # 3. Create Contact if it doesn't exist
-        if not contact_name:
-
-            buying_role_map = {
-                "Decision Maker": "Decission Maker",
-                "Influencer": "Influencer",
-                "Evaluator": "Evaluator",
-                "Gate Keeper": "Gate Keeper"
-            }
-
-            contact = frappe.get_doc({
-                "doctype": "Contacts",
-                "parent_account": account_name,
-                "title": lead.get("lead_name"),
-                "full_name": lead.get("lead_name"),
-                "email": email,
-                "buying_role": buying_role_map.get(
-                    lead.get("custom_lead_qualification")
-                ),
-                "mobile_no": lead.get("mobile_no"),
-                "phone": lead.get("phone"),
-                "is_primary": 1
-            })
-
-            contact.insert(ignore_permissions=True)
-            contact_name = contact.name
-
-        frappe.logger("lead_conversion").info(
-            f"Opportunity: {self.name} | Lead: {lead.name} | "
-            f"Account: {account_name} | Contact: {contact_name}"
-        )
-
     def validate(self):
-        self.conversion_rate = 1
+
+        self.set_currency_conversion_rate()
         self.set_opportunity_stage()
+
         super().validate()
 
+    def after_insert(self):
+
+        super().after_insert()
+
+        self.create_account_from_lead()
+
+    def set_currency_conversion_rate(self):
+
+        if not self.company:
+            frappe.throw(_("Company is required."))
+
+        company_currency = get_company_currency(
+            self.company
+        )
+
+        if not company_currency:
+            frappe.throw(
+                _("Company currency is not configured.")
+            )
+
+        if not self.currency:
+            self.currency = company_currency
+
+        self.conversion_rate = get_currency_exchange_rate(
+            self.currency,
+            company_currency,
+        )
+
+    def create_account_from_lead(self):
+
+        if self.opportunity_from != "Lead":
+            return
+
+        if not self.party_name:
+            return
+
+        lead = frappe.get_doc(
+            "Lead",
+            self.party_name,
+        )
+
+        lead.check_permission("read")
+
+        if not hasattr(lead, "create_account"):
+            frappe.throw(
+                _("Custom Lead controller is not configured.")
+            )
+
+        return lead.create_account()
+
     def set_opportunity_stage(self):
-        frappe.log_error(f"Workflow state: {self.workflow_state}", "CustomOpportunity")
-        stage_name = STAGE_MAP.get(self.workflow_state)
+
+        stage_name = STAGE_MAP.get(
+            self.get("workflow_state")
+        )
 
         if not stage_name:
             return
@@ -149,93 +284,255 @@ class CustomOpportunity(Opportunity):
             "Stages",
             {
                 "stage_name": stage_name,
-                "parent1": "Opportunity"
+                "parent1": "Opportunity",
             },
             ["name", "completion"],
-            as_dict=True
+            as_dict=True,
         )
 
         if not stage:
-            frappe.throw(f"Stage not found: {stage_name}")
+            frappe.throw(
+                _("Stage not found: {0}").format(
+                    stage_name
+                )
+            )
+
+        probability = flt(stage.completion)
+
+        if not math.isfinite(probability) or not 0 <= probability <= 100:
+            frappe.throw(
+                _("Invalid completion percentage for stage {0}.").format(
+                    stage_name
+                )
+            )
 
         self.custom_stages = stage.name
-        self.probability = stage.completion
+        self.probability = probability
 
-@frappe.whitelist()
-def get_department_presales_users(department):
-    employees = frappe.get_all(
-        "Employee",
-        filters={
-            "department": department,
-            "status": "Active",
-            "user_id": ["is", "set"]
-        },
-        fields=["user_id"],
-        limit_page_length=5000
+
+def validate_opportunity_permission(permission_type="read"):
+
+    if not frappe.has_permission(
+        "Opportunity",
+        ptype=permission_type,
+    ):
+        frappe.throw(
+            _("You do not have the required Opportunity permission."),
+            frappe.PermissionError,
+        )
+
+
+def validate_department(department):
+
+    if not isinstance(department, str):
+        frappe.throw(
+            _("Invalid department."),
+            frappe.ValidationError,
+        )
+
+    department = department.strip()
+
+    if not department:
+        frappe.throw(
+            _("Department is required.")
+        )
+
+    if len(department) > MAX_DEPARTMENT_LENGTH:
+        frappe.throw(
+            _("Invalid department length.")
+        )
+
+    department_doc = frappe.get_doc(
+        "Department",
+        department,
     )
 
-    user_ids = list(set(
+    department_doc.check_permission("read")
+
+    return department
+
+
+def get_department_employee_users(
+    department,
+    user_ids=None,
+    enforce_permissions=True,
+):
+
+    if user_ids is not None and not user_ids:
+        return []
+
+    filters = {
+        "department": department,
+        "status": "Active",
+        "user_id": ["is", "set"],
+    }
+
+    if user_ids is not None:
+        filters["user_id"] = ["in", user_ids]
+
+    fetch = (
+        frappe.get_list
+        if enforce_permissions
+        else frappe.get_all
+    )
+
+    employees = fetch(
+        "Employee",
+        filters=filters,
+        fields=["user_id"],
+        order_by="name asc",
+        limit_page_length=5000,
+    )
+
+    employee_user_ids = sorted({
         employee.user_id
         for employee in employees
         if employee.user_id
-    ))
+    })
 
-    if not user_ids:
+    if not employee_user_ids:
         return []
 
-    users = frappe.get_all(
+    return fetch(
         "User",
         filters={
-            "name": ["in", user_ids],
-            "enabled": 1
+            "name": ["in", employee_user_ids],
+            "enabled": 1,
+            "user_type": "System User",
         },
         fields=["name", "full_name"],
-        limit_page_length=5000
+        order_by="full_name asc, name asc",
+        limit_page_length=5000,
     )
-    frappe.log_error(f"Department: {department}, Users: {users}", "get_department_presales_users")
-    return users
+
+
+@frappe.whitelist()
+def get_department_presales_users(department):
+
+    validate_opportunity_permission("read")
+
+    department = validate_department(department)
+
+    return get_department_employee_users(
+        department=department,
+        enforce_permissions=True,
+    )
+
+
+def get_dashboard_rows():
+
+    validate_opportunity_permission("read")
+
+    start = 0
+    processed = 0
+
+    while True:
+
+        rows = frappe.get_list(
+            "Opportunity",
+            fields=[
+                "name",
+                "workflow_state",
+                "status",
+                "opportunity_amount",
+                "base_opportunity_amount",
+                "conversion_rate",
+            ],
+            order_by="name asc",
+            limit_start=start,
+            limit_page_length=BATCH_SIZE,
+        )
+
+        if not rows:
+            break
+
+        processed += len(rows)
+
+        if processed > MAX_DASHBOARD_RECORDS:
+            frappe.throw(
+                _("Dashboard record limit exceeded.")
+            )
+
+        for row in rows:
+            yield row
+
+        if len(rows) < BATCH_SIZE:
+            break
+
+        start += BATCH_SIZE
+
+
+def get_opportunity_value(row):
+
+    base_amount = row.get(
+        "base_opportunity_amount"
+    )
+
+    if base_amount is not None:
+        return flt(base_amount)
+
+    amount = row.get("opportunity_amount")
+    conversion_rate = row.get("conversion_rate")
+
+    if amount is None or conversion_rate is None:
+        return 0.0
+
+    if not is_valid_exchange_rate(conversion_rate):
+        return 0.0
+
+    return flt(amount) * flt(conversion_rate)
+
+
+def is_open_opportunity(row):
+
+    return (
+        row.get("status") not in CLOSED_STATUSES
+        and row.get("workflow_state")
+        not in CLOSED_WORKFLOW_STATES
+    )
 
 
 @frappe.whitelist()
 def get_opportunity_dashboard():
-    """Pipeline value + workflow-state-wise counts and values (respects permissions)."""
-
-    rows = frappe.get_list(
-        "Opportunity",
-        fields=[
-            "workflow_state",
-            "status",
-            "opportunity_amount",
-            "base_opportunity_amount",
-            "conversion_rate",
-        ],
-        limit_page_length=0,
-    )
 
     states = {}
+
+    total = 0
     total_value = 0.0
     pipeline_value = 0.0
     open_count = 0
 
-    for r in rows:
-        key = r.workflow_state or r.status or "Unknown"
+    for row in get_dashboard_rows():
 
-        # company-currency value (falls back to amount x conversion rate)
-        value = flt(r.base_opportunity_amount) or (
-            flt(r.opportunity_amount) * (flt(r.conversion_rate) or 1)
+        state = (
+            row.get("workflow_state")
+            or row.get("status")
+            or "Unknown"
         )
 
-        s = states.setdefault(key, {"count": 0, "value": 0.0})
-        s["count"] += 1
-        s["value"] += value
+        value = get_opportunity_value(row)
+
+        state_data = states.setdefault(
+            state,
+            {
+                "count": 0,
+                "value": 0.0,
+            },
+        )
+
+        state_data["count"] += 1
+        state_data["value"] += value
+
+        total += 1
         total_value += value
 
-        if r.status not in CLOSED_STATUSES:
+        if is_open_opportunity(row):
+
             pipeline_value += value
             open_count += 1
 
     return {
-        "total": len(rows),
+        "total": total,
         "total_value": total_value,
         "pipeline_value": pipeline_value,
         "open_count": open_count,
@@ -243,111 +540,284 @@ def get_opportunity_dashboard():
     }
 
 
+def has_entered_presales_assessment(doc):
 
-import frappe
+    if doc.get("workflow_state") != PRESALES_STATE:
+        return False
 
-def send_presales_assessment_notification(doc, method=None):
-    # Trigger only when workflow state changes
-    if doc.workflow_state != "Presales Assessment":
+    previous_doc = doc.get_doc_before_save()
+
+    if not previous_doc:
+        return bool(doc.flags.in_insert)
+
+    return (
+        previous_doc.get("workflow_state")
+        != PRESALES_STATE
+    )
+
+
+def get_presales_manager_users(department):
+
+    role_users = frappe.get_all(
+        "Has Role",
+        filters={
+            "role": PRESALES_MANAGER_ROLE,
+            "parenttype": "User",
+            "parentfield": "roles",
+        },
+        pluck="parent",
+    )
+
+    if not role_users:
+        return []
+
+    return get_department_employee_users(
+        department=department,
+        user_ids=list(set(role_users)),
+        enforce_permissions=False,
+    )
+
+
+def get_presales_recipients(doc, department):
+
+    users = get_presales_manager_users(
+        department
+    )
+
+    recipients = set()
+
+    for user in users:
+
+        if user.name in ("Guest", "Administrator"):
+            continue
+
+        if not frappe.has_permission(
+            "Opportunity",
+            ptype="read",
+            doc=doc,
+            user=user.name,
+        ):
+            continue
+
+        recipients.add(user.name)
+
+    return sorted(recipients)
+
+
+def get_presales_notification_message(doc):
+
+    opportunity_name = escape_html(
+        doc.name or ""
+    )
+
+    owner = doc.get("opportunity_owner")
+
+    owner_name = (
+        frappe.db.get_value(
+            "User",
+            owner,
+            "full_name",
+        )
+        if owner
+        else ""
+    )
+
+    owner_name = escape_html(
+        owner_name or owner or ""
+    )
+
+    return f"""
+    <div style="
+        font-family: Arial, Helvetica, sans-serif;
+        background-color: #f5f7fa;
+        padding: 30px 15px;
+    ">
+        <div style="
+            max-width: 650px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+        ">
+            <div style="
+                background-color: #12344d;
+                padding: 20px 25px;
+            ">
+                <h2 style="
+                    margin: 0;
+                    color: #ffffff;
+                    font-size: 20px;
+                ">
+                    New Opportunity – Presales Assessment
+                </h2>
+            </div>
+
+            <div style="
+                padding: 25px;
+                color: #334155;
+                font-size: 14px;
+                line-height: 1.6;
+            ">
+                <p>Dear Presales Team,</p>
+
+                <p>
+                    A new opportunity has been submitted
+                    by the Sales team and is ready for
+                    Presales Assessment.
+                </p>
+
+                <div style="
+                    background-color: #eef6f8;
+                    border-left: 4px solid #168aad;
+                    padding: 10px 14px;
+                ">
+                    <strong>Opportunity Details</strong>
+                </div>
+
+                <table style="
+                    width: 100%;
+                    border-collapse: collapse;
+                    font-size: 14px;
+                ">
+                    <tr>
+                        <td style="
+                            padding: 10px;
+                            background: #f8fafc;
+                        ">
+                            <strong>Opportunity ID</strong>
+                        </td>
+
+                        <td style="padding: 10px;">
+                            {opportunity_name}
+                        </td>
+                    </tr>
+                </table>
+
+                <p>
+                    Please review the opportunity details
+                    and proceed with the necessary
+                     assessment.
+                </p>
+
+                <p>
+                    Regards,<br>
+                    <strong>{owner_name}</strong>
+                </p>
+            </div>
+
+            <div style="
+                background: #f8fafc;
+                padding: 12px 25px;
+                text-align: center;
+                font-size: 11px;
+                color: #94a3b8;
+            ">
+                Automated notification from TECEZE Portal.
+                Please do not reply to this email.
+            </div>
+        </div>
+    </div>
+    """
+
+
+def send_presales_assessment_notification(
+    doc,
+    method=None,
+):
+
+    if doc.doctype != "Opportunity":
         return
-    # Fetch employees matching your condition
-   # 1. Get Service Vertical from Opportunity
-    service_vertical = doc.get("custom_service_vertical")
-    frappe.log_error
+
+    if not has_entered_presales_assessment(doc):
+        return
+
+    if doc.flags.get("presales_notification_queued"):
+        return
+
+    service_vertical = doc.get(
+        "custom_service_vertical"
+    )
+
     if not service_vertical:
         return
 
-    # 2. Get Department from Service Vertical master
     department = frappe.db.get_value(
         "Service Vertical",
         service_vertical,
-        "department"
+        "department",
     )
-    frappe.log_error('department: ' + str(department))
 
     if not department:
         return
 
-    # 3. Get users having Presales Manager role
-    presales_users = frappe.get_all(
-        "Has Role",
-        filters={
-            "role": "Presales Manager",
-            "parenttype": "User",
-            "parentfield": "roles"
-        },
-        pluck="parent"
+    recipients = get_presales_recipients(
+        doc,
+        department,
     )
-    frappe.log_error('presales_users: ' + str(presales_users))
-    if not presales_users:
-        return
-
-    # 4. Get active employees matching department and role
-    employees = frappe.get_all(
-        "Employee",
-        filters={
-            "status": "Active",
-            "department": department,
-            "user_id": ["in", presales_users]
-        },
-        fields=["user_id", "employee_name", "department"]
-    )
-    frappe.log_error('employees: ' + str(employees))
-    # 5. Prepare recipients
-    recipients = list({
-        employee.user_id
-        for employee in employees
-        if employee.user_id
-        and frappe.db.get_value("User", employee.user_id, "enabled")
-    })
 
     if not recipients:
         return
 
-    subject = f"New Opportunity – Presales Assessment – {doc.name}"
+    subject = (
+        f"New Opportunity – Presales Assessment – {doc.name}"
+    )
 
-    message = f"""
-    <div style="font-family: Arial, Helvetica, sans-serif; background-color: #f5f7fa; padding: 30px 15px;">
-      <div style="max-width: 650px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
-        <div style="background-color: #12344d; padding: 20px 25px;">
-          <h2 style="margin: 0; color: #ffffff; font-size: 20px;">New Opportunity – Presales Assessment</h2>
-        </div>
-
-        <div style="padding: 25px; color: #334155; font-size: 14px; line-height: 1.6;">
-          <p>Dear Presales Team,</p>
-
-          <p>A new opportunity has been submitted by the Sales team and is ready for Presales Assessment.</p>
-
-          <div style="background-color: #eef6f8; border-left: 4px solid #168aad; padding: 10px 14px;">
-            <strong>Opportunity Details</strong>
-          </div>
-
-          <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-            <tr>
-              <td style="padding: 10px; background: #f8fafc;"><strong>Opportunity ID</strong></td>
-              <td style="padding: 10px;">{frappe.utils.escape_html(doc.name)}</td>
-            </tr>
-          </table>
-
-          <p>Please review the opportunity details and proceed with the necessary presales assessment.</p>
-
-          <p>
-            Regards,<br>
-            <strong>{frappe.utils.escape_html(frappe.db.get_value("User", doc.get("opportunity_owner"), "full_name") or doc.get("opportunity_owner") or "")}</strong>
-          </p>
-        </div>
-
-        <div style="background: #f8fafc; padding: 12px 25px; text-align: center; font-size: 11px; color: #94a3b8;">
-          Automated notification from TECEZE Portal. Please do not reply to this email.
-        </div>
-      </div>
-    </div>
-    """
+    message = get_presales_notification_message(doc)
 
     frappe.sendmail(
         recipients=recipients,
         subject=subject,
         message=message,
         reference_doctype=doc.doctype,
-        reference_name=doc.name
+        reference_name=doc.name,
+        delayed=True,
     )
+
+    doc.flags.presales_notification_queued = True
+
+@frappe.whitelist()
+def get_opportunity_exchange_rate(currency, company):
+
+    validate_opportunity_permission("read")
+
+    if not isinstance(company, str) or not company.strip():
+        frappe.throw(_("Company is required."))
+
+    company_doc = frappe.get_doc("Company", company)
+    company_doc.check_permission("read")
+
+    company_currency = company_doc.default_currency
+
+    return get_currency_exchange_rate(
+        currency,
+        company_currency,
+    )
+# Company Currency
+
+def get_company_currency(company):
+    return frappe.get_cached_value(
+        "Company",
+        company,
+        "default_currency"
+    )
+def set_currency_conversion_rate(self):
+
+    if not self.company:
+        frappe.throw(_("Company is required."))
+
+    company_currency = get_company_currency(self.company)
+
+    if not company_currency:
+        frappe.throw(_("Company currency is not configured."))
+
+    if not self.currency:
+        self.currency = company_currency
+
+    rate = get_currency_exchange_rate(
+        self.currency,
+        company_currency,
+    )
+
+    self.conversion_rate = rate
+    self.custom_exchange_rates = rate

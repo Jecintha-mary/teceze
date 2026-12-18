@@ -1,0 +1,71 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "creation": "2026-12-16 15:16:17.661646",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "institution_name",
+  "field_of_study",
+  "grade",
+  "column_break_hvem",
+  "degree",
+  "start_date",
+  "end_date"
+ ],
+ "fields": [
+  {
+   "fieldname": "institution_name",
+   "fieldtype": "Data",
+   "label": "Institution Name"
+  },
+  {
+   "fieldname": "degree",
+   "fieldtype": "Select",
+   "label": "Degree",
+   "options": "\nPh.D. \u2013 Doctor of Philosophy\nM.Pharm \u2013 Master of Pharmacy\nM.Tech \u2013 Master of Technology\nM.E. \u2013 Master of Engineering\nMCA \u2013 Master of Computer Applications\nMBA \u2013 Master of Business Administration\nM.Com. \u2013 Master of Commerce\nM.Sc. \u2013 Master of Science\nM.A. \u2013 Master of Arts\nB.Ed \u2013 Bachelor of Education\nB.Pharm \u2013 Bachelor of Pharmacy\nB.Arch \u2013 Bachelor of Architecture\nB.Tech \u2013 Bachelor of Technology\nB.E. \u2013 Bachelor of Engineering\nBCA \u2013 Bachelor of Computer Applications\nBBA \u2013 Bachelor of Business Administration\nB.Com. \u2013 Bachelor of Commerce\nB.Sc. \u2013 Bachelor of Science\nB.A. \u2013 Bachelor of Arts\nOthers"
+  },
+  {
+   "fieldname": "field_of_study",
+   "fieldtype": "Select",
+   "label": "Field Of Study",
+   "options": "\nNursing\nPharmacy\nEducation\nLaw\nPsychology\nEnglish\nEconomics\nMarketing\nHuman Resources\nBusiness Administration\nAccounting & Finance\nCommerce\nChemistry\nPhysics\nMathematics\nChemical Engineering\nBiotechnology\nCivil Engineering\nMechanical Engineering\nElectrical & Electronics Engineering\nElectronics & Communication Engineering\nSoftware Engineering\nData Analytics\nData Science\nArtificial Intelligence & Machine Learning\nArtificial Intelligence & Data Science\nInformation Technology\nComputer Science\nOthers"
+  },
+  {
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "label": "Start Date"
+  },
+  {
+   "fieldname": "end_date",
+   "fieldtype": "Date",
+   "label": "End Date"
+  },
+  {
+   "fieldname": "grade",
+   "fieldtype": "Percent",
+   "label": "Percentage"
+  },
+  {
+   "fieldname": "column_break_hvem",
+   "fieldtype": "Column Break"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-16 15:30:36.237692",
+ "modified_by": "Administrator",
+ "module": "Teceze",
+ "name": "Education",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

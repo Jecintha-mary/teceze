@@ -7,7 +7,8 @@
  "engine": "InnoDB",
  "field_order": [
   "section_break_evzn",
-  "vision"
+  "vision",
+  "campaign"
  ],
  "fields": [
   {
@@ -18,12 +19,19 @@
    "fieldname": "vision",
    "fieldtype": "HTML",
    "label": "Vision"
+  },
+  {
+   "fieldname": "campaign",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Campign",
+   "options": "Campaign"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-07 13:56:08.522780",
+ "modified": "2026-12-15 18:17:51.281311",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Bulk Upload",
@@ -44,5 +52,8 @@
  "rows_threshold_for_grid_search": 20,
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "track_changes": 1,
+ "track_seen": 1,
+ "track_views": 1
 }

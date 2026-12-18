@@ -1,6 +1,55 @@
 import frappe
 from datetime import datetime, timedelta
 from html import escape
+
+def get_client_permission_condition(user):
+    mapping = {
+        "ramesh.mohan@teceze.com": ["Infosys", "DWP"],
+        "nishanth.yadav@teceze.com": ["WWT", "Kubus"],
+        "praveenraj.stephen@teceze.com": ["Wipro", "HCL"],
+        "adai.annamalai@teceze.com": ["Security", "Managed Service"]
+    }
+
+    clients = mapping.get(user, [])
+
+    if not clients:
+        return "1=0"
+
+    if user in {
+        "ramesh.mohan@teceze.com",
+        "adai.annamalai@teceze.com"
+    }:
+        excluded_clients = [
+            client
+            for assigned_user, assigned_clients in mapping.items()
+            if assigned_user != user
+            for client in assigned_clients
+        ]
+
+        excluded_sql = ", ".join(
+            frappe.db.escape(c) for c in excluded_clients
+        )
+
+        user_sql = frappe.db.escape(user)
+
+        return f"""
+            EXISTS (
+                SELECT 1
+                FROM `tabService Vertical` sv
+                INNER JOIN `tabEmployee` e
+                    ON e.department = sv.department
+                WHERE sv.name = `tabOpportunity`.`custom_service_vertical`
+                  AND e.user_id = {user_sql}
+                  AND e.status = 'Active'
+            )
+            AND COALESCE(`tabOpportunity`.`custom_client`, '')
+                NOT IN ({excluded_sql})
+        """
+
+    clients_sql = ", ".join(frappe.db.escape(c) for c in clients)
+
+    return f"`tabOpportunity`.`custom_client` IN ({clients_sql})"
+
 def opportunity_query_conditions(user=None, doctype=None):
     user = user or frappe.session.user
     roles = set(frappe.get_roles(user))
@@ -8,7 +57,17 @@ def opportunity_query_conditions(user=None, doctype=None):
     if "System Manager" in roles:
         return ""
 
+    if user in {
+        "ramesh.mohan@teceze.com",
+        "nishanth.yadav@teceze.com",
+        "praveenraj.stephen@teceze.com",
+        "adai.annamalai@teceze.com"
+    }:
+        return get_client_permission_condition(user)
+
+
     user_sql = frappe.db.escape(user)
+
 
     # Presales access
     if roles.intersection({"Presales Manager", "Presales User"}):

@@ -73,7 +73,10 @@ from frappe.utils import (
 
 
 class BulkUpload(Document):
-    pass
+    def autoname(self):
+        from frappe.model.naming import make_autoname
+        self.name = make_autoname("BULK-.YYYY.-.MM.-.DD.-.#####")
+    
 
 
 # ---------------------------------------------------------------------------
@@ -96,12 +99,22 @@ DEFAULT_CONFIG = {
 }
 
 DOCTYPE_CONFIG = {
-    "Lead": {
+     "Marketing Lead": {
         "default_fields": [
-            "first_name", "last_name", "email_id", "mobile_no",
-            "company_name", "source", "industry", "territory",
+            "first_name",
+            "last_name",
+            "email_id",
+            "mobile_no",
+            "company_name",
+            "source",
+            "industry",
+            "territory",
+            "custom_service_vertical",
         ],
-        "duplicate_fields": [["email_id"], ["mobile_no"]],
+        "duplicate_fields": [
+            ["email_id"],
+            ["mobile_no"],
+        ],
         "match_field": "email_id",
         "max_rows": 100000,
     },
@@ -133,7 +146,7 @@ ACTIVE_STATUSES = ("Validating", "Queued", "Processing")
 SUPPORTED_TYPES = {
     "Data", "Small Text", "Text", "Long Text", "Phone", "Autocomplete", "Color",
     "Link", "Select", "Int", "Float", "Currency", "Percent", "Check",
-    "Date", "Datetime", "Time",
+    "Date", "Datetime", "Time","Table MultiSelect"
 }
 SYSTEM_FIELDS = {
     "name", "owner", "creation", "modified", "modified_by", "docstatus",
@@ -141,7 +154,7 @@ SYSTEM_FIELDS = {
 }
 JOB_FIELDS = [
     "name", "owner", "status", "reference_doctype", "operation", "selected_fields",
-    "update_match_field", "uploaded_file", "validation_results", "cancel_requested",
+    "campaign", "update_match_field", "uploaded_file", "validation_results", "cancel_requested",
     "total_records", "valid_records", "invalid_records", "duplicate_records",
     "processed_records", "successful_records", "failed_records", "progress_percent",
 ]
@@ -184,6 +197,20 @@ def _config(doctype):
     if meta.istable or meta.issingle:
         frappe.throw(_("{0} cannot be imported in bulk.").format(doctype))
     return {**DEFAULT_CONFIG, **DOCTYPE_CONFIG[doctype]}
+
+
+def _campaign_required(doctype, operation):
+    return doctype == "Marketing Lead" and operation == INSERT
+
+
+def _validate_campaign(doctype, operation, campaign):
+    if not _campaign_required(doctype, operation):
+        return None
+    if not isinstance(campaign, str) or not campaign.strip():
+        frappe.throw(_("Campaign is mandatory for Marketing Lead."))
+    doc = frappe.get_doc("Campaign", campaign.strip())
+    doc.check_permission("read")
+    return doc.name
 
 
 def _check_operation(operation):
@@ -317,11 +344,11 @@ def _make_spec(df, config):
         else "Data" if df.fieldtype in ("Data", "Small Text", "Text", "Long Text", "Phone", "Autocomplete", "Color")
         else "Other"
     )
-    # "required" = we can enforce it safely (no default, not conditional)
     spec.required = bool(
-        df.reqd and not df.default and not df.depends_on
-        and df.fieldtype != "Check" and df.fieldname != "naming_series"
-        and not (df.fieldtype == "Select" and spec.select_map)
+        df.reqd
+        and not df.default
+        and df.fieldtype != "Check"
+        and df.fieldname != "naming_series"
     )
     return spec
 
@@ -347,6 +374,8 @@ def _specs(doctype, operation):
         if not df.fieldname or df.fieldtype not in SUPPORTED_TYPES:
             continue
         if df.fieldname in SYSTEM_FIELDS or df.fieldname in config["exclude_fields"]:
+            continue
+        if _campaign_required(doctype, operation) and df.fieldname == "campaign":
             continue
         if df.hidden or df.is_virtual or df.fetch_from or cint(df.permlevel) not in levels:
             continue
@@ -668,7 +697,8 @@ class LinkCache:
 # ---------------------------------------------------------------------------
 
 class Validator:
-    def __init__(self, doctype, operation, cols, match_field, config):
+    def __init__(self, doctype, operation, cols, match_field, config, campaign=None):
+        self.campaign = campaign
         self.doctype = doctype
         self.insert = operation == INSERT
         self.cols = cols
@@ -817,6 +847,8 @@ class Validator:
             elif key in self.seen[index]:
                 errors.append((label, "Duplicate (file)", _("This value appears more than once in the file.")))
 
+        if self.campaign:
+            clean["campaign"] = self.campaign
         data = clean
         if not self.insert:
             data = {k: v for k, v in clean.items() if k not in ("name", self.match_field)}
@@ -983,10 +1015,11 @@ def download_template(doctype, operation, selected_fields):
 # ---------------------------------------------------------------------------
 
 @frappe.whitelist(methods=["POST"])
-def create_job(doctype, operation, selected_fields, match_field=None):
+def create_job(doctype, operation, selected_fields, match_field=None, campaign=None):
     config, specs, selected = _validate_selection(
         doctype, operation, selected_fields, match_field, check_match=True
     )
+    campaign = _validate_campaign(doctype, operation, campaign)
     match_field = match_field if operation == UPDATE else ""
 
     upload = frappe.request.files.get("file") if frappe.request else None
@@ -1011,6 +1044,7 @@ def create_job(doctype, operation, selected_fields, match_field=None):
         "operation": operation,
         "selected_fields": _json(selected),
         "update_match_field": match_field,
+        "campaign": campaign,
         "status": "Draft",
     }).insert()
 
@@ -1058,6 +1092,7 @@ def run_validation(operation_name):
         if cint(job.cancel_requested):
             return _finish_cancel(operation_name)
 
+        campaign = _validate_campaign(job.reference_doctype, job.operation, job.campaign)
         config = _config(job.reference_doctype)
         specs = _specs(job.reference_doctype, job.operation)
         selected = _parse_json(job.selected_fields, [])
@@ -1067,7 +1102,7 @@ def run_validation(operation_name):
 
         with _open_table(content, filename) as (headers, rows, estimate):
             cols, ignored = _map_columns(headers, selected_specs)
-            validator = Validator(job.reference_doctype, job.operation, cols, match_field, config)
+            validator = Validator(job.reference_doctype, job.operation, cols, match_field, config, campaign)
 
             batch, scanned, counted = [], 0, 0
             for row_number, values in rows:
@@ -1160,31 +1195,80 @@ def start_import(operation_name):
         operation_name=operation_name,
     )
     return {"status": "Queued"}
-
 def _prepare_import_data(doctype, data, operation):
     data = data.copy()
+    meta = frappe.get_meta(doctype)
 
-    # Preserve Frappe defaults during INSERT.
-    # For UPDATE, preserve explicitly supplied blank values.
-    if operation == INSERT:
-        meta = frappe.get_meta(doctype)
+    for df in meta.fields:
+        fieldname = df.fieldname
 
-        for field in meta.fields:
-            fieldname = field.fieldname
+        if fieldname not in data:
+            continue
 
-            if fieldname not in data:
+        value = data[fieldname]
+
+        if _blank(value):
+            data.pop(fieldname)
+            continue
+
+        if df.fieldtype != "Table MultiSelect":
+            continue
+
+        child_meta = frappe.get_meta(df.options)
+
+        link_fields = [
+            field for field in child_meta.fields
+            if field.fieldtype == "Link"
+        ]
+
+        if len(link_fields) != 1:
+            frappe.throw(
+                _("Invalid Table MultiSelect configuration: {0}")
+                .format(df.label)
+            )
+
+        link_field = link_fields[0]
+
+        if isinstance(value, str):
+            values = value.split(",")
+        elif isinstance(value, list):
+            values = [
+                item.get(link_field.fieldname)
+                if isinstance(item, dict) else item
+                for item in value
+            ]
+        else:
+            frappe.throw(
+                _("Invalid value for {0}").format(df.label)
+            )
+
+        child_rows = []
+        seen = set()
+
+        for item in values:
+            if _blank(item):
                 continue
 
-            value = data[fieldname]
+            item = str(item).strip()
 
-            if value is None or (
-                isinstance(value, str) and not value.strip()
-            ):
-                data.pop(fieldname)
+            if item in seen:
+                continue
+
+            if not frappe.db.exists(link_field.options, item):
+                frappe.throw(
+                    _("{0}: '{1}' does not exist in {2}")
+                    .format(df.label, item, link_field.options)
+                )
+
+            seen.add(item)
+
+            child_rows.append({
+                link_field.fieldname: item
+            })
+
+        data[fieldname] = child_rows
 
     return data
-
-
 def _write_record(doctype, operation, item):
     data = _prepare_import_data(
         doctype, item["d"], operation
@@ -1193,35 +1277,11 @@ def _write_record(doctype, operation, item):
     if operation == INSERT:
         doc = frappe.new_doc(doctype)
         doc.update(data)
-
-        # Temporary diagnostic for Lead
-        if doctype == "Lead":
-            fields = [
-                "type",
-                "custom_lead_stage",
-                "custom_lead_type_",
-                "status",
-                "custom_revenue",
-                "no_of_employees",
-                "custom_service_vertical",
-            ]
-
-            debug_data = {
-                field: doc.get(field)
-                for field in fields
-            }
-
-            frappe.log_error(
-                title="Lead Import Before Insert",
-                message=frappe.as_json(debug_data)
-            )
-
-        doc.insert(ignore_links=True)
+        doc.insert()
 
     else:
         doc = frappe.get_doc(doctype, item["n"])
         doc.update(data)
-        doc.flags.ignore_links = True
         doc.save()
 
 def run_import(operation_name):
@@ -1245,6 +1305,7 @@ def run_import(operation_name):
     frappe.flags.in_import = True
     try:
         frappe.has_permission(job.reference_doctype, _permission_type(job.operation), throw=True)
+        campaign = _validate_campaign(job.reference_doctype, job.operation, job.campaign)
         summary = _parse_json(job.validation_results, {}) or {}
         content, _filename = _read_file(summary.get("staging_file"))
 
@@ -1256,6 +1317,8 @@ def run_import(operation_name):
 
             frappe.db.savepoint("bulk_row")
             try:
+                if campaign and item["d"].get("campaign") != campaign:
+                    frappe.throw(_("Campaign changed after validation. Create a new import job."))
                 _write_record(job.reference_doctype, job.operation, item)
                 frappe.db.release_savepoint("bulk_row")
                 succeeded += 1

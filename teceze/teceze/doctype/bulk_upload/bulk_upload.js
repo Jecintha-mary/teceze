@@ -165,6 +165,10 @@ function bulk_markup() {
                     </div>
                 </div>
 
+                <div id="sf-campaign-wrap" style="display:none;margin-top:14px">
+                    <div id="sf-campaign-control"></div>
+                    <div class="sf-bulk-description">Selected campaign applies to every new Marketing Lead.</div>
+                </div>
                 <div id="sf-match-wrap" style="display:none;margin-top:14px">
                     <label class="sf-bulk-label">Match Existing Records By</label>
                     <select class="sf-bulk-select" id="sf-match-field"></select>
@@ -338,6 +342,7 @@ function bulk_workspace(frm) {
         fields: [],
         selected: [],
         match: "",
+        campaign: "",
         file: null,
         downloaded: false,
         search: "",
@@ -373,9 +378,43 @@ function bulk_workspace(frm) {
         return body.exception || __("Request failed.");
     }
 
+    function campaign_required() {
+        return state.doctype === "Marketing Lead" && state.operation === INSERT;
+    }
+
+    let campaign_control;
+    function render_campaign() {
+        const required = campaign_required();
+        $q("#sf-campaign-wrap").toggle(required);
+        if (!required) {
+            state.campaign = "";
+            if (campaign_control) campaign_control.set_value("");
+            return;
+        }
+        if (!campaign_control) {
+            campaign_control = frappe.ui.form.make_control({
+                parent: $q("#sf-campaign-control"),
+                df: {
+                    fieldname: "campaign",
+                    label: __("Campaign"),
+                    fieldtype: "Link",
+                    options: "Campaign",
+                    reqd: 1,
+                    onchange() {
+                        state.campaign = this.get_value() || "";
+                        render_selected();
+                    }
+                },
+                render_input: true
+            });
+            campaign_control.refresh();
+        }
+    }
+
     async function post_job() {
         const form = new FormData();
         form.append("file", state.file);
+        if (campaign_required()) form.append("campaign", state.campaign);
         form.append("doctype", state.doctype);
         form.append("operation", state.operation);
         form.append("selected_fields", JSON.stringify(state.selected));
@@ -521,7 +560,7 @@ function bulk_workspace(frm) {
         }
         $q("#sf-footer-note").html(note);
 
-        const blocked = !count || missing.length || !match_is_valid();
+        const blocked = !count || missing.length || !match_is_valid() || (campaign_required() && !state.campaign);
         $q("#sf-download").prop("disabled", !!blocked);
         $q("#sf-next-2").prop("disabled", !!blocked || !state.downloaded);
     }
@@ -644,6 +683,10 @@ function bulk_workspace(frm) {
 
     async function submit_job() {
         if (!state.file || state.busy) return;
+        if (campaign_required() && !state.campaign) {
+            frappe.msgprint(__("Please select a Campaign."));
+            return;
+        }
         state.busy = true;
         $q("#sf-validate").prop("disabled", true).text("Uploading…");
 
@@ -876,6 +919,7 @@ function bulk_workspace(frm) {
 
     $app.on("change.bulk", "#sf-doctype", function () {
         state.doctype = this.value;
+        render_campaign();
         state.selected = [];
         state.match = "";
         reset_download();
@@ -884,6 +928,7 @@ function bulk_workspace(frm) {
 
     $app.on("change.bulk", "#sf-operation", function () {
         state.operation = this.value;
+        render_campaign();
         reset_download();
         load_meta(true);
     });
@@ -952,6 +997,10 @@ function bulk_workspace(frm) {
     $app.on("click.bulk", "#sf-download", download_template);
 
     $app.on("click.bulk", "#sf-next-2", function () {
+        if (campaign_required() && !state.campaign) {
+            frappe.msgprint(__("Please select a Campaign."));
+            return;
+        }
         if (!state.downloaded) {
             frappe.msgprint(__("Please download the template first."));
             return;
@@ -1009,6 +1058,7 @@ function bulk_workspace(frm) {
                 doctypes.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join("")
             );
             state.doctype = doctypes[0];
+            render_campaign();
             await load_meta(false);
         } catch (error) {
             // message already shown

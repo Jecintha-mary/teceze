@@ -154,9 +154,9 @@ doc_events = {
     "File": {
 		"before_insert": "teceze.teceze.overrides.file_validation.validate_uploaded_file",
 	},
-    "Job Opening": {
-        "on_update": "teceze.teceze.overrides.job_requisition.update_job_requisition_owner"
-    },
+    # "Job Opening": {
+    #     "on_update": "teceze.teceze.overrides.job_requisition.update_job_requisition_owner"
+    # },
     "Job Requisition": {
         "on_update": "teceze.teceze.overrides.job_requisition.create_job_opening"
     },
@@ -180,6 +180,11 @@ doc_events = {
     "Lead": {
             "validate": ["teceze.teceze.overrides.lead.validate"],
         },
+    "Contract": {
+               "on_update_after_submit": [
+                    "teceze.teceze.overrides.contract.create_sales_order"
+                                         ],
+},
 }
 override_doctype_class = {
     "Shift Request": "teceze.teceze.overrides.shift_request.CustomShiftRequest",
@@ -197,6 +202,9 @@ extend_doctype_class = {
     ],
     "Attendance Request": [
         "teceze.teceze.overrides.attendance_regularization.CustomAttendanceRequest"
+    ],
+     "Sales Order": [
+         "teceze.teceze_crm.overrides.sales_order.SalesOrderDeliveryMixin"
     ]
 	
 }
@@ -296,6 +304,7 @@ permission_query_conditions = {
     "Dispatch Payment Request": "teceze.dispatch_model.doctype.dispatch_payment_request.dispatch_payment_request.get_payment_permission_query",
     "User": "teceze.teceze.overrides.user.get_user_permission_query_conditions",
     "Employee Separation":"teceze.teceze.overrides.employee_separation.get_permission_query_conditions",
+    "Salary Slip": "teceze.teceze.overrides.salary_slip.get_salary_slip_permission_query_conditions",
     }   
 
 

@@ -2,11 +2,7 @@
 // Copyright (c) 2026, Teceze Consultancy Pvt. Ltd. and contributors
 // For license information, please see license.txt
 
-
 frappe.ui.form.on("IT Clearance", {
-
-    // 1. REFRESH - LOCK COMPLETED IT CLEARANCE
-
     refresh(frm) {
 
         if (frm.doc.workflow_state === "Completed") {
@@ -16,9 +12,6 @@ frappe.ui.form.on("IT Clearance", {
 
         }
     },
-
-
-    // 2. VALIDATE IT CLEARANCE CHECKBOXES
 
     validate(frm) {
 

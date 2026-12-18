@@ -1,553 +1,446 @@
-// apps/teceze/teceze/public/js/list_view/lead_list.js
-console.log("TECEZE LEAD LIST JS LOADED");
+// Lead List View
 
-frappe.listview_settings["Lead"] = {
+(() => {
+    const API = "teceze.teceze.overrides.lead.get_lead_dashboard_counts";
 
-    onload(listview) {
-        console.log("Lead List View initialized");
+    const STATUS = {
+        "Lead":           ["blue", "#3b82f6", "user"],
+        "Open":           ["blue", "#0ea5e9", "chat"],
+        "Replied":        ["cyan", "#06b6d4", "chat"],
+        "Interested":     ["green", "#10b981", "star"],
+        "Opportunity":    ["purple", "#8b5cf6", "target"],
+        "Quotation":      ["orange", "#f59e0b", "file"],
+        "Converted":      ["green", "#22c55e", "check"],
+        "Lost Quotation": ["red", "#ef4444", "xcircle"],
+        "Do Not Contact": ["red", "#64748b", "ban"]
+    };
 
-        const page_wrapper = $(listview.page.wrapper);
-        const page_main = $(listview.page.main);
+    const POTENTIAL = [
+        ["Hot", "#ef4444", "alert", "High Priority"],
+        ["Warm", "#f59e0b", "target", "Medium Priority"],
+        ["Cold", "#3b82f6", "user", "Low Priority"]
+    ];
 
-        page_wrapper.addClass("lead-lightning");
-        page_main.addClass("lead-lightning");
+    const FOLLOWUPS = [
+        ["overdue", "Overdue Follow-ups", "#ef4444", "alert"],
+        ["today", "Due Today", "#f59e0b", "calendar"],
+        ["pending", "Pending Follow-ups", "#0ea5e9", "clock"]
+    ];
 
-        console.log(
-            "Lead Lightning:",
-            page_wrapper.hasClass("lead-lightning")
-        );
-    },
+    const ICONS = {
+        layers: '<path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>',
+        user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+        chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+        star: '<polygon points="12 2 15 8 22 9 17 14 18 21 12 18 6 21 7 14 2 9 9 8"/>',
+        target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+        file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/>',
+        check: '<circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/>',
+        xcircle: '<circle cx="12" cy="12" r="10"/><path d="m9 9 6 6m0-6-6 6"/>',
+        ban: '<circle cx="12" cy="12" r="10"/><path d="m5 5 14 14"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+        alert: '<path d="M10 4 2 18a2 2 0 0 0 2 3h16a2 2 0 0 0 2-3L14 4a2 2 0 0 0-4 0zM12 9v4m0 4h.01"/>',
+        calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+        left: '<path d="m15 18-6-6 6-6"/>',
+        right: '<path d="m9 18 6-6-6-6"/>'
+    };
 
-    add_fields: [
-        "title",
-        "status",
-        "custom_region_name",
-        "custom_client_company",
-        "lead_owner"
-    ],
+    const esc = value => frappe.utils.escape_html(String(value ?? ""));
+    const num = value => Math.max(0, Number(value) || 0);
 
-    has_indicator_for_draft: 1,
+    const svg = (name, size = 20) => `
+        <svg width="${size}" height="${size}" viewBox="0 0 24 24"
+             fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+            ${ICONS[name] || ICONS.user}
+        </svg>`;
 
-    // ----------------------------------
-    // STATUS INDICATORS
-    // ----------------------------------
-    get_indicator: function (doc) {
-        const status_config = {
-            "Lead": ["blue", "Lead"],
-            "Open": ["blue", "Open"],
-            "Replied": ["cyan", "Replied"],
-            "Opportunity": ["purple", "Opportunity"],
-            "Quotation": ["orange", "Quotation"],
-            "Lost Quotation": ["red", "Lost Quotation"],
-            "Interested": ["green", "Interested"],
-            "Converted": ["green", "Converted"],
-            "Do Not Contact": ["red", "Do Not Contact"]
-        };
 
-        const status = !doc.docstatus && doc.status === "Lead" ? "Draft" : doc.status;
-        const config = status_config[status] || ["gray", status];
+    // List Settings
 
-        return [__(config[1]), config[0], "status,=," + doc.status];
-    },
+    frappe.listview_settings["Lead"] = {
+        add_fields: [
+            "title", "status", "custom_region_name",
+            "custom_client_company", "lead_owner"
+        ],
 
-    // ----------------------------------
-    // ONLOAD
-    // ----------------------------------
-    onload: function (listview) {
+        has_indicator_for_draft: 1,
 
-        const page_main = listview.page.main;
+        get_indicator(doc) {
+            const status = !doc.docstatus && doc.status === "Lead"
+                ? "Draft" : doc.status;
 
-        if (page_main.find(".ld-dashboard").length) return;
+            return [
+                __(status || "Draft"),
+                STATUS[status]?.[0] || "gray",
+                `status,=,${doc.status}`
+            ];
+        },
 
-        // ======================================================
-        // CONFIG
-        // ======================================================
-        const ICONS = {
-            layers: '<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
-            user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-            chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
-            star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
-            target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
-            file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
-            check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
-            xcircle: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
-            ban: '<circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>',
-            clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
-            alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
-            calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
-            left: '<polyline points="15 18 9 12 15 6"/>',
-            right: '<polyline points="9 18 15 12 9 6"/>'
-        };
+        onload(listview) {
+            $(listview.page.wrapper)
+                .closest(".page-container").addClass("lead-lightning");
 
-        const STATUS_META = {
-            "Lead":           { color: "#3b82f6", icon: "user" },
-            "Open":           { color: "#0ea5e9", icon: "chat" },
-            "Replied":        { color: "#06b6d4", icon: "chat" },
-            "Interested":     { color: "#10b981", icon: "star" },
-            "Opportunity":    { color: "#8b5cf6", icon: "target" },
-            "Quotation":      { color: "#f59e0b", icon: "file" },
-            "Converted":      { color: "#22c55e", icon: "check" },
-            "Lost Quotation": { color: "#ef4444", icon: "xcircle" },
-            "Do Not Contact": { color: "#64748b", icon: "ban" }
-        };
+            add_styles();
+            init_dashboard(listview);
+        }
+    };
 
-        const STATUS_ORDER = Object.keys(STATUS_META);
 
-        // ======================================================
-        // CSS
-        // ======================================================
-        if (!document.getElementById("ld-dashboard-styles")) {
-            const style = document.createElement("style");
-            style.id = "ld-dashboard-styles";
-            style.textContent = `
-                .ld-dashboard { margin:14px 11px 22px}
+    // Dashboard CSS
 
-                /* ---------- header ---------- */
-                .ld-header {
-                    display: flex; align-items: flex-end;
-                    justify-content: space-between; margin-bottom: 12px;
+    function add_styles() {
+        if (document.getElementById("ld-dashboard-styles")) return;
+
+        $("<style>", {
+            id: "ld-dashboard-styles",
+            text: `
+                .ld-dashboard { margin:14px 11px 22px; min-width:0; }
+
+                .ld-dashboard .ld-header {
+                    display:flex; align-items:flex-end;
+                    justify-content:space-between; gap:12px;
+                    margin-bottom:12px; flex-wrap:wrap;
                 }
-                .ld-header h4 {
-                    font-size: 17px; font-weight: 700; margin: 0 0 3px;
-                    color: var(--heading-color); letter-spacing: -0.01em;
+
+                .ld-dashboard h4 {
+                    font-size:17px; font-weight:700;
+                    margin:0 0 3px; color:var(--heading-color);
                 }
-                .ld-header p { font-size: 12px; color: var(--text-muted); margin: 0; }
-                .ld-actions { display: flex; align-items: center; gap: 8px; }
+
+                .ld-dashboard p {
+                    font-size:12px; color:var(--text-muted); margin:0;
+                }
+
+                .ld-actions { display:flex; align-items:center; gap:8px; }
+
                 .ld-clear {
-                    font-size: 12px; font-weight: 600; color: var(--primary);
-                    cursor: pointer; display: none; margin-right: 4px;
+                    font-size:12px; font-weight:600;
+                    color:var(--primary); cursor:pointer; display:none;
                 }
-                .ld-clear:hover { text-decoration: underline; }
 
                 .ld-nav {
-                    width: 28px; height: 28px; border-radius: 9px; cursor: pointer;
-                    display: grid; place-items: center;
-                    background: var(--card-bg); color: var(--text-muted);
-                    border: 1px solid var(--border-color);
-                    transition: all .2s ease;
-                }
-                .ld-nav:hover { color: var(--primary); border-color: var(--primary); }
-                .ld-nav svg {
-                    width: 14px; height: 14px; fill: none; stroke: currentColor;
-                    stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+                    width:28px; height:28px; padding:0; border-radius:9px;
+                    display:grid; place-items:center; cursor:pointer;
+                    background:var(--card-bg); color:var(--text-muted);
+                    border:1px solid var(--border-color);
                 }
 
-                /* ---------- single row, horizontal scroll ---------- */
+                .ld-nav:hover { color:var(--primary); }
+
+                .ld-dashboard .ld-nav svg {
+                    width:14px; height:14px; fill:none; stroke:currentColor;
+                }
+
                 .ld-grid {
-                    display: flex; flex-wrap: nowrap; gap: 12px;
-                    overflow-x: auto; overflow-y: hidden;
-                    padding: 8px 4px 16px;
-                    scroll-snap-type: x proximity;
-                    scroll-behavior: smooth;
-                    scrollbar-width: thin;
-                    -webkit-overflow-scrolling: touch;
-                }
-                .ld-grid::-webkit-scrollbar { height: 6px; }
-                .ld-grid::-webkit-scrollbar-thumb {
-                    background: var(--border-color); border-radius: 999px;
+                    display:flex; gap:12px; overflow-x:auto; overflow-y:hidden;
+                    padding:8px 4px 16px; min-width:0; max-width:100%;
+                    scroll-snap-type:x proximity; scroll-behavior:smooth;
+                    scrollbar-width:thin; -webkit-overflow-scrolling:touch;
                 }
 
-                /* ---------- card (wide rectangle) ---------- */
                 .ld-card {
-                    --c: #3b82f6;
-                    flex: 0 0 270px; min-height: 88px;
-                    display: grid;
-                    grid-template-columns: 42px minmax(0, 1fr);
-                    column-gap: 14px; row-gap: 0;
-                    align-items: center;
-                    position: relative; overflow: hidden; isolation: isolate;
-                    border-radius: 12px; padding: 14px 16px 14px 20px;
-
-                    border: 1px solid color-mix(in srgb, var(--c) 24%, var(--border-color));
-                    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
-                    transition: transform .25s cubic-bezier(.2,.8,.2,1),
-                                box-shadow .25s ease, border-color .25s ease;
-                    animation: ld-rise .45s cubic-bezier(.2,.8,.2,1) both;
-                    cursor: pointer; scroll-snap-align: start;
+                    --c:#3b82f6;
+                    flex:0 0 270px; min-height:88px; min-width:0;
+                    display:grid; grid-template-columns:42px minmax(0,1fr);
+                    column-gap:14px; align-items:center;
+                    position:relative; overflow:hidden; box-sizing:border-box;
+                    padding:14px 16px 14px 20px; border-radius:12px;
+                    background:var(--card-bg,var(--fg-color,#fff));
+                    border:1px solid color-mix(in srgb,var(--c) 24%,var(--border-color));
+                    box-shadow:0 1px 2px rgba(15,23,42,.04);
+                    cursor:pointer; scroll-snap-align:start;
+                    transition:transform .25s,box-shadow .25s,border-color .25s;
+                    animation:ld-rise .45s ease both;
                 }
 
                 .ld-card::before {
-                    content: ""; position: absolute; inset: 0 auto 0 0; width: 4px;
-                    background: linear-gradient(180deg, var(--c),
-                        color-mix(in srgb, var(--c) 35%, transparent));
-                }
-
-                .ld-card::after {
-                    content: ""; position: absolute; z-index: -1;
-                    width: 120px; height: 120px; right: -40px; top: -50px;
+                    content:""; position:absolute; inset:0 auto 0 0;
+                    width:4px; background:var(--c);
                 }
 
                 .ld-card:hover {
-                    transform: translateY(-2px);
-                    border-color: var(--c);
-                    box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--c) 45%, transparent);
+                    transform:translateY(-2px); border-color:var(--c);
+                    box-shadow:0 10px 22px -10px color-mix(in srgb,var(--c) 45%,transparent);
                 }
-
-                .ld-card:hover::after { transform: scale(1.3); opacity: 1; }
 
                 .ld-card.active {
-                    border-color: var(--c);
-                    box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent),
-                                0 10px 22px -10px color-mix(in srgb, var(--c) 50%, transparent);
+                    border-color:var(--c);
+                    box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 35%,transparent);
                 }
 
-                .ld-top { display: contents; }
+                .ld-top { display:contents; }
 
                 .ld-icon {
-                    grid-column: 1; grid-row: 1 / span 4; align-self: center;
-                    width: 42px; height: 42px; border-radius: 12px;
-                    display: grid; place-items: center;
-                    background: color-mix(in srgb, var(--c) 16%, transparent);
-                    color: var(--c);
+                    grid-column:1; grid-row:1/span 4;
+                    width:42px; height:42px; border-radius:12px;
+                    display:grid; place-items:center; color:var(--c);
+                    background:color-mix(in srgb,var(--c) 16%,transparent);
                 }
 
-                .ld-icon svg {
-                    width: 20px; height: 20px; fill: none; stroke: currentColor;
-                    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+                .ld-dashboard .ld-icon svg {
+                    width:20px; height:20px; max-width:20px;
+                    max-height:20px; fill:none; stroke:currentColor;
                 }
 
                 .ld-label {
-                    grid-column: 2; grid-row: 1;
-                    font-size: 10.5px; font-weight: 600; text-transform: uppercase;
-                    letter-spacing: .06em; color: var(--text-muted);
-                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                    grid-column:2; grid-row:1;
+                    font-size:10.5px; font-weight:600;
+                    text-transform:uppercase; letter-spacing:.06em;
+                    color:var(--text-muted); white-space:nowrap;
+                    overflow:hidden; text-overflow:ellipsis;
                 }
 
                 .ld-count {
-                    grid-column: 2; grid-row: 2; justify-self: start;
-                    font-size: 24px; line-height: 1.1; font-weight: 800;
-                    margin: 4px 0 2px; color: var(--heading-color);
-                    font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+                    grid-column:2; grid-row:2; justify-self:start;
+                    font-size:24px; font-weight:800; line-height:1.1;
+                    margin:4px 0 2px; color:var(--heading-color);
+                    font-variant-numeric:tabular-nums;
                 }
 
                 .ld-tag {
-                    grid-column: 2; grid-row: 2; justify-self: end; align-self: center;
-                    font-size: 8px; font-weight: 700; letter-spacing: .08em;
-                    text-transform: uppercase; padding: 2px 6px; border-radius: 999px;
-                    color: var(--c);
-                    background: color-mix(in srgb, var(--c) 14%, transparent);
+                    grid-column:2; grid-row:2; justify-self:end;
+                    font-size:8px; font-weight:700; text-transform:uppercase;
+                    padding:2px 6px; border-radius:999px; color:var(--c);
+                    background:color-mix(in srgb,var(--c) 14%,transparent);
                 }
 
                 .ld-bar {
-                    grid-column: 2; grid-row: 3;
-                    height: 4px; border-radius: 999px; margin-top: 6px; overflow: hidden;
-                    background: color-mix(in srgb, var(--c) 14%, transparent);
+                    grid-column:2; grid-row:3; height:4px;
+                    border-radius:999px; margin-top:6px; overflow:hidden;
+                    background:color-mix(in srgb,var(--c) 14%,transparent);
                 }
 
-                .ld-bar > span {
-                    display: block; height: 100%; border-radius: 999px; width: 0;
-                    background: linear-gradient(90deg, var(--c),
-                        color-mix(in srgb, var(--c) 60%, #fff));
-                    transition: width .9s cubic-bezier(.2,.8,.2,1);
+                .ld-bar span {
+                    display:block; height:100%; width:0;
+                    border-radius:999px; background:var(--c);
+                    transition:width .9s ease;
                 }
 
                 .ld-foot {
-                    grid-column: 2; grid-row: 4;
-                    font-size: 10px; color: var(--text-muted); margin-top: 4px;
-                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                    grid-column:2; grid-row:4; font-size:10px;
+                    color:var(--text-muted); margin-top:4px;
+                    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
                 }
 
-                .ld-card.ld-urgent .ld-icon { animation: ld-pulse 1.8s infinite; }
+                .ld-urgent .ld-icon { animation:ld-pulse 1.8s infinite; }
+                .ld-loading .ld-grid { opacity:.5; pointer-events:none; }
+                .ld-error { font-size:12px; color:var(--text-muted); }
+                .ld-error:empty { display:none; }
 
                 @keyframes ld-rise {
-                    from { opacity: 0; transform: translateY(10px); }
-                    to { opacity: 1; transform: none; }
+                    from { opacity:0; transform:translateY(10px); }
+                    to { opacity:1; transform:none; }
                 }
 
                 @keyframes ld-pulse {
-                    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 45%, transparent); }
-                    70% { box-shadow: 0 0 0 9px transparent; }
-                    100% { box-shadow: 0 0 0 0 transparent; }
+                    0% { box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 45%,transparent); }
+                    100% { box-shadow:0 0 0 9px transparent; }
                 }
 
-                .ld-loading { opacity: .5; pointer-events: none; }
-                .ld-error { color: var(--text-muted); font-size: 12px; margin-top: 4px; }
-            `;
-            document.head.appendChild(style);
+                @media(max-width:768px) {
+                    .ld-dashboard { margin:10px 6px 16px; }
+                    .ld-card { flex-basis:240px; padding:12px 14px; column-gap:10px; }
+                    .ld-count { font-size:22px; }
+                }
+
+                @media(prefers-reduced-motion:reduce) {
+                    .ld-card,.ld-icon { animation:none!important; transition:none; }
+                    .ld-grid { scroll-behavior:auto; }
+                }
+            `
+        }).appendTo("head");
+    }
+
+
+    // Dashboard Cards
+
+    function get_cards(data) {
+        const total = num(data.total);
+        const statuses = data.statuses || {};
+        const potential = data.lead_potential || {};
+        const followups = data.followups || {};
+
+        const cards = [{
+            type: "all", key: "ALL", label: "Total Leads",
+            count: total, color: "#6366f1", icon: "layers",
+            pct: total ? 100 : 0
+        }];
+
+        POTENTIAL.forEach(([key, color, icon, tag]) => {
+            cards.push({
+                type: "potential", key, label: `${key} Leads`,
+                count: num(potential[key]), color, icon, tag
+            });
+        });
+
+        FOLLOWUPS.forEach(([key, label, color, icon]) => {
+            const count = (followups[key] || []).length;
+            if (!count) return;
+
+            cards.push({
+                type: "followup", key, label, count, color, icon,
+                urgent: key === "overdue", tag: "Follow-up"
+            });
+        });
+
+        [...new Set([...Object.keys(STATUS), ...Object.keys(statuses)])]
+            .forEach(key => {
+                const count = num(statuses[key]);
+                if (!count) return;
+
+                const [, color, icon] = STATUS[key] || ["gray", "#64748b", "user"];
+
+                cards.push({
+                    type: "status", key, label: key, count, color, icon,
+                    pct: total ? Math.round(count / total * 100) : 0
+                });
+            });
+
+        return cards;
+    }
+
+
+    // Card Template
+
+    function card_html(c, i) {
+        return `
+            <div class="ld-card ${c.urgent ? "ld-urgent" : ""}"
+                 data-type="${esc(c.type)}" data-key="${esc(c.key)}"
+                 style="--c:${c.color};animation-delay:${i * 45}ms">
+
+                <div class="ld-top">
+                    <div class="ld-icon">${svg(c.icon)}</div>
+                    ${c.tag ? `<span class="ld-tag">${esc(__(c.tag))}</span>` : ""}
+                </div>
+
+                <div class="ld-count" data-to="${c.count}">0</div>
+                <div class="ld-label">${esc(__(c.label))}</div>
+
+                ${c.pct !== undefined
+                    ? `<div class="ld-bar"><span data-w="${c.pct}"></span></div>
+                       <div class="ld-foot">${c.pct}% ${__("of total")}</div>`
+                    : `<div class="ld-foot">${__("Needs your attention")}</div>`}
+            </div>`;
+    }
+
+
+    // Count Animation
+
+    function animate_count(el, target) {
+        if (window.matchMedia("(prefers-reduced-motion:reduce)").matches) {
+            el.textContent = target.toLocaleString();
+            return;
         }
 
-        // ======================================================
-        // SKELETON
-        // ======================================================
-        const svg = name => `<svg viewBox="0 0 24 24">${ICONS[name]}</svg>`;
+        const start = performance.now();
+
+        function frame(now) {
+            if (!el.isConnected) return;
+
+            const p = Math.min((now - start) / 700, 1);
+            el.textContent = Math.round(
+                target * (1 - Math.pow(1 - p, 3))
+            ).toLocaleString();
+
+            if (p < 1) requestAnimationFrame(frame);
+        }
+
+        requestAnimationFrame(frame);
+    }
+
+
+    // Dashboard
+
+    function init_dashboard(listview) {
+        const main = $(listview.page.main);
+        if (main.find(".ld-dashboard").length) return;
 
         const dashboard = $(`
             <div class="ld-dashboard">
-                <div class="ld-header">
-                    <div>
-                        <h4>${__("Lead Overview")}</h4>
-                        <p>${__("Monitor and track your lead pipeline")}</p>
-                    </div>
-                    <div class="ld-actions">
-                        <a class="ld-clear">${__("Clear filter")}</a>
-                        <div class="ld-nav ld-prev">${svg("left")}</div>
-                        <div class="ld-nav ld-next">${svg("right")}</div>
-                    </div>
-                </div>
+                
                 <div class="ld-grid"></div>
+                <div class="ld-error"></div>
             </div>
-        `);
-
-        page_main.prepend(dashboard);
+        `).prependTo(main);
 
         const grid = dashboard.find(".ld-grid");
-        let followup_leads = {};
+        const error = dashboard.find(".ld-error");
 
-        dashboard.on("click", ".ld-prev", () =>
-            grid[0].scrollBy({ left: -340, behavior: "smooth" })
-        );
+        let followups = {}, active = null, loading = false;
 
-        dashboard.on("click", ".ld-next", () =>
-            grid[0].scrollBy({ left: 340, behavior: "smooth" })
-        );
+        function highlight() {
+            grid.find(".ld-card").removeClass("active").filter(function () {
+                return active && $(this).attr("data-type") === active.type
+                    && $(this).attr("data-key") === active.key;
+            }).addClass("active");
 
-        // ======================================================
-        // HELPERS
-        // ======================================================
-        function animate_count(el, to) {
-            const duration = 700;
-            const start = performance.now();
-
-            function frame(now) {
-                const p = Math.min((now - start) / duration, 1);
-                const eased = 1 - Math.pow(1 - p, 3);
-
-                el.textContent = Math.round(to * eased).toLocaleString();
-
-                if (p < 1) requestAnimationFrame(frame);
-            }
-
-            requestAnimationFrame(frame);
+            dashboard.find(".ld-clear").toggle(!!active);
         }
 
-        function card_html(c, i) {
-            return `
-                <div class="ld-card ${c.urgent ? "ld-urgent" : ""}"
-                     data-type="${c.type}"
-                     data-key="${frappe.utils.escape_html(c.key)}"
-                     style="--c:${c.color}; animation-delay:${i * 45}ms">
+        // Load Dashboard
 
-                    <div class="ld-top">
-                        <div class="ld-icon">${svg(c.icon)}</div>
-                        ${c.tag ? `<span class="ld-tag">${c.tag}</span>` : ""}
-                    </div>
-
-                    <div class="ld-count" data-to="${c.count}">0</div>
-
-                    <div class="ld-label">
-                        ${frappe.utils.escape_html(__(c.label))}
-                    </div>
-
-                    ${c.pct !== undefined
-                        ? `<div class="ld-bar">
-                               <span data-w="${c.pct}"></span>
-                           </div>
-                           <div class="ld-foot">
-                               ${c.pct}% ${__("of total")}
-                           </div>`
-                        : `<div class="ld-foot">
-                               ${__("Needs your attention")}
-                           </div>`}
-                </div>`;
-        }
-
-        // ======================================================
-        // RENDER
-        // ======================================================
-        function render(data) {
-            const total = data.total || 0;
-            const statuses = data.statuses || {};
-            const fu = data.followups || {};
-            followup_leads = fu;
-
-            // Added: Lead Potential counts
-            const potential = data.lead_potential || {};
-
-            const cards = [];
-
-            if (total > 0) {
-                cards.push({
-                    type: "all",
-                    key: "ALL",
-                    label: "Total Leads",
-                    count: total,
-                    color: "#6366f1",
-                    icon: "layers",
-                    pct: 100
-                });
-            }
-
-            // Added: Lead Potential Cards
-            [
-                {
-                    key: "Hot",
-                    label: "Hot Leads",
-                    color: "#ef4444",
-                    icon: "alert",
-                    tag: "High Priority"
-                },
-                {
-                    key: "Warm",
-                    label: "Warm Leads",
-                    color: "#f59e0b",
-                    icon: "target",
-                    tag: "Medium Priority"
-                },
-                {
-                    key: "Cold",
-                    label: "Cold Leads",
-                    color: "#3b82f6",
-                    icon: "user",
-                    tag: "Low Priority"
-                }
-            ].forEach(item => {
-                cards.push({
-                    type: "potential",
-                    key: item.key,
-                    label: item.label,
-                    count: Number(potential[item.key] || 0),
-                    color: item.color,
-                    icon: item.icon,
-                    tag: item.tag
-                });
-            });
-
-            const fu_cards = [
-                {
-                    k: "overdue",
-                    label: "Overdue Follow-ups",
-                    color: "#ef4444",
-                    icon: "alert",
-                    urgent: true
-                },
-                {
-                    k: "today",
-                    label: "Due Today",
-                    color: "#f59e0b",
-                    icon: "calendar"
-                },
-                {
-                    k: "pending",
-                    label: "Pending Follow-ups",
-                    color: "#0ea5e9",
-                    icon: "clock"
-                }
-            ];
-
-            fu_cards.forEach(f => {
-                const n = (fu[f.k] || []).length;
-
-                if (n > 0) {
-                    cards.push({
-                        type: "followup",
-                        key: f.k,
-                        label: f.label,
-                        count: n,
-                        color: f.color,
-                        icon: f.icon,
-                        urgent: f.urgent,
-                        tag: __("Follow-up")
-                    });
-                }
-            });
-
-            // Known statuses in pipeline order, then any unknown ones
-            const keys = STATUS_ORDER.filter(s => statuses[s] > 0)
-                .concat(
-                    Object.keys(statuses).filter(
-                        s => !STATUS_ORDER.includes(s) && statuses[s] > 0
-                    )
-                );
-
-            keys.forEach(s => {
-                const meta = STATUS_META[s] || {
-                    color: "#64748b",
-                    icon: "user"
-                };
-
-                cards.push({
-                    type: "status",
-                    key: s,
-                    label: s,
-                    count: statuses[s],
-                    color: meta.color,
-                    icon: meta.icon,
-                    pct: total
-                        ? Math.round((statuses[s] / total) * 100)
-                        : 0
-                });
-            });
-
-            grid.html(cards.map(card_html).join(""));
-
-            grid.find(".ld-count").each(function () {
-                animate_count(
-                    this,
-                    parseInt($(this).attr("data-to"), 10)
-                );
-            });
-
-            requestAnimationFrame(() => {
-                grid.find(".ld-bar > span").each(function () {
-                    $(this).css(
-                        "width",
-                        $(this).attr("data-w") + "%"
-                    );
-                });
-            });
-        }
-
-        // ======================================================
-        // LOAD DATA
-        // ======================================================
         function load_dashboard() {
+            if (loading) return;
+
+            loading = true;
             dashboard.addClass("ld-loading");
-            dashboard.find(".ld-error").text("");
+            error.empty();
+
+            const finish = () => {
+                loading = false;
+                dashboard.removeClass("ld-loading");
+            };
 
             frappe.call({
-                method: "teceze.teceze.overrides.lead.get_lead_dashboard_counts",
+                method: API,
 
-                callback: function (r) {
-                    dashboard.removeClass("ld-loading");
+                callback(r) {
+                    try {
+                        if (!r.message) {
+                            error.text(__("Unable to load Lead dashboard."));
+                            return;
+                        }
 
-                    if (!r.message) {
-                        dashboard.find(".ld-error").text(
-                            __("Unable to load Lead dashboard.")
-                        );
-                        return;
+                        followups = r.message.followups || {};
+                        grid.html(get_cards(r.message).map(card_html).join(""));
+
+                        grid.find(".ld-count").each(function () {
+                            animate_count(this, num($(this).attr("data-to")));
+                        });
+
+                        requestAnimationFrame(() => {
+                            grid.find(".ld-bar span").each(function () {
+                                $(this).css("width", $(this).attr("data-w") + "%");
+                            });
+                        });
+
+                        highlight();
+                    } finally {
+                        finish();
                     }
-
-                    render(r.message);
                 },
 
-                error: function () {
-                    dashboard.removeClass("ld-loading");
+                error() {
+                    finish();
+                    error.text(__("Failed to load Lead dashboard counts."));
+                },
 
-                    dashboard.find(".ld-error").text(
-                        __("Failed to load Lead dashboard counts.")
-                    );
-                }
+                always: finish
             });
         }
 
-        load_dashboard();
+        // Dashboard Filters
 
-        // ======================================================
-        // FILTERING
-        // ======================================================
         function reset_filters() {
-            listview.filter_area.remove("status");
-            listview.filter_area.remove("name");
-
-            // Added: Clear Lead Potential filter
-            listview.filter_area.remove("custom_lead_potential");
+            ["status", "name", "custom_lead_potential"].forEach(field => {
+                listview.filter_area.remove(field);
+            });
         }
 
         function clear_all() {
-            grid.find(".ld-card").removeClass("active");
-            dashboard.find(".ld-clear").hide();
-
+            active = null;
             reset_filters();
+            highlight();
             listview.refresh();
         }
 
@@ -558,44 +451,36 @@ frappe.listview_settings["Lead"] = {
             const type = card.attr("data-type");
             const key = card.attr("data-key");
 
-            // Click the active card again to clear
-            if (card.hasClass("active")) {
-                return clear_all();
-            }
+            if (card.hasClass("active")) return clear_all();
 
-            grid.find(".ld-card").removeClass("active");
-            card.addClass("active");
-            dashboard.find(".ld-clear").show();
-
+            active = { type, key };
             reset_filters();
+            highlight();
 
             if (type === "status") {
-                listview.filter_area.add([
-                    ["Lead", "status", "=", key]
-                ]);
-
+                listview.filter_area.add([["Lead", "status", "=", key]]);
             } else if (type === "potential") {
-
-                // Added: Filter by Lead Potential
-                listview.filter_area.add([
-                    ["Lead", "custom_lead_potential", "=", key]
-                ]);
-
+                listview.filter_area.add([["Lead", "custom_lead_potential", "=", key]]);
             } else if (type === "followup") {
-                const names = followup_leads[key] || [];
+                const names = followups[key] || [];
+                if (!names.length) return clear_all();
 
-                listview.filter_area.add([
-                    ["Lead", "name", "in", names.join(",")]
-                ]);
-
+                listview.filter_area.add([["Lead", "name", "in", names.join(",")]]);
             } else {
                 listview.refresh();
             }
         });
 
-        listview.page.add_inner_button(
-            __("Refresh Dashboard"),
-            load_dashboard
-        );
+        // Navigation and Refresh
+
+        dashboard.on("click", ".ld-prev, .ld-next", function () {
+            grid[0].scrollBy({
+                left: $(this).hasClass("ld-prev") ? -340 : 340,
+                behavior: "smooth"
+            });
+        });
+
+        listview.page.add_inner_button(__("Refresh Dashboard"), load_dashboard);
+        load_dashboard();
     }
-};
+})();

@@ -1,212 +1,408 @@
 
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, get_datetime, now_datetime
-from frappe.utils.jinja import render_template
-from frappe.utils import escape_html
+from frappe.utils import add_to_date, get_datetime, now_datetime, cint
 
 
-PARENT_DOCTYPE = "Opportunity"
+# Configuration
+
 CHILD_DOCTYPE = "Clarification Log"
-TABLE_FIELD = "custom_clarifications"
-
-RAISER_ROLE = "Clarification Raiser"
-RESPONDER_ROLE = "Responder"
 
 WAITING = "Waiting"
 ANSWERED = "Answered"
 SLA_BREACH = "SLA Breach"
-SLA_HOURS = 2
 
-CHILD_FIELDS = (
+MAX_MESSAGE_LENGTH = 10000
+
+CLARIFICATION_CONFIG = {
+    "Opportunity": {
+        "table_field": "custom_clarifications",
+        "raiser_roles": ("Clarification Raiser",),
+        "responder_roles": ("Responder",),
+        "workflow_states": ("Clarification Needed",),
+        "sla_hours": 2,
+    },
+}
+# CLARIFICATION_CONFIG = {
+#     "Opportunity": {
+#         "table_field": "custom_clarifications",
+#         "raiser_roles": ("Clarification Raiser",),
+#         "responder_roles": ("Responder",),
+#         "workflow_states": ("Clarification Needed",),
+#         "sla_hours": 2,
+#     },
+#     "Quotation": {
+#         "table_field": "custom_clarifications",
+#         "raiser_roles": ("Presales User",),
+#         "responder_roles": ("Sales User",),
+#         "workflow_states": ("Clarification Needed",),
+#         "sla_hours": 4,
+#     },
+#     "Contract": {
+#         "table_field": "custom_clarifications",
+#         "raiser_roles": ("Legal User",),
+#         "responder_roles": ("Sales Manager",),
+#         "workflow_states": ("Clarification Needed",),
+#         "sla_hours": 24,
+#     },
+#     "Sales Order": {
+#         "table_field": "custom_clarifications",
+#         "raiser_roles": ("Sales User",),
+#         "responder_roles": ("Accounts User",),
+#         "workflow_states": ("Clarification Needed",),
+#         "sla_hours": 8,
+#     },
+# }
+PROTECTED_FIELDS = (
     "message",
     "is_clarification",
     "parent_clarification",
     "status",
+    "owner",
+    "creation",
 )
 
 
-def require_role(role):
-    if role not in frappe.get_roles(frappe.session.user):
+# Common Helpers
+
+def get_config(doctype):
+    if not isinstance(doctype, str):
+        frappe.throw(_("Invalid document type."))
+
+    config = CLARIFICATION_CONFIG.get(doctype)
+
+    if not config:
+        frappe.throw(
+            _("Clarifications are not enabled for this document type."),
+            frappe.PermissionError,
+        )
+
+    return config
+
+
+def require_roles(roles):
+    user_roles = set(frappe.get_roles(frappe.session.user))
+
+    if not user_roles.intersection(roles):
         frappe.throw(
             _("You do not have permission to perform this action."),
             frappe.PermissionError,
         )
 
 
-def get_opportunity(name, write=False):
-    doc = frappe.get_doc(PARENT_DOCTYPE, name)
+def validate_message(message):
+    if not isinstance(message, str):
+        frappe.throw(_("Invalid message."))
+
+    message = message.strip()
+
+    if not message:
+        frappe.throw(_("Message is required."))
+
+    if len(message) > MAX_MESSAGE_LENGTH:
+        frappe.throw(
+            _("Message cannot exceed {0} characters.").format(
+                MAX_MESSAGE_LENGTH
+            )
+        )
+
+    return message
+
+
+def validate_workflow(doc, config):
+    allowed_states = config.get("workflow_states") or ()
+
+    if allowed_states and doc.get("workflow_state") not in allowed_states:
+        frappe.throw(
+            _("Clarifications are not allowed in the current workflow state.")
+        )
+
+
+def get_document(
+    opportunity=None,
+    doctype="Opportunity",
+    name=None,
+    write=False,
+):
+    config = get_config(doctype)
+    name = name or opportunity
+
+    if not isinstance(name, str) or not name.strip():
+        frappe.throw(_("Document name is required."))
+
+    doc = frappe.get_doc(doctype, name)
     doc.check_permission("write" if write else "read")
-    return doc
+
+    field = doc.meta.get_field(config["table_field"])
+
+    if not field or field.options != CHILD_DOCTYPE:
+        frappe.throw(_("Invalid clarification table configuration."))
+
+    if field.permlevel:
+        frappe.throw(_("Unsupported clarification field permission level."))
+
+    if write:
+        if doc.docstatus != 0:
+            frappe.throw(_("This document cannot be modified."))
+
+        validate_workflow(doc, config)
+
+    return doc, config
 
 
-def get_clarification(doc, clarification_name):
-    for row in doc.get(TABLE_FIELD) or []:
-        if row.name == clarification_name and row.is_clarification:
+def get_rows(doc, config):
+    return doc.get(config["table_field"]) or []
+
+
+def get_clarification(doc, config, clarification_name):
+    for row in get_rows(doc, config):
+        if row.name == clarification_name and cint(row.is_clarification):
             return row
 
     frappe.throw(_("Clarification not found."))
 
 
-def has_response(doc, clarification_name):
+def has_response(doc, config, clarification_name):
     return any(
-        not row.is_clarification
+        not cint(row.is_clarification)
         and row.parent_clarification == clarification_name
-        for row in doc.get(TABLE_FIELD) or []
+        for row in get_rows(doc, config)
     )
 
 
-def save_clarification_update(doc):
-    # This flag is set only by trusted server-side methods below.
-    # It allows their controlled child-table updates through validation.
+def validate_unanswered(doc, config, row):
+    if row.status == ANSWERED or has_response(doc, config, row.name):
+        frappe.throw(_("This clarification has already been answered."))
+
+
+def save_update(doc):
     doc.flags.clarification_api_update = True
-    doc.save()
+
+    try:
+        doc.save()
+    finally:
+        doc.flags.clarification_api_update = False
 
 
-def validate_opportunity_clarifications(doc, method=None):
-    #Dharshini/Jeci
-    # if doc.workflow_state == "Presales Assessment":
-    #     send_email_for_manager(doc)
-    if doc.is_new():
-        doc.opportunity_owner = frappe.session.user
+# Direct Modification Protection
 
+def validate_clarifications(doc, method=None):
+    config = CLARIFICATION_CONFIG.get(doc.doctype)
 
-    """Prevent direct child-table modifications through ordinary Opportunity saves."""
-    if doc.flags.get("clarification_api_update"):
+    if not config or doc.flags.get("clarification_api_update"):
         return
 
     old_doc = doc.get_doc_before_save()
+    new_rows = get_rows(doc, config)
 
     if not old_doc:
-        if doc.get(TABLE_FIELD):
+        if new_rows:
             frappe.throw(
-                _("Clarifications must be created through the clarification interface.")
+                _("Use the clarification interface to create clarifications.")
             )
         return
 
-    old_rows = {
-        row.name: row
-        for row in old_doc.get(TABLE_FIELD) or []
-    }
-    new_rows = {
-        row.name: row
-        for row in doc.get(TABLE_FIELD) or []
-    }
+    old_rows = get_rows(old_doc, config)
 
-    # Reject direct additions and deletions.
-    if set(old_rows) != set(new_rows):
+    def snapshot(rows):
+        return {
+            row.name: tuple(
+                row.get(field) for field in PROTECTED_FIELDS
+            )
+            for row in rows
+        }
+
+    if snapshot(old_rows) != snapshot(new_rows):
         frappe.throw(
-            _("Use the clarification interface to modify clarification records.")
+            _("Use the clarification interface to modify clarifications.")
         )
 
-    # Reject direct changes to protected fields.
-    for name, old_row in old_rows.items():
-        new_row = new_rows[name]
 
-        for fieldname in CHILD_FIELDS:
-            if old_row.get(fieldname) != new_row.get(fieldname):
-                frappe.throw(
-                    _("Use the clarification interface to modify clarification records.")
-                )
+def validate_opportunity_clarifications(doc, method=None):
+    validate_clarifications(doc, method)
 
 
-@frappe.whitelist()
-def get_threads(opportunity):
-    doc = get_opportunity(opportunity)
+# Role Capabilities
 
-    rows = doc.get(TABLE_FIELD) or []
-    responses = {}
+@frappe.whitelist(methods=["GET", "POST"])
+def get_capabilities(
+    opportunity=None,
+    doctype="Opportunity",
+    name=None,
+):
+    doc, config = get_document(opportunity, doctype, name)
 
-    for row in rows:
-        if not row.is_clarification and row.parent_clarification:
-            responses[row.parent_clarification] = row
+    roles = set(frappe.get_roles(frappe.session.user))
+    allowed_states = config.get("workflow_states") or ()
+
+    active = (
+        doc.docstatus == 0
+        and (
+            not allowed_states
+            or doc.get("workflow_state") in allowed_states
+        )
+        and frappe.has_permission(
+            doc.doctype, ptype="write", doc=doc
+        )
+    )
+
+    return {
+        "can_raise": bool(
+            active and roles.intersection(config["raiser_roles"])
+        ),
+        "can_respond": bool(
+            active and roles.intersection(config["responder_roles"])
+        ),
+        "sla_hours": config["sla_hours"],
+    }
+
+
+# Get Clarification Threads
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_threads(
+    opportunity=None,
+    doctype="Opportunity",
+    name=None,
+):
+    doc, config = get_document(opportunity, doctype, name)
+    rows = get_rows(doc, config)
+
+    responses = {
+        row.parent_clarification: row
+        for row in rows
+        if not cint(row.is_clarification)
+        and row.parent_clarification
+    }
+
+    def serialize(row):
+        return {
+            "name": row.name,
+            "message": row.message,
+            "owner": row.owner,
+            "creation": row.creation,
+        }
 
     threads = []
 
     for row in rows:
-        if not row.is_clarification:
+        if not cint(row.is_clarification):
             continue
 
         response = responses.get(row.name)
 
         threads.append({
-            "name": row.name,
-            "message": row.message,
-            "owner": row.owner,
-            "creation": row.creation,
+            **serialize(row),
             "status": row.status or WAITING,
-            "response": ({
-                "name": response.name,
-                "message": response.message,
-                "owner": response.owner,
-                "creation": response.creation,
-            } if response else None),
+            "response": serialize(response) if response else None,
         })
 
     return threads
 
 
-@frappe.whitelist()
-def create_clarification(opportunity, message):
-    require_role(RAISER_ROLE)
+# Raise Clarification
 
-    message = (message or "").strip()
-    if not message:
-        frappe.throw(_("Clarification message is required."))
+@frappe.whitelist(methods=["POST"])
+def create_clarification(
+    opportunity=None,
+    message=None,
+    doctype="Opportunity",
+    name=None,
+):
+    config = get_config(doctype)
+    require_roles(config["raiser_roles"])
 
-    doc = get_opportunity(opportunity, write=True)
+    message = validate_message(message)
 
-    row = doc.append(TABLE_FIELD, {
+    doc, config = get_document(
+        opportunity, doctype, name, write=True
+    )
+
+    row = doc.append(config["table_field"], {
         "message": message,
         "is_clarification": 1,
         "status": WAITING,
     })
 
-    save_clarification_update(doc)
+    save_update(doc)
 
-    return {"name": row.name, "status": WAITING}
+    return {
+        "name": row.name,
+        "status": WAITING,
+    }
 
 
-@frappe.whitelist()
-def update_clarification(opportunity, clarification_name, message):
-    require_role(RAISER_ROLE)
+# Edit Clarification
 
-    message = (message or "").strip()
-    if not message:
-        frappe.throw(_("Clarification message is required."))
+@frappe.whitelist(methods=["POST"])
+def update_clarification(
+    opportunity=None,
+    clarification_name=None,
+    message=None,
+    doctype="Opportunity",
+    name=None,
+):
+    config = get_config(doctype)
+    require_roles(config["raiser_roles"])
 
-    doc = get_opportunity(opportunity, write=True)
-    row = get_clarification(doc, clarification_name)
+    message = validate_message(message)
 
-    if row.status == ANSWERED or has_response(doc, row.name):
-        frappe.throw(_("Answered clarifications cannot be edited."))
+    doc, config = get_document(
+        opportunity, doctype, name, write=True
+    )
+
+    row = get_clarification(doc, config, clarification_name)
+
+    if row.owner != frappe.session.user:
+        frappe.throw(
+            _("You can edit only your own clarifications."),
+            frappe.PermissionError,
+        )
+
+    validate_unanswered(doc, config, row)
 
     row.message = message
-    save_clarification_update(doc)
 
-    return {"name": row.name, "status": row.status}
+    save_update(doc)
+
+    return {
+        "name": row.name,
+        "status": row.status,
+    }
 
 
-@frappe.whitelist()
-def submit_response(opportunity, clarification_name, message):
-    require_role(RESPONDER_ROLE)
+# Submit Response
 
-    message = (message or "").strip()
-    if not message:
-        frappe.throw(_("Response is required."))
+@frappe.whitelist(methods=["POST"])
+def submit_response(
+    opportunity=None,
+    clarification_name=None,
+    message=None,
+    doctype="Opportunity",
+    name=None,
+):
+    config = get_config(doctype)
+    require_roles(config["responder_roles"])
 
-    doc = get_opportunity(opportunity, write=True)
-    clarification = get_clarification(doc, clarification_name)
+    message = validate_message(message)
+
+    doc, config = get_document(
+        opportunity, doctype, name, write=True
+    )
+
+    clarification = get_clarification(
+        doc, config, clarification_name
+    )
 
     if clarification.owner == frappe.session.user:
         frappe.throw(
-            _("The user who raised a clarification cannot respond to it.")
+            _("You cannot respond to your own clarification."),
+            frappe.PermissionError,
         )
 
-    if clarification.status == ANSWERED or has_response(doc, clarification.name):
-        frappe.throw(_("This clarification has already been answered."))
+    validate_unanswered(doc, config, clarification)
 
-    response = doc.append(TABLE_FIELD, {
+    response = doc.append(config["table_field"], {
         "message": message,
         "is_clarification": 0,
         "parent_clarification": clarification.name,
@@ -214,219 +410,96 @@ def submit_response(opportunity, clarification_name, message):
 
     clarification.status = ANSWERED
 
-    save_clarification_update(doc)
+    save_update(doc)
 
-    return {"name": response.name, "status": ANSWERED}
+    return {
+        "name": response.name,
+        "status": ANSWERED,
+    }
 
+
+# SLA Scheduler
 
 def update_sla_statuses():
-    """Scheduled job: flag unanswered clarifications older than two hours."""
-    cutoff = add_to_date(now_datetime(), hours=-SLA_HOURS)
+    for doctype, config in CLARIFICATION_CONFIG.items():
+        cutoff = add_to_date(
+            now_datetime(),
+            hours=-config["sla_hours"],
+        )
 
-    overdue = frappe.get_all(
+        overdue = frappe.get_all(
+            CHILD_DOCTYPE,
+            filters={
+                "parenttype": doctype,
+                "parentfield": config["table_field"],
+                "is_clarification": 1,
+                "status": WAITING,
+                "creation": ["<", cutoff],
+            },
+            fields=["name", "parent"],
+            order_by="creation asc",
+            limit_page_length=500,
+        )
+
+        for row in overdue:
+            try:
+                mark_sla_breach(row, doctype, config, cutoff)
+
+            except Exception:
+                frappe.log_error(
+                    title="Clarification SLA Update Failed",
+                    message=frappe.get_traceback(),
+                )
+
+
+def mark_sla_breach(row, doctype, config, cutoff):
+    clarification = frappe.db.get_value(
         CHILD_DOCTYPE,
-        filters={
-            "parenttype": PARENT_DOCTYPE,
-            "parentfield": TABLE_FIELD,
-            "is_clarification": 1,
-            "status": WAITING,
-            "creation": ["<", cutoff],
+        {
+            "name": row.name,
+            "parent": row.parent,
+            "parenttype": doctype,
+            "parentfield": config["table_field"],
         },
-        fields=["name", "parent"],
-        order_by="creation asc",
+        ["status", "creation"],
+        as_dict=True,
     )
 
-    processed = set()
-
-    for item in overdue:
-        if item.parent in processed:
-            continue
-
-        processed.add(item.parent)
-
-        try:
-            doc = frappe.get_doc(PARENT_DOCTYPE, item.parent)
-            changed = False
-
-            for row in doc.get(TABLE_FIELD) or []:
-                if (
-                    row.is_clarification
-                    and row.status == WAITING
-                    and get_datetime(row.creation) < get_datetime(cutoff)
-                    and not has_response(doc, row.name)
-                ):
-                    row.status = SLA_BREACH
-                    changed = True
-
-            if changed:
-                save_clarification_update(doc)
-
-        except Exception:
-            frappe.log_error(
-                title="Clarification SLA Update Failed",
-                message=frappe.get_traceback(),
-            )
-
-
-@frappe.whitelist()
-def send_email_for_manager(doc):
-    # 1. Get Service Vertical from Opportunity
-    service_vertical = doc.get("custom_service_vertical")
-
-    if not service_vertical:
+    if not clarification:
         return
 
-    # 2. Get Department from Service Vertical
-    department = frappe.db.get_value(
-        "Service Vertical",
-        service_vertical,
-        "department"
-    )
-
-    if not department:
+    if clarification.status != WAITING:
         return
 
-    # 3. Get active Presales Managers in this department
-    managers = frappe.db.sql(
+    if get_datetime(clarification.creation) >= get_datetime(cutoff):
+        return
+
+    if frappe.db.exists(CHILD_DOCTYPE, {
+        "parent": row.parent,
+        "parenttype": doctype,
+        "parentfield": config["table_field"],
+        "parent_clarification": row.name,
+        "is_clarification": 0,
+    }):
+        return
+
+    frappe.db.sql(
         """
-        SELECT DISTINCT
-            COALESCE(NULLIF(e.company_email, ''), u.email) AS email
-        FROM `tabEmployee` e
-        INNER JOIN `tabUser` u
-            ON u.name = e.user_id
-        INNER JOIN `tabHas Role` hr
-            ON hr.parent = u.name
-            AND hr.parenttype = 'User'
-            AND hr.role = 'Presales Manager'
-        WHERE e.department = %(department)s
-            AND e.status = 'Active'
-            AND u.enabled = 1
+        UPDATE `tabClarification Log`
+        SET status = %(breach)s
+        WHERE name = %(name)s
+          AND parent = %(parent)s
+          AND parenttype = %(doctype)s
+          AND parentfield = %(parentfield)s
+          AND is_clarification = 1
+          AND status = %(waiting)s
         """,
-        {"department": department},
-        as_dict=True
+        {
+            "name": row.name,
+            "parent": row.parent,
+            "doctype": doctype,
+            "parentfield": config["table_field"],
+            "waiting": WAITING,
+            "breach": SLA_BREACH,
+        },
     )
-
-    # recipients = list({
-    #     row.email for row in managers if row.email
-    # })
-    recipients = ['jecintha.mary@teceze.com']
-    if not recipients:
-        frappe.log_error(
-            title="Presales Notification",
-            message=f"No Presales Managers found for {department}"
-        )
-        return
-
-    # 4. Get Opportunity Owner's full name
-    opportunity_owner = doc.get("opportunity_owner")
-
-    owner_name = (
-        frappe.db.get_value(
-            "User",
-            opportunity_owner,
-            "full_name"
-        )
-        if opportunity_owner else None
-    ) or opportunity_owner or ""
-
-    # 5. Prepare safe HTML values
-    opportunity_name = escape_html(str(doc.name or ""))
-    customer_name = escape_html(str(doc.get("customer_name") or ""))
-    vertical_name = escape_html(str(service_vertical))
-    department_name = escape_html(str(department))
-    sender_name = escape_html(str(owner_name))
-
-    # 6. Build HTML email content directly in Python
-    subject = f"New Opportunity - Presales Assessment: {doc.name}"
-
-    message = f"""
-    <div style="font-family: Arial, Helvetica, sans-serif;
-                background-color: #f5f7fa; padding: 30px 15px;">
-      <div style="max-width: 650px; margin: 0 auto;
-                  background-color: #ffffff;
-                  border: 1px solid #e2e8f0; border-radius: 8px;
-                  overflow: hidden;">
-
-        <div style="background-color: #12344d; padding: 20px 25px;">
-          <h2 style="margin: 0; color: #ffffff; font-size: 20px;">
-            New Opportunity – Presales Assessment
-          </h2>
-        </div>
-
-        <div style="padding: 25px; color: #334155;
-                    font-size: 14px; line-height: 1.6;">
-
-          <p>Dear Presales Manager,</p>
-
-          <p>
-            A new Opportunity has been submitted by the Sales team
-            and is ready for Presales Assessment.
-          </p>
-
-          <div style="background-color: #eef6f8;
-                      border-left: 4px solid #168aad;
-                      padding: 10px 14px;">
-            <strong>Opportunity Details</strong>
-          </div>
-
-          <table style="width: 100%; border-collapse: collapse;
-                        font-size: 14px;">
-            <tr>
-              <td style="padding: 10px; background: #f8fafc;">
-                <strong>Opportunity ID</strong>
-              </td>
-              <td style="padding: 10px;">{opportunity_name}</td>
-            </tr>
-            <tr>
-              <td style="padding: 10px; background: #f8fafc;">
-                <strong>Customer</strong>
-              </td>
-              <td style="padding: 10px;">{customer_name}</td>
-            </tr>
-            <tr>
-              <td style="padding: 10px; background: #f8fafc;">
-                <strong>Service Vertical</strong>
-              </td>
-              <td style="padding: 10px;">{vertical_name}</td>
-            </tr>
-            <tr>
-              <td style="padding: 10px; background: #f8fafc;">
-                <strong>Department</strong>
-              </td>
-              <td style="padding: 10px;">{department_name}</td>
-            </tr>
-          </table>
-
-          <p>
-            Please review the Opportunity details and proceed with
-            the necessary presales assessment.
-          </p>
-
-          <p>
-            Regards,<br>
-            <strong>{sender_name}</strong>
-          </p>
-        </div>
-
-        <div style="background: #f8fafc; padding: 12px 25px;
-                    text-align: center; font-size: 11px;
-                    color: #64748b;">
-          Automated notification from TECEZE Portal.
-          Please do not reply to this email.
-        </div>
-
-      </div>
-    </div>
-    """
-
-    # 7. Send HTML email using Frappe
-    frappe.sendmail(
-        recipients=recipients,
-        subject=subject,
-        message=message,
-        reference_doctype=doc.doctype,
-        reference_name=doc.name,
-        now=True
-    )
-
-

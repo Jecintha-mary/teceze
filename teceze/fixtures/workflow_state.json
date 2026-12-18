@@ -111,24 +111,6 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-10-05 17:29:27.227280",
-  "name": "Not Feasible",
-  "style": "Danger",
-  "workflow_state_name": "Not Feasible"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-10-12 12:26:39.781644",
-  "name": "Negotiation",
-  "style": "Danger",
-  "workflow_state_name": "Negotiation"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-11-11 18:10:41.312739",
   "name": "SD Review",
   "style": "Info",
@@ -187,15 +169,6 @@
   "name": "Approve",
   "style": "",
   "workflow_state_name": "Approve"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-11-26 15:42:49.152999",
-  "name": "Declined",
-  "style": "Danger",
-  "workflow_state_name": "Declined"
  },
  {
   "docstatus": 0,
@@ -390,55 +363,10 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-10-15 17:26:48.758232",
-  "name": "Sent Quotation To Sales",
-  "style": "Info",
-  "workflow_state_name": "Sent Quotation To Sales"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-10-12 12:26:23.824280",
-  "name": "Revision",
-  "style": "Primary",
-  "workflow_state_name": "Revision"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-10-05 17:28:51.346688",
-  "name": "Lost",
-  "style": "Danger",
-  "workflow_state_name": "Lost"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-10-09 12:00:08.900753",
-  "name": "Won",
-  "style": "Success",
-  "workflow_state_name": "Won"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-11-20 17:55:44.184676",
   "name": "Proposal Submitted",
   "style": "",
   "workflow_state_name": "Proposal Submitted"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-11-26 15:41:59.813836",
-  "name": "Filled",
-  "style": "Success",
-  "workflow_state_name": "Filled"
  },
  {
   "docstatus": 0,
@@ -516,28 +444,10 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-10-09 12:01:10.464108",
-  "name": "Preparing Quotation",
-  "style": "Info",
-  "workflow_state_name": "Preparing Quotation"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-11-26 15:51:22.126757",
   "name": "Interview Selected",
   "style": "Success",
   "workflow_state_name": "Interview Selected"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-12-12 12:01:38.323703",
-  "name": "Offer Request",
-  "style": "Info",
-  "workflow_state_name": "Offer Request"
  },
  {
   "docstatus": 0,
@@ -588,15 +498,6 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-10-12 12:27:21.198224",
-  "name": "Quotation Submitted",
-  "style": "Primary",
-  "workflow_state_name": "Quotation Submitted"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-11-13 14:34:18.560977",
   "name": "SDC Validation",
   "style": "Primary",
@@ -606,37 +507,10 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-09-22 14:39:15.196554",
-  "name": "Presales Assessment",
-  "style": "Primary",
-  "workflow_state_name": "Presales Assessment"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-12-02 17:02:17.183592",
-  "name": "Pending Finance Clearance",
-  "style": "",
-  "workflow_state_name": "Pending Finance Clearance"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-12-12 10:39:26.866538",
   "name": "Interview Rescheduled",
   "style": "Primary",
   "workflow_state_name": "Interview Rescheduled"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-10-05 17:28:33.009513",
-  "name": "Clarification Needed",
-  "style": "Warning",
-  "workflow_state_name": "Clarification Needed"
  },
  {
   "docstatus": 0,
@@ -696,15 +570,6 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-10-12 12:26:34.465612",
-  "name": "Sent Revision Request",
-  "style": "Warning",
-  "workflow_state_name": "Sent Revision Request"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-11-13 14:33:14.175473",
   "name": "Raised",
   "style": "Success",
@@ -723,55 +588,10 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-12-09 17:27:27.579000",
-  "name": "Screening In Progress",
-  "style": "Info",
-  "workflow_state_name": "Screening In Progress"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-12-01 12:25:24.218871",
   "name": "All Round Cleared",
   "style": "",
   "workflow_state_name": "All Round Cleared"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-12-01 17:19:26.133177",
-  "name": "Pending Final Closure",
-  "style": "",
-  "workflow_state_name": "Pending Final Closure"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-09-02 12:01:57.977085",
-  "name": "Cancelled",
-  "style": "Danger",
-  "workflow_state_name": "Cancelled"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-11-24 14:33:01.488758",
-  "name": "Pending Finance",
-  "style": "Primary",
-  "workflow_state_name": "Pending Finance"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-12-04 18:22:37.686145",
-  "name": "Offer Rejected",
-  "style": "Danger",
-  "workflow_state_name": "Offer Rejected"
  },
  {
   "docstatus": 0,
@@ -813,33 +633,6 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-12-04 18:27:37.271289",
-  "name": "Joined",
-  "style": "Success",
-  "workflow_state_name": "Joined"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-12-04 18:27:54.833733",
-  "name": "No Show",
-  "style": "Warning",
-  "workflow_state_name": "No Show"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-11-23 16:07:03.682954",
-  "name": "Pending Sign-off",
-  "style": "Primary",
-  "workflow_state_name": "Pending Sign-off"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-12-02 17:00:56.393143",
   "name": "Pending IT Clearance",
   "style": "",
@@ -849,37 +642,10 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-06-11 14:37:59.665242",
-  "name": "Completed",
-  "style": "Success",
-  "workflow_state_name": "Completed"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-11-23 16:13:06.936420",
-  "name": "Pending FSO Payment",
-  "style": "Warning",
-  "workflow_state_name": "Pending FSO Payment"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-11-26 15:49:46.726873",
   "name": "L2 Interview Scheduled",
   "style": "Primary",
   "workflow_state_name": "L2 Interview Scheduled"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-12-01 17:18:05.588361",
-  "name": "Pending HR Review",
-  "style": "",
-  "workflow_state_name": "Pending HR Review"
  },
  {
   "docstatus": 0,
@@ -912,19 +678,154 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-11-26 15:49:18.704198",
-  "name": "L1 Interview Selected",
-  "style": "Success",
-  "workflow_state_name": "L1 Interview Selected"
+  "modified": "2026-11-13 14:32:49.468727",
+  "name": "To SDC",
+  "style": "Warning",
+  "workflow_state_name": "To SDC"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-11-26 15:49:38.857803",
-  "name": "L2 Interview Selected",
+  "modified": "2026-12-04 18:27:12.529417",
+  "name": "Offer Accepted",
   "style": "Success",
-  "workflow_state_name": "L2 Interview Selected"
+  "workflow_state_name": "Offer Accepted"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-11-26 15:51:03.576774",
+  "name": "Interview Scheduled",
+  "style": "Primary",
+  "workflow_state_name": "Interview Scheduled"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-04 18:26:30.268973",
+  "name": "BGV On Hold",
+  "style": "Warning",
+  "workflow_state_name": "BGV On Hold"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-12 10:39:54.054436",
+  "name": "L1 Interview Rescheduled",
+  "style": "Primary",
+  "workflow_state_name": "L1 Interview Rescheduled"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-11-26 15:48:38.167975",
+  "name": "Open",
+  "style": "Info",
+  "workflow_state_name": "Open"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-14 16:59:26.608438",
+  "name": "Assessment",
+  "style": "",
+  "workflow_state_name": "Assessment"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-16 15:29:02.347591",
+  "name": "Compliance Review",
+  "style": "Inverse",
+  "workflow_state_name": "Compliance Review"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-16 15:40:58.556013",
+  "name": "Sales Order Created",
+  "style": "Success",
+  "workflow_state_name": "Sales Order Created"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-17 16:30:25.090669",
+  "name": "Job Created",
+  "style": "Success",
+  "workflow_state_name": "Job Created"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-18 12:28:00.362549",
+  "name": "offer sent",
+  "style": "",
+  "workflow_state_name": "offer sent"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-12 12:01:38.323703",
+  "name": "Offer Request",
+  "style": "Info",
+  "workflow_state_name": "Offer Request"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-02 17:02:17.183592",
+  "name": "Pending Finance Clearance",
+  "style": "",
+  "workflow_state_name": "Pending Finance Clearance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-09-02 12:01:57.977085",
+  "name": "Cancelled",
+  "style": "Danger",
+  "workflow_state_name": "Cancelled"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-11-24 14:33:01.488758",
+  "name": "Pending Finance",
+  "style": "Primary",
+  "workflow_state_name": "Pending Finance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-11-23 16:07:03.682954",
+  "name": "Pending Sign-off",
+  "style": "Primary",
+  "workflow_state_name": "Pending Sign-off"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-11-23 16:13:06.936420",
+  "name": "Pending FSO Payment",
+  "style": "Warning",
+  "workflow_state_name": "Pending FSO Payment"
  },
  {
   "docstatus": 0,
@@ -934,15 +835,6 @@
   "name": "Offer Send to Applicant",
   "style": "Info",
   "workflow_state_name": "Offer Send to Applicant"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-11-13 14:32:49.468727",
-  "name": "To SDC",
-  "style": "Warning",
-  "workflow_state_name": "To SDC"
  },
  {
   "docstatus": 0,
@@ -975,10 +867,226 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-12-04 18:27:12.529417",
-  "name": "Offer Accepted",
+  "modified": "2026-11-26 15:35:12.661523",
+  "name": "Selected",
   "style": "Success",
-  "workflow_state_name": "Offer Accepted"
+  "workflow_state_name": "Selected"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-04 18:26:47.858128",
+  "name": "BGV Procressed",
+  "style": "Success",
+  "workflow_state_name": "BGV Procressed"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-16 15:29:07.335554",
+  "name": "Compliance Approved",
+  "style": "Success",
+  "workflow_state_name": "Compliance Approved"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-17 12:11:23.366717",
+  "name": "Pending SDM Approval",
+  "style": "",
+  "workflow_state_name": "Pending SDM Approval"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-10-05 17:29:27.227280",
+  "name": "Not Feasible",
+  "style": "Danger",
+  "workflow_state_name": "Not Feasible"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-10-15 17:26:48.758232",
+  "name": "Sent Quotation To Sales",
+  "style": "Info",
+  "workflow_state_name": "Sent Quotation To Sales"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-10-05 17:28:51.346688",
+  "name": "Lost",
+  "style": "Danger",
+  "workflow_state_name": "Lost"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-10-09 12:00:08.900753",
+  "name": "Won",
+  "style": "Success",
+  "workflow_state_name": "Won"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-10-09 12:01:10.464108",
+  "name": "Preparing Quotation",
+  "style": "Info",
+  "workflow_state_name": "Preparing Quotation"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-04 18:22:37.686145",
+  "name": "Offer Rejected",
+  "style": "Danger",
+  "workflow_state_name": "Offer Rejected"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-04 18:27:37.271289",
+  "name": "Joined",
+  "style": "Success",
+  "workflow_state_name": "Joined"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-04 18:27:54.833733",
+  "name": "No Show",
+  "style": "Warning",
+  "workflow_state_name": "No Show"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-11-26 15:49:18.704198",
+  "name": "L1 Interview Selected",
+  "style": "Success",
+  "workflow_state_name": "L1 Interview Selected"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-11-26 15:49:38.857803",
+  "name": "L2 Interview Selected",
+  "style": "Success",
+  "workflow_state_name": "L2 Interview Selected"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-04 18:24:33.983963",
+  "name": "Initiate Document Collection",
+  "style": "Info",
+  "workflow_state_name": "Initiate Document Collection"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-16 15:29:24.975867",
+  "name": "Legal Revision",
+  "style": "Inverse",
+  "workflow_state_name": "Legal Revision"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-16 15:29:16.633944",
+  "name": "Waiting For Compliance",
+  "style": "Info",
+  "workflow_state_name": "Waiting For Compliance"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-10-12 12:26:39.781644",
+  "name": "Negotiation",
+  "style": "Danger",
+  "workflow_state_name": "Negotiation"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-11-26 15:42:49.152999",
+  "name": "Declined",
+  "style": "Danger",
+  "workflow_state_name": "Declined"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-10-12 12:26:23.824280",
+  "name": "Revision",
+  "style": "Primary",
+  "workflow_state_name": "Revision"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-10-05 17:28:33.009513",
+  "name": "Clarification Needed",
+  "style": "Warning",
+  "workflow_state_name": "Clarification Needed"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-10-12 12:26:34.465612",
+  "name": "Sent Revision Request",
+  "style": "Warning",
+  "workflow_state_name": "Sent Revision Request"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-09 17:27:27.579000",
+  "name": "Screening In Progress",
+  "style": "Info",
+  "workflow_state_name": "Screening In Progress"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-06-11 14:37:59.665242",
+  "name": "Completed",
+  "style": "Success",
+  "workflow_state_name": "Completed"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-01 17:18:05.588361",
+  "name": "Pending HR Review",
+  "style": "",
+  "workflow_state_name": "Pending HR Review"
  },
  {
   "docstatus": 0,
@@ -992,11 +1100,38 @@
  {
   "docstatus": 0,
   "doctype": "Workflow State",
+  "icon": "ok-sign",
+  "modified": "2026-06-10 15:03:44.688523",
+  "name": "Approved",
+  "style": "Success",
+  "workflow_state_name": "Approved"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-11-26 15:51:03.576774",
-  "name": "Interview Scheduled",
-  "style": "Primary",
-  "workflow_state_name": "Interview Scheduled"
+  "modified": "2026-12-11 12:54:35.430797",
+  "name": "Pending Exit Process",
+  "style": "",
+  "workflow_state_name": "Pending Exit Process"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-08-27 11:31:25.885108",
+  "name": "Pending Approval",
+  "style": "Warning",
+  "workflow_state_name": "Pending Approval"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-16 15:29:33.283416",
+  "name": "Legal review",
+  "style": "Info",
+  "workflow_state_name": "Legal review"
  },
  {
   "docstatus": 0,
@@ -1020,46 +1155,10 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-12-04 18:26:30.268973",
-  "name": "BGV On Hold",
-  "style": "Warning",
-  "workflow_state_name": "BGV On Hold"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-11-23 15:36:44.624277",
   "name": "Pending SDC Validation",
   "style": "Primary",
   "workflow_state_name": "Pending SDC Validation"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "ok-sign",
-  "modified": "2026-06-10 15:03:44.688523",
-  "name": "Approved",
-  "style": "Success",
-  "workflow_state_name": "Approved"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-12-12 10:39:54.054436",
-  "name": "L1 Interview Rescheduled",
-  "style": "Primary",
-  "workflow_state_name": "L1 Interview Rescheduled"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-12-11 12:54:35.430797",
-  "name": "Pending Exit Process",
-  "style": "",
-  "workflow_state_name": "Pending Exit Process"
  },
  {
   "docstatus": 0,
@@ -1074,37 +1173,10 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-12-04 18:24:33.983963",
-  "name": "Initiate Document Collection",
-  "style": "Info",
-  "workflow_state_name": "Initiate Document Collection"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-11-26 15:41:14.768965",
   "name": "In Progress",
   "style": "Info",
   "workflow_state_name": "In Progress"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-11-26 15:35:12.661523",
-  "name": "Selected",
-  "style": "Success",
-  "workflow_state_name": "Selected"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-08-27 11:31:25.885108",
-  "name": "Pending Approval",
-  "style": "Warning",
-  "workflow_state_name": "Pending Approval"
  },
  {
   "docstatus": 0,
@@ -1127,6 +1199,24 @@
  {
   "docstatus": 0,
   "doctype": "Workflow State",
+  "icon": "remove",
+  "modified": "2026-06-10 15:03:44.689733",
+  "name": "Rejected",
+  "style": "Danger",
+  "workflow_state_name": "Rejected"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-11-26 15:41:59.813836",
+  "name": "Filled",
+  "style": "Success",
+  "workflow_state_name": "Filled"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
   "icon": "",
   "modified": "2026-11-26 17:32:41.373229",
   "name": "Shortlist",
@@ -1137,28 +1227,37 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-11-26 15:48:38.167975",
-  "name": "Open",
-  "style": "Info",
-  "workflow_state_name": "Open"
+  "modified": "2026-12-14 12:57:31.533824",
+  "name": "Contract",
+  "style": "",
+  "workflow_state_name": "Contract"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-12-04 18:26:47.858128",
-  "name": "BGV Procressed",
-  "style": "Success",
-  "workflow_state_name": "BGV Procressed"
+  "modified": "2026-10-12 12:27:21.198224",
+  "name": "Quotation Submitted",
+  "style": "Primary",
+  "workflow_state_name": "Quotation Submitted"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow State",
-  "icon": "remove",
-  "modified": "2026-06-10 15:03:44.689733",
-  "name": "Rejected",
-  "style": "Danger",
-  "workflow_state_name": "Rejected"
+  "icon": "",
+  "modified": "2026-09-22 14:39:15.196554",
+  "name": "Presales Assessment",
+  "style": "Primary",
+  "workflow_state_name": "Presales Assessment"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-12-01 17:19:26.133177",
+  "name": "Pending Final Closure",
+  "style": "",
+  "workflow_state_name": "Pending Final Closure"
  },
  {
   "docstatus": 0,

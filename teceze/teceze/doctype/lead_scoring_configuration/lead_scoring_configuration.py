@@ -1,4 +1,3 @@
-
 import frappe
 from frappe.model.document import Document
 from frappe.utils import cint
@@ -9,65 +8,69 @@ class LeadScoringConfiguration(Document):
     @staticmethod
     def evaluate_rule(lead_value, operator, expected_value):
         operator = (operator or "").strip()
-        expected = str(expected_value or "").strip()
 
-        # Handle Table MultiSelect values
+        expected = (
+            "" if expected_value is None
+            else str(expected_value).strip()
+        )
+
         if isinstance(lead_value, (list, tuple, set)):
-
-            actual_values = [
-                str(value).strip().lower()
-                for value in lead_value
+            values = [
+                value for value in lead_value
                 if value not in (None, "")
             ]
 
-            expected_lower = expected.lower()
+            if operator == "Is Set":
+                return bool(values)
 
-            if operator == "Equals":
-                return expected_lower in actual_values
+            if operator == "Is Not Set":
+                return not values
 
-            elif operator == "Not Equals":
-                return expected_lower not in actual_values
-
-            elif operator == "Contains":
-                return any(
-                    expected_lower in value
-                    for value in actual_values
+            if operator == "Not Equals":
+                return not any(
+                    LeadScoringConfiguration.evaluate_rule(
+                        value, "Equals", expected_value
+                    )
+                    for value in values
                 )
 
-            elif operator == "Is Set":
-                return bool(actual_values)
+            return any(
+                LeadScoringConfiguration.evaluate_rule(
+                    value, operator, expected_value
+                )
+                for value in values
+            )
 
-            elif operator == "Is Not Set":
-                return not actual_values
-
-            return False
-
-        # Handle normal Lead fields
-        actual = str(lead_value or "").strip()
+        actual = (
+            "" if lead_value is None
+            else str(lead_value).strip()
+        )
 
         if operator == "Equals":
-            return actual.lower() == expected.lower()
+            return actual.casefold() == expected.casefold()
 
-        elif operator == "Not Equals":
-            return actual.lower() != expected.lower()
+        if operator == "Not Equals":
+            return actual.casefold() != expected.casefold()
 
-        elif operator == "Contains":
-            return expected.lower() in actual.lower()
+        if operator == "Contains":
+            return bool(expected) and (
+                expected.casefold() in actual.casefold()
+            )
 
-        elif operator == "Is Set":
+        if operator == "Is Set":
             return lead_value not in (None, "")
 
-        elif operator == "Is Not Set":
+        if operator == "Is Not Set":
             return lead_value in (None, "")
 
-        elif operator in ("Greater Than", "Less Than"):
-
-            if lead_value in (None, "") or expected == "":
+        if operator in ("Greater Than", "Less Than"):
+            if lead_value in (None, "") or not expected:
                 return False
 
             try:
                 actual_number = float(lead_value)
                 expected_number = float(expected)
+
             except (ValueError, TypeError):
                 return False
 
@@ -80,8 +83,7 @@ class LeadScoringConfiguration(Document):
 
     @staticmethod
     def get_lead_potential(score, config=None):
-
-        config = config or frappe.get_single(
+        config = config or frappe.get_cached_doc(
             "Lead Scoring Configuration"
         )
 
@@ -90,28 +92,43 @@ class LeadScoringConfiguration(Document):
         if score >= cint(config.hot_threshold):
             return "Hot"
 
-        elif score >= cint(config.warm_threshold):
+        if score >= cint(config.warm_threshold):
             return "Warm"
-
-        elif score >= cint(config.potential_threshold):
-            return "Cold"
 
         return "Cold"
 
     @staticmethod
     def get_lead_field_value(lead, fieldname):
+        meta = frappe.get_meta(lead.doctype)
 
-        meta = frappe.get_meta("Lead")
+        if "." in fieldname:
+            table_fieldname, child_fieldname = fieldname.split(".", 1)
+
+            table_field = meta.get_field(table_fieldname)
+
+            if not table_field or table_field.fieldtype not in (
+                "Table", "Table MultiSelect"
+            ):
+                return None
+
+            child_meta = frappe.get_meta(table_field.options)
+
+            if not child_meta.get_field(child_fieldname):
+                return None
+
+            return [
+                row.get(child_fieldname)
+                for row in (lead.get(table_fieldname) or [])
+                if row.get(child_fieldname) not in (None, "")
+            ]
+
         field = meta.get_field(fieldname)
 
         if not field:
             return None
 
-        # Extract actual linked values from Table MultiSelect
         if field.fieldtype == "Table MultiSelect":
-
-            child_doctype = field.options
-            child_meta = frappe.get_meta(child_doctype)
+            child_meta = frappe.get_meta(field.options)
 
             link_field = next(
                 (
@@ -127,41 +144,72 @@ class LeadScoringConfiguration(Document):
             return [
                 row.get(link_field.fieldname)
                 for row in (lead.get(fieldname) or [])
-                if row.get(link_field.fieldname)
+                if row.get(link_field.fieldname) not in (None, "")
             ]
 
         return lead.get(fieldname)
 
     @staticmethod
-    def calculate_single_lead_score(lead):
-
-        """Calculate score for one Lead using active scoring configuration."""
-
-        config = frappe.get_single(
+    def calculate_single_lead_score(lead, config=None):
+        config = config or frappe.get_cached_doc(
             "Lead Scoring Configuration"
         )
 
         if not config.enable_scoring:
             return 0
 
-        maximum_score = cint(config.maximum_score)
-        score = 0
+        maximum_score = max(cint(config.maximum_score), 0)
+
+        field_scores = {}
+        field_values = {}
 
         for rule in config.scoring_rule:
-
             if not rule.enabled or not rule.field_name:
                 continue
 
-            lead_value = LeadScoringConfiguration.get_lead_field_value(
-                lead,
-                rule.field_name
-            )
+            fieldname = rule.field_name
+
+            if fieldname not in field_values:
+                field_values[fieldname] = (
+                    LeadScoringConfiguration.get_lead_field_value(
+                        lead, fieldname
+                    )
+                )
 
             if LeadScoringConfiguration.evaluate_rule(
-                lead_value,
+                field_values[fieldname],
                 rule.operator,
                 rule.expected_value
             ):
-                score += cint(rule.points)
+                points = cint(rule.points)
+
+                field_scores[fieldname] = max(
+                    field_scores.get(fieldname, points),
+                    points
+                )
+
+        score = sum(field_scores.values())
 
         return min(max(score, 0), maximum_score)
+
+    @staticmethod
+    def update_lead_score(doc):
+        if doc.doctype not in ("Lead", "Marketing Lead"):
+            return
+
+        config = frappe.get_cached_doc(
+            "Lead Scoring Configuration"
+        )
+
+        doc.custom_lead_score = (
+            LeadScoringConfiguration.calculate_single_lead_score(
+                doc, config
+            )
+        )
+
+        doc.custom_lead_potential = (
+            LeadScoringConfiguration.get_lead_potential(
+                doc.custom_lead_score,
+                config
+            )
+        )

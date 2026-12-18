@@ -6,8 +6,6 @@ from frappe import _
 from frappe.model.workflow import apply_workflow
 from frappe.utils import add_days, add_months, cint, flt, getdate
 
-# CONFIGURATION
-
 # Employee Separation workflow state field (custom field)
 STATE_FIELD = "custom_workflow_state"
 
@@ -197,7 +195,7 @@ def _get_policy_notice_period(employment_type):
     if employment_type == "Probation":
         field = "probation_notice_period"
 
-    elif employment_type == "Full Time":
+    elif employment_type == "Full-Time":
         field = "notice_period"
 
     else:
@@ -234,8 +232,6 @@ def _add_notice_period(start_date, notice_period):
 
     return add_days(start_date, value)
 
-
-
 def _load_history(value):
     try:
         history = json.loads(value or "[]")
@@ -243,12 +239,8 @@ def _load_history(value):
     except (ValueError, TypeError):
         return []
 
-
 def _user_full_name(user):
     return frappe.db.get_value("User", user, "full_name") or user
-
-
-# NOTICE PERIOD API
 
 @frappe.whitelist()
 def get_default_notice_period(employee=None):

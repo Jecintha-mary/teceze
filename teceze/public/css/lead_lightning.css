@@ -696,7 +696,7 @@
     01. LIGHT THEME
     ============================================================ */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"] {
+    .page-container.lead-lightning {
 
         --list-bg: #ffffff;
         --list-header: #f3f6f4;
@@ -726,7 +726,7 @@
     ============================================================ */
 
     html[data-theme="dark"]
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"] {
+    .page-container.lead-lightning {
 
         --list-bg: #111111;
         --list-header: #202020;
@@ -755,7 +755,7 @@
     03. TABLE CONTAINER
     ============================================================ */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-view {
 
         background: var(--list-bg) !important;
@@ -768,7 +768,7 @@
     04. TABLE HEADER
     ============================================================ */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row-head {
 
         background: var(--list-header) !important;
@@ -785,7 +785,7 @@
 
     /* Header columns */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row-head .list-row-col {
 
         background: var(--list-header) !important;
@@ -800,14 +800,13 @@
 
         letter-spacing: 0.45px;
 
-        padding-top: 13px !important;
-        padding-bottom: 13px !important;
+       
     }
 
 
     /* Header checkbox */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row-head input[type="checkbox"] {
 
         accent-color: var(--list-accent);
@@ -818,7 +817,7 @@
     05. TABLE ROWS
     ============================================================ */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row-container {
 
         background: var(--list-row) !important;
@@ -831,7 +830,7 @@
 
     /* Alternating rows */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row-container:nth-child(even) {
 
         background: var(--list-row-alt) !important;
@@ -840,7 +839,7 @@
 
     /* Actual row */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row {
 
         background: transparent !important;
@@ -851,7 +850,7 @@
 
     /* Hover */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row-container:hover {
 
         background: var(--list-hover) !important;
@@ -862,7 +861,7 @@
     06. TABLE CELL TYPOGRAPHY
     ============================================================ */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .list-row-col {
 
         color: var(--list-text) !important;
@@ -878,7 +877,7 @@
 
     /* Subject / Opportunity title */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .list-subject {
 
         font-size: 13px !important;
@@ -889,7 +888,7 @@
 
     /* Links */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row a {
 
         color: var(--list-link) !important;
@@ -900,7 +899,7 @@
     }
 
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row a:hover {
 
         color: var(--list-accent) !important;
@@ -909,7 +908,7 @@
 
     /* Muted text */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .text-muted {
 
         color: var(--list-muted) !important;
@@ -920,13 +919,13 @@
     07. FILTER INPUTS
     ============================================================ */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .filter-section input,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .filter-section select,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .filter-section .form-control {
 
         background: var(--list-input) !important;
@@ -947,10 +946,10 @@
 
     /* Filter focus */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .filter-section input:focus,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .filter-section select:focus {
 
         border-color: var(--list-accent) !important;
@@ -961,7 +960,7 @@
 
     /* Filter placeholders */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .filter-section input::placeholder {
 
         color: var(--list-muted) !important;
@@ -974,9 +973,9 @@
     08. CHECKBOXES
     ============================================================ */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row input[type="checkbox"],
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row-head input[type="checkbox"] {
 
         accent-color: var(--list-accent);
@@ -989,7 +988,7 @@
     09. STATUS INDICATORS
     ============================================================ */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .indicator-pill {
 
         border-radius: 5px !important;
@@ -1006,7 +1005,7 @@
     10. PROBABILITY / PROGRESS BAR
     ============================================================ */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .progress {
 
         background: var(--list-border-strong) !important;
@@ -1017,7 +1016,7 @@
     }
 
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .progress-bar {
 
         border-radius: 20px !important;
@@ -1028,10 +1027,10 @@
     11. TABLE ACTIONS
     ============================================================ */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .list-row-col .btn,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .list-row-col button {
 
         border-radius: 5px !important;
@@ -1044,7 +1043,7 @@
     12. PAGINATION
     ============================================================ */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-paging-area {
 
         background: var(--list-bg) !important;
@@ -1061,7 +1060,7 @@
     13. SCROLLBAR
     ============================================================ */
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-view ::-webkit-scrollbar {
 
         height: 7px;
@@ -1069,7 +1068,7 @@
     }
 
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-view ::-webkit-scrollbar-thumb {
 
         background: var(--list-border-strong);
@@ -1083,11 +1082,11 @@
     ============================================================ */
 
     html[data-theme="dark"]
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row-container,
 
     html[data-theme="dark"]
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row {
 
         background-color: var(--list-row) !important;
@@ -1095,7 +1094,7 @@
 
 
     html[data-theme="dark"]
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row-container:nth-child(even) {
 
         background-color: var(--list-row-alt) !important;
@@ -1103,7 +1102,7 @@
 
 
     html[data-theme="dark"]
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row-container:hover {
 
         background-color: var(--list-hover) !important;
@@ -1116,13 +1115,13 @@
 
     @media (max-width: 768px) {
 
-        .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+        .page-container.lead-lightning
         .list-row .list-row-col {
 
             font-size: 11px !important;
         }
 
-        .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+        .page-container.lead-lightning
         .list-row {
 
             min-height: 44px !important;
@@ -1134,9 +1133,9 @@
     ===================================================== */
 
     /* Normal state */
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row a,
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row a .ellipsis {
 
         color: var(--list-text) !important;
@@ -1145,9 +1144,9 @@
     }
 
     /* Hover state */
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row a:hover,
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row a:hover .ellipsis {
 
         color: var(--list-heading) !important;
@@ -1157,14 +1156,14 @@
 
     /* Dark theme */
     html[data-theme="dark"]
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row a {
 
         color: #e5e7e5 !important;
     }
 
     html[data-theme="dark"]
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row a:hover {
 
         color: #ffffff !important;
@@ -1176,19 +1175,19 @@
     ===================================================== */
 
     /* Opportunity title and normal data fields */
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .list-subject,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .custom_service_vertical,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .region,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .opportunity_amount,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .name {
 
         color: var(--list-text) !important;
@@ -1196,19 +1195,19 @@
     }
 
     /* Nested links and text */
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .list-subject a,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .custom_service_vertical a,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .region a,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .opportunity_amount a,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .name a {
 
         color: inherit !important;
@@ -1216,13 +1215,13 @@
     }
 
     /* Hover only */
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .list-subject:hover,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .custom_service_vertical:hover,
 
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .region:hover {
 
         color: var(--list-accent) !important;
@@ -1230,30 +1229,30 @@
 
     /* Dark theme */
     html[data-theme="dark"]
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .list-subject,
 
     html[data-theme="dark"]
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .custom_service_vertical,
 
     html[data-theme="dark"]
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .region,
 
     html[data-theme="dark"]
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .opportunity_amount,
 
     html[data-theme="dark"]
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .name {
 
         color: #e5e7e5 !important;
     }
 
     /* Preserve status badge colors */
-    .page-container.lead-lightning[data-page-route="List/Opportunity/List"]
+    .page-container.lead-lightning
     .list-row .indicator-pill {
 
         color: inherit !important;

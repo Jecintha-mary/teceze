@@ -81,10 +81,12 @@ def execute(filters=None):
 		# update_column_width(ss, columns)
 
 		for e in earning_types:
-			row.update({frappe.scrub(e): ss_earning_map.get(ss.name, {}).get(e)})
+			amount = ss_earning_map.get(ss.name, {}).get(e) or 0
+			row.update({frappe.scrub(e): flt(amount)})
 
 		for d in ded_types:
-			row.update({frappe.scrub(d): ss_ded_map.get(ss.name, {}).get(d)})
+			amount = ss_ded_map.get(ss.name, {}).get(d) or 0
+			row.update({frappe.scrub(d): flt(amount)})
 
 		if currency == company_currency:
 			row.update(
@@ -353,13 +355,17 @@ def get_columns(earning_types, ded_types):
 	return columns
 
 
+
 def get_salary_components(salary_slips):
-	return (
-		frappe.qb.from_(salary_detail)
-		.where((salary_detail.amount != 0) & (salary_detail.parent.isin([d.name for d in salary_slips])))
-		.select(salary_detail.salary_component)
-		.distinct()
-	).run(pluck=True)
+    return (
+        frappe.qb.from_(salary_detail)
+        .where(
+            salary_detail.parent.isin([d.name for d in salary_slips])
+        )
+        .select(salary_detail.salary_component)
+        .distinct()
+    ).run(pluck=True)
+
 
 
 def get_salary_component_type(salary_component):
