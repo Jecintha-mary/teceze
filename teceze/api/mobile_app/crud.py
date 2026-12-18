@@ -2933,6 +2933,107 @@ def leave_balance():
     }
 
 @frappe.whitelist(allow_guest=False)
+def agree_details():
+
+    # Check policy visibility setting
+    value = frappe.db.get_single_value(
+        "Teceze Settings",
+        "is_show_policy"
+    )
+
+    if not value:
+        return {
+            "success": True,
+            "message": "Policy details fetched successfully",
+            "data": []
+        }
+
+    # Get logged-in employee details
+    employee = frappe.db.get_value(
+        "Employee",
+        {"user_id": frappe.session.user},
+        [
+            "name",
+            "gender",
+            "custom_country",
+            "custom_work_location"
+        ],
+        as_dict=True
+    )
+
+    if not employee:
+        frappe.throw("Employee not found")
+
+    # Fetch applicable policies
+    policies = frappe.db.sql("""
+        SELECT
+            p.name AS policy_id,
+            p.title,
+            p.policy_attachments AS attachment,
+            p.country,
+            p.location,
+            p.gender,
+
+            CASE
+                WHEN t.viewed_time IS NOT NULL THEN 1
+                ELSE 0
+            END AS is_view,
+
+            t.name AS tracking_id,
+
+            IFNULL(t.is_agree, 0) AS is_agree,
+            t.viewed_time
+
+        FROM `tabPolicy and agreement` p
+
+        LEFT JOIN `tabEmployee Policy Tracking` t
+            ON t.policy_and_agreement = p.name
+            AND t.employee = %(employee)s
+
+        WHERE
+            p.is_active = 1
+
+            AND (
+                IFNULL(TRIM(p.gender), '') = ''
+                OR LOWER(TRIM(p.gender)) = 'all'
+                OR LOWER(TRIM(p.gender)) = LOWER(%(gender)s)
+            )
+
+            -- Country: Blank, All, or exact match
+            AND (
+                IFNULL(TRIM(p.country), '') = ''
+                OR LOWER(TRIM(p.country)) = 'all'
+                OR LOWER(TRIM(p.country)) = LOWER(%(country)s)
+            )
+
+            -- Location: Blank, All, or exact match
+            AND (
+                IFNULL(TRIM(p.location), '') = ''
+                OR LOWER(TRIM(p.location)) = 'all'
+                OR LOWER(TRIM(p.location)) = LOWER(%(location)s)
+            )
+
+            -- Exclude already agreed policies
+            AND (
+                t.name IS NULL
+                OR IFNULL(t.is_agree, 0) = 0
+            )
+
+        ORDER BY p.creation DESC
+
+    """, {
+        "employee": employee.name,
+        "gender": employee.gender or "",
+        "country": employee.custom_country or "",
+        "location": employee.custom_work_location or ""
+    }, as_dict=True)
+
+    return {
+        "success": True,
+        "message": "Policy details fetched successfully",
+        "data": policies
+    }
+@frappe.whitelist(allow_guest=False)
 def leave():
     method = frappe.request.method
 
