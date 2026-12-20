@@ -45,23 +45,32 @@
   "engineer_email",
   "region",
   "engineer_budget_section",
-  "budget_hourly_rate",
+  "budget_fullday_rate",
   "budget_fixedvisit_rate",
   "column_break_rlcd",
   "budget_halfday_rate",
   "budget_travel_cost",
   "column_break_jfzp",
-  "budget_fullday_rate",
+  "budget_hourly_rate",
   "section_break_acnr",
   "rate_currency",
   "section_break_aabw",
+  "full_day_rate",
   "hourly_rate",
   "fixed_rate",
   "column_break_nalx",
   "half_day_rate",
   "travel_cost",
   "column_break_yjla",
-  "full_day_rate",
+  "engineer_margin",
+  "section_break_mmhq",
+  "hourlyrate_margin",
+  "fixedvisit_margin",
+  "column_break_hvxq",
+  "halfday_margin",
+  "travelcost_margin",
+  "column_break_afvq",
+  "fullday_margin",
   "section_break_lkhn",
   "bank_account",
   "bank_details_section",
@@ -101,6 +110,15 @@
   "column_break_ymlx",
   "outcome",
   "engineer_rate_tab",
+  "engineer_rate_tab1",
+  "fullday_rate",
+  "hourlyrate",
+  "travelcost",
+  "column_break_tamh",
+  "halfday_rate",
+  "fixedvisit_rate",
+  "wh",
+  "section_break_zhxr",
   "column_break_hqzi",
   "eng_cost",
   "other_cost",
@@ -362,27 +380,32 @@
   {
    "fieldname": "hourly_rate",
    "fieldtype": "Float",
-   "label": "Hourly Rate"
+   "label": "Hourly Rate",
+   "read_only_depends_on": "eval:![\"FSO Assigned\",\"In Progress\",\"Rework Required\"].includes(doc.workflow_state)"
   },
   {
    "fieldname": "half_day_rate",
    "fieldtype": "Float",
-   "label": "Half Day Rate"
+   "label": "Half Day Rate",
+   "read_only_depends_on": "eval:![\"FSO Assigned\",\"In Progress\",\"Rework Required\"].includes(doc.workflow_state)"
   },
   {
    "fieldname": "full_day_rate",
    "fieldtype": "Float",
-   "label": "Full Day Rate"
+   "label": "Full Day Rate",
+   "read_only_depends_on": "eval:![\"FSO Assigned\",\"In Progress\",\"Rework Required\"].includes(doc.workflow_state)"
   },
   {
    "fieldname": "fixed_rate",
    "fieldtype": "Float",
-   "label": "Fixed Visit Rate"
+   "label": "Fixed Visit Rate",
+   "read_only_depends_on": "eval:![\"FSO Assigned\",\"In Progress\",\"Rework Required\"].includes(doc.workflow_state)"
   },
   {
    "fieldname": "travel_cost",
    "fieldtype": "Float",
-   "label": "Travel Cost"
+   "label": "Travel Cost",
+   "read_only_depends_on": "eval:![\"FSO Assigned\",\"In Progress\",\"Rework Required\"].includes(doc.workflow_state)"
   },
   {
    "fieldname": "category",
@@ -447,9 +470,7 @@
    "fieldname": "rate_currency",
    "fieldtype": "Link",
    "label": "Rate Currency",
-   "mandatory_depends_on": "eval:doc.workflow_state==\"In Progress\"",
-   "options": "Currency",
-   "read_only_depends_on": "eval:doc.workflow_state != \"In Progress\""
+   "options": "Currency"
   },
   {
    "fieldname": "fso_assign_owner",
@@ -499,11 +520,9 @@
    "fieldtype": "Column Break"
   },
   {
-   "depends_on": "eval:doc.workflow_state == \"In Progress\"",
    "fieldname": "section_break_aabw",
    "fieldtype": "Section Break",
-   "label": "<b style=\"color:#2490EF;font-size:15px\">Engineer Rates</b>",
-   "read_only_depends_on": "eval:doc.workflow_state != \"In Progress\""
+   "label": "<b style=\"color:#2490EF;font-size:15px\">Engineer Rates</b>"
   },
   {
    "fieldname": "column_break_nalx",
@@ -587,7 +606,7 @@
   {
    "fieldname": "visit_record_tab",
    "fieldtype": "Tab Break",
-   "label": "Visit Record"
+   "label": "Activity Record"
   },
   {
    "depends_on": "eval:[\"Pending FSO Payment\",\"Pending SDM Billing\",\"Pending FSO Head Approval\",\"Pending Finance\",\"Completed\"].includes(doc.workflow_state)",
@@ -702,12 +721,14 @@
   {
    "fieldname": "budget_hourly_rate",
    "fieldtype": "Float",
-   "label": "Hourly Rate"
+   "label": "Hourly Rate",
+   "read_only": 1
   },
   {
    "fieldname": "budget_fixedvisit_rate",
    "fieldtype": "Float",
-   "label": "Fixed Visit Rate"
+   "label": "Fixed Visit Rate",
+   "read_only": 1
   },
   {
    "fieldname": "column_break_rlcd",
@@ -716,12 +737,14 @@
   {
    "fieldname": "budget_halfday_rate",
    "fieldtype": "Float",
-   "label": "Half Day Rate"
+   "label": "Half Day Rate",
+   "read_only": 1
   },
   {
    "fieldname": "budget_travel_cost",
    "fieldtype": "Float",
-   "label": "Travel Cost"
+   "label": "Travel Cost",
+   "read_only": 1
   },
   {
    "fieldname": "column_break_jfzp",
@@ -730,25 +753,129 @@
   {
    "fieldname": "budget_fullday_rate",
    "fieldtype": "Float",
-   "label": "Full Day Rate"
+   "label": "Full Day Rate",
+   "read_only": 1
   },
   {
    "fieldname": "engineer_budget_section",
    "fieldtype": "Section Break",
-   "label": "<b style=\"color:#2490EF;font-size:15px\">Engineer Budget</b>"
+   "label": "<b style=\"color:#2490EF;font-size:15px\">Engineer Budget</b>",
+   "read_only": 1
   },
   {
    "fetch_from": "engineer_name.currency",
    "fieldname": "currency",
    "fieldtype": "Data",
    "label": "Currency"
+  },
+  {
+   "fieldname": "section_break_mmhq",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "hourlyrate_margin",
+   "fieldtype": "Float",
+   "hidden": 1,
+   "label": "HR Margin",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_hvxq",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "halfday_margin",
+   "fieldtype": "Float",
+   "hidden": 1,
+   "label": "HD Margin",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_afvq",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fullday_margin",
+   "fieldtype": "Float",
+   "hidden": 1,
+   "label": "FD Margin",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fixedvisit_margin",
+   "fieldtype": "Float",
+   "hidden": 1,
+   "label": "FV Margin",
+   "read_only": 1
+  },
+  {
+   "fieldname": "travelcost_margin",
+   "fieldtype": "Float",
+   "hidden": 1,
+   "label": "Travel Cost Margin",
+   "read_only": 1
+  },
+  {
+   "fieldname": "engineer_margin",
+   "fieldtype": "HTML",
+   "label": "Engineer Margin"
+  },
+  {
+   "fieldname": "fullday_rate",
+   "fieldtype": "Float",
+   "label": "Full Day Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_zhxr",
+   "fieldtype": "Section Break",
+   "label": "<b style=\"color:#2490EF;font-size:15px\">Engineer Billing</b>"
+  },
+  {
+   "fieldname": "column_break_tamh",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "halfday_rate",
+   "fieldtype": "Float",
+   "label": "Half Day Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "hourlyrate",
+   "fieldtype": "Float",
+   "label": "Hourly Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fixedvisit_rate",
+   "fieldtype": "Float",
+   "label": "Fixed Visit Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "wh",
+   "fieldtype": "Float",
+   "label": "Working Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "engineer_rate_tab1",
+   "fieldtype": "Section Break",
+   "label": "<b style=\"color:#2490EF;font-size:15px\">Engineer Rate</b>"
+  },
+  {
+   "fieldname": "travelcost",
+   "fieldtype": "Float",
+   "label": "Travel Cost",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-16 15:20:59.386552",
+ "modified": "2026-12-19 16:25:02.247989",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "FSO Engineer Alignment",

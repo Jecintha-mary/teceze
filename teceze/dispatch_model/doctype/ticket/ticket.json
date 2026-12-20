@@ -9,9 +9,6 @@
  "engine": "InnoDB",
  "field_order": [
   "details",
-  "section_break_zj7i",
-  "amended_from",
-  "naming_series",
   "client_and_project_section",
   "category",
   "region",
@@ -20,32 +17,9 @@
   "site_country",
   "column_break_fkdw",
   "project_name",
-  "section_break_ohdb",
-  "sdm",
-  "column_break_aofl",
-  "sdm_email",
-  "section_break_xsgu",
-  "activity__details",
-  "ticket_details",
-  "ticket_owner",
-  "timing_and_service_level_section",
-  "column_break_ppjm",
-  "email_received_time",
-  "column_break_xlmt",
-  "act_time",
-  "time_zone",
-  "section_break_kyey",
-  "service_level",
-  "column_break_cwcp",
-  "activity_duration",
-  "city",
-  "column_break_vqry",
-  "period",
-  "activity_time_zone",
-  "filter_time_zone",
-  "column_break_vnqq",
-  "activity_date",
-  "activity_time",
+  "section_break_zj7i",
+  "amended_from",
+  "naming_series",
   "section_break_dttd",
   "site_location",
   "site_and_scope_section",
@@ -60,6 +34,32 @@
   "longitude",
   "column_break_qqbf",
   "site_map",
+  "section_break_ohdb",
+  "sdm",
+  "column_break_aofl",
+  "sdm_email",
+  "section_break_kyey",
+  "service_level",
+  "filter_time_zone",
+  "column_break_cwcp",
+  "activity_duration",
+  "activity_time",
+  "city",
+  "column_break_vqry",
+  "period",
+  "email_received_time",
+  "activity_time_zone",
+  "column_break_vnqq",
+  "activity_date",
+  "section_break_xsgu",
+  "activity__details",
+  "ticket_details",
+  "ticket_owner",
+  "timing_and_service_level_section",
+  "column_break_ppjm",
+  "column_break_xlmt",
+  "act_time",
+  "time_zone",
   "section_break_sfdl",
   "location_address",
   "requirement__description",
@@ -180,6 +180,8 @@
   {
    "fieldname": "activity_duration",
    "fieldtype": "Float",
+   "hide_days": 1,
+   "hide_seconds": 1,
    "label": "Activity Duration",
    "non_negative": 1,
    "reqd": 1
@@ -193,6 +195,7 @@
   {
    "fieldname": "requirement__description",
    "fieldtype": "Small Text",
+   "hidden": 1,
    "label": "Requirement / Description"
   },
   {
@@ -335,22 +338,22 @@
   {
    "fieldname": "city",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "City",
-   "options": "City",
-   "reqd": 1
+   "options": "City"
   },
   {
    "fieldname": "filter_time_zone",
    "fieldtype": "Link",
    "label": "Activity Time Zone",
-   "options": "Time Zone"
+   "options": "Time Zone",
+   "read_only": 1
   },
   {
    "fieldname": "act_time",
    "fieldtype": "Link",
    "label": "Time Zone",
-   "options": "Time Zone",
-   "reqd": 1
+   "options": "Time Zone"
   },
   {
    "fieldname": "section_break_kyey",
@@ -439,9 +442,9 @@
    "read_only": 1
   },
   {
-   "fetch_from": "project_name.custom_region",
    "fieldname": "region",
-   "fieldtype": "Data",
+   "fieldtype": "Select",
+   "hidden": 1,
    "label": "Region"
   },
   {
@@ -496,7 +499,6 @@
    "fieldtype": "Column Break"
   },
   {
-   "fetch_from": "project_name.custom_country",
    "fieldname": "site_country",
    "fieldtype": "Data",
    "hidden": 1,
@@ -507,7 +509,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-15 13:49:30.407590",
+ "modified": "2026-12-19 16:37:05.414964",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Ticket",

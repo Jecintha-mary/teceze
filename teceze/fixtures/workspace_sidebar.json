@@ -15223,9 +15223,25 @@
     "show_arrow": 0,
     "type": "Link",
     "url": null
+   },
+   {
+    "child": 1,
+    "collapsible": 1,
+    "filters": null,
+    "icon": null,
+    "indent": 0,
+    "keep_closed": 0,
+    "label": "Dashboard",
+    "link_to": "marketing-dashboard",
+    "link_type": "Page",
+    "navigate_to_tab": null,
+    "route_options": null,
+    "show_arrow": 0,
+    "type": "Link",
+    "url": null
    }
   ],
-  "modified": "2026-12-15 16:37:05.311533",
+  "modified": "2026-12-18 17:43:35.954223",
   "module": "CRM",
   "module_onboarding": null,
   "name": "CRM Desk",
@@ -15431,6 +15447,22 @@
     "url": null
    },
    {
+    "child": 0,
+    "collapsible": 1,
+    "filters": null,
+    "icon": "projects",
+    "indent": 0,
+    "keep_closed": 0,
+    "label": "Projects",
+    "link_to": "Project",
+    "link_type": "DocType",
+    "navigate_to_tab": null,
+    "route_options": null,
+    "show_arrow": 0,
+    "type": "Link",
+    "url": null
+   },
+   {
     "child": 1,
     "collapsible": 1,
     "filters": null,
@@ -15511,7 +15543,7 @@
     "url": null
    }
   ],
-  "modified": "2026-11-17 12:05:34.280320",
+  "modified": "2026-12-19 11:54:01.344963",
   "module": "Dispatch Model",
   "module_onboarding": null,
   "name": "Dispatch",

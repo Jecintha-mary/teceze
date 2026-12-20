@@ -105,7 +105,14 @@ class ActivityAndSignOff(Document):
 				"engineer_remarks": self.engineer_remarks,
 				"sign_off_sheet": self.sign_off_sheet,
 				"outcome": self.outcome,
-				"rescheduled_date":self.rescheduled_date
+				"rescheduled_date":self.rescheduled_date,
+				#engineer rate Visible 
+				"fullday_rate":self.full_day_rate,
+				"halfday_rate":self.half_day_rate,
+				"hourlyrate":self.hourly_rate,
+				"fixedvisit_rate":self.fixed_visit_rate,
+				"travelcost":self.travel_cost,
+				"wh":self.working_hours
 			},
 			update_modified=True
 			)

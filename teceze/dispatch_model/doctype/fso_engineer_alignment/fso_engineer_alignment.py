@@ -4,9 +4,12 @@
 import frappe
 from frappe.model.document import Document
 
+import json
+
 allowed_states = [
     "FSO Assigned",
     "In Progress",
+    "SDM Pending Approval",
     "Pending SDC Validation",
     "Rework Required",
     "FSO Rejection Closure",
@@ -16,8 +19,21 @@ allowed_states = [
 
 class FSOEngineerAlignment(Document):
 	def validate(self):
-		if self.workflow_state == "In Progress":
-			self.send_mail_for_assign_user()
+		previous_doc = self.get_doc_before_save()
+
+		if self.workflow_state == "In Progress" and not self.fso_assign_owner:
+			frappe.throw("FSO Assign Owner is Mandatory!")
+
+		if previous_doc:
+			previous_state = previous_doc.workflow_state
+
+			if self.workflow_state == "In Progress":
+
+				if previous_state == "FSO Assigned":
+					self.send_mail_for_assign_user()
+
+				elif previous_state == "Pending SDM Approval":
+					self.send_mail_for_sdm_rejection()
 		if self.workflow_state == "Pending SDC Validation" and not self.progress_update:
 			self.send_sdc_validation_email()
 		if self.workflow_state == "Pending SDC Validation" and self.progress_update:
@@ -41,12 +57,16 @@ class FSOEngineerAlignment(Document):
 			self.create_sign_off()
 		new_state = self.workflow_state
 		#mandatory field validation when fso process
-		if self.workflow_state == "Pending SDC Validation":
+		if self.workflow_state == "Pending SDM Approval":
 			mandatory_fields = {
 				"engineer_name": "Engineer Name",
-				"rate_currency": "Rate Currency",
+				# "rate_currency": "Rate Currency",
 				"bank_account": "Select Bank Account",
-				"scheduled_date": "Scheduled Date"
+				"scheduled_date": "Scheduled Date",
+				# "full_day_rate":"Full Day Rate",
+				# "half_day_rate":"Half Day Rate",
+				# "hourly_rate":"Hourly Rate",
+				# "fixed_rate":"Fixed Visit Rate"
 			}
 			missing_fields = [
 							label
@@ -113,6 +133,8 @@ class FSOEngineerAlignment(Document):
 		)
 		if ((self.workflow_state == "Pending SDM Billing") and not self.payment_request):
 			self.create_payment()
+		
+
 			
 		
 
@@ -144,6 +166,7 @@ class FSOEngineerAlignment(Document):
 					)
 	def on_update(self):
 		sync_ticket(self, self.workflow_state)
+	
 	def get_sdc_recipients(self):
 			if not self.ticket:
 				return []
@@ -171,6 +194,17 @@ class FSOEngineerAlignment(Document):
 		else:
 			subject =f"Rework SDC Validation Required - {self.name}"
 			comments = self.get("_comments") or []
+			if isinstance(comments, str):
+				comments = [comments]
+
+			last_comment = comments[-1] if comments else ""
+
+			if isinstance(last_comment, dict):
+				comment_text = last_comment.get("comment", "")
+				comment_by = last_comment.get("by", "")
+			else:
+				comment_text = last_comment
+				comment_by = ""
 			message =  f"""
             <div style="font-family: Arial, Helvetica, sans-serif;
                         background-color: #f5f7fa; padding: 30px 15px;">
@@ -204,8 +238,8 @@ class FSOEngineerAlignment(Document):
                                 border-left: 4px solid #f59e0b;
                                 padding: 10px 14px; margin: 18px 0;">
                         <strong style="color: #12344d;">Last comment:</strong>
-                        {comments[-1].get("comment", "")}
-                        by {comments[-1].get("by", "")}
+                        {comment_text}
+						by {comment_by}
                     </div>
                     ''' if comments else ''}
 
@@ -352,6 +386,17 @@ class FSOEngineerAlignment(Document):
 
 			subject =  (f"SDC Validation Required - {self.name}")
 			comments = self.get("_comments") or []
+			if isinstance(comments, str):
+				comments = [comments]
+
+			last_comment = comments[-1] if comments else ""
+
+			if isinstance(last_comment, dict):
+				comment_text = last_comment.get("comment", "")
+				comment_by = last_comment.get("by", "")
+			else:
+				comment_text = last_comment
+				comment_by = ""
 
 			message = f"""
 			<div style="font-family: Arial, Helvetica, sans-serif;
@@ -386,8 +431,8 @@ class FSOEngineerAlignment(Document):
                                     border-left: 4px solid #f59e0b;
                                     padding: 10px 14px; margin: 18px 0;">
                             <strong style="color: #12344d;">Last comment:</strong>
-                            {comments[-1].get("comment", "")}
-                            by {comments[-1].get("by", "")}
+                            {comment_text}
+							by {comment_by}
                         </div>
                         ''' if comments else ''}
 
@@ -639,6 +684,150 @@ class FSOEngineerAlignment(Document):
 				reference_doctype=self.doctype,
 				reference_name=self.name
 			)
+	
+	def send_mail_for_sdm_rejection(self):
+		if not self.fso_assign_owner:
+			return
+
+		fso_owner_name = frappe.db.get_value(
+			"User", self.fso_assign_owner, "full_name"
+		) or "User"
+
+		subject = f"FSO - Engineer Alignment Rejected - {self.name}"
+
+		message = f"""
+		<div style="font-family: Arial, Helvetica, sans-serif;
+					background-color: #f5f7fa; padding: 30px 15px;">
+
+			<div style="max-width: 650px; margin: 0 auto;
+						background-color: #ffffff;
+						border: 1px solid #e2e8f0;
+						border-radius: 8px; overflow: hidden;">
+
+				<!-- Header -->
+				<div style="background-color: #12344d; padding: 20px 25px;">
+					<h2 style="margin: 0; color: #ffffff; font-size: 20px;">
+						FSO Engineer Alignment Rejected
+					</h2>
+				</div>
+
+				<!-- Body -->
+				<div style="padding: 25px; color: #334155;
+							font-size: 14px; line-height: 1.6;">
+
+					<p>Dear {fso_owner_name},</p>
+
+					<p>
+						The engineer alignment <strong>{self.name}</strong>
+						has been rejected by the SDM.
+					</p>
+
+					<p>
+						Please review the alignment, reassign the engineer,
+						and resubmit it for approval.
+					</p>
+
+					<!-- Details Heading -->
+					<div style="background-color: #eef6f8;
+								border-left: 4px solid #168aad;
+								padding: 10px 14px; margin: 22px 0 12px;">
+						<strong style="color: #12344d; font-size: 15px;">
+							Rejection Details
+						</strong>
+					</div>
+
+					<!-- Details Table -->
+					<table style="width: 100%; border-collapse: collapse;
+								font-size: 14px; margin-bottom: 22px;">
+
+						<tr>
+							<td width="40%" style="padding: 10px 12px;
+								background-color: #f8fafc;
+								border-bottom: 1px solid #e2e8f0;">
+								<strong>Alignment ID</strong>
+							</td>
+							<td style="padding: 10px 12px;
+								border-bottom: 1px solid #e2e8f0;">
+								{self.name}
+							</td>
+						</tr>
+
+						<tr>
+							<td style="padding: 10px 12px;
+								background-color: #f8fafc;
+								border-bottom: 1px solid #e2e8f0;">
+								<strong>FSO Owner</strong>
+							</td>
+							<td style="padding: 10px 12px;
+								border-bottom: 1px solid #e2e8f0;">
+								{self.fso_assign_owner or ''}
+							</td>
+						</tr>
+
+						<tr>
+							<td style="padding: 10px 12px;
+								background-color: #f8fafc;
+								border-bottom: 1px solid #e2e8f0;">
+								<strong>Status</strong>
+							</td>
+							<td style="padding: 10px 12px;
+								border-bottom: 1px solid #e2e8f0;">
+								Rejected by SDM
+							</td>
+						</tr>
+
+					</table>
+
+					<!-- View Alignment Button -->
+					<div style="text-align: center; margin: 25px 0;">
+						<a href="{frappe.utils.get_url_to_form(self.doctype, self.name)}"
+						style="display: inline-block;
+								background-color: #168aad;
+								color: #ffffff;
+								text-decoration: none;
+								padding: 12px 24px;
+								border-radius: 5px;
+								font-size: 14px;
+								font-weight: 600;">
+							View Alignment
+						</a>
+					</div>
+
+					<!-- Signature -->
+					<p style="margin-bottom: 0;">
+						Regards,<br>
+						<strong style="color: #12344d;">
+							Teceze Support Team
+						</strong><br>
+						<span style="color: #94a3b8; font-size: 12px;">
+							TECEZE Portal
+						</span>
+					</p>
+
+				</div>
+
+				<!-- Footer -->
+				<div style="background-color: #f8fafc;
+							border-top: 1px solid #e2e8f0;
+							padding: 12px 25px; text-align: center;">
+					<span style="font-size: 11px; color: #94a3b8;">
+						This is an automated notification from TECEZE Portal.
+						Please do not reply to this email.
+					</span>
+				</div>
+
+			</div>
+		</div>
+		"""
+
+		frappe.sendmail(
+			recipients=[self.fso_assign_owner],
+			subject=subject,
+			message=message,
+			reference_doctype=self.doctype,
+			reference_name=self.name
+    )
+
 	def create_payment(self):
 		payment = frappe.new_doc("Dispatch Payment Request")
 		#Engineer Details
@@ -648,7 +837,7 @@ class FSOEngineerAlignment(Document):
 		payment.recruiter_name = self.recruiter_name
 		payment.region = self.region
 		payment.country = self.country
-		payment.currency = self.rate_currency 
+		#payment.currency = self.currency
 		payment.account_name = self.name_on_account
 		payment.acc_no = self.account_number
 		payment.bank_name  = self.bank_name
@@ -677,7 +866,30 @@ class FSOEngineerAlignment(Document):
 		payment.sign_off_sheet= self.sign_off_sheet
 		payment.outcome = self.outcome
 		payment.rescheduled_date=self.rescheduled_date
-		payment.billing_currency=self.rate_currency
+		payment.billing_currency=self.currency
+		ticket = frappe.get_doc("Ticket", self.ticket)
+		project = frappe.get_doc("Project", ticket.project_name)
+
+		rate = next(
+			(
+				row for row in project.custom_rate_card
+				if row.country == self.country
+				and row.currency == self.currency
+			),
+			None
+		)
+
+		if not rate:
+			frappe.throw(
+				f"No Project Rate Card found for {self.country} - {self.currency}"
+			)
+
+		# Fetch original Project Rate Card values (without margin deduction)
+		payment.full_day_rate = rate.full_day
+		payment.half_day_rate = rate.half_day
+		payment.hourly_rate = rate.hourly
+		payment.fixed_visit_rate = rate.fixed_visit
+		payment.travel_budget = rate.travel
 				
 		payment.insert(ignore_permissions=True)
 		frappe.msgprint(
@@ -748,7 +960,7 @@ class FSOEngineerAlignment(Document):
 		sign_off.fso_owner = self.fso_owner
 		sign_off.fso_assign_owner = self.fso_assign_owner
 		sign_off.region = self.region
-		sign_off.rate_currency = self.rate_currency
+		sign_off.rate_currency = self.currency
 		sign_off.full_day_rate = self.full_day_rate
 		sign_off.hourly_rate = self.hourly_rate
 		sign_off.half_day_rate = self.half_day_rate
@@ -795,15 +1007,28 @@ def get_engineer_permission_query(user):
     if not user:
         user = frappe.session.user
 
-    # System Manager can view all tickets
+    # System Manager and FSO Owner can view all records
     if any(role in frappe.get_roles(user) for role in ["System Manager", "FSO Owner"]):
         return ""
 
-    # Other users can view tickets owned by them
-    return "`tabFSO Engineer Alignment`.fso_assign_owner = {}".format(
-        frappe.db.escape(user)
+    return """
+        (
+            `tabFSO Engineer Alignment`.fso_assign_owner = {user}
+
+            OR EXISTS (
+                SELECT 1
+                FROM `tabTicket` AS ticket
+                INNER JOIN `tabProject` AS project
+                    ON project.name = ticket.project_name
+                WHERE ticket.name = `tabFSO Engineer Alignment`.ticket
+                AND project.custom_sdm_email = {user}
+            )
+        )
+    """.format(
+        user=frappe.db.escape(user)
     )
-import json
+
+
 
 def sync_ticket(doc, state):
 	if not state:

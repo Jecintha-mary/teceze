@@ -18,6 +18,7 @@
   "country",
   "column_break_xygg",
   "fso_owner",
+  "currency",
   "bank_details_section",
   "bank_details",
   "section_break_yyvr",
@@ -49,10 +50,10 @@
   {
    "fieldname": "fso_owner",
    "fieldtype": "Link",
+   "hidden": 1,
    "in_list_view": 1,
    "label": "FSO Owner",
-   "options": "FSO User",
-   "reqd": 1
+   "options": "FSO User"
   },
   {
    "fieldname": "engineer_contact",
@@ -116,12 +117,19 @@
    "fieldtype": "Table",
    "label": "Bank Details",
    "options": "Engineer Bank Details"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "reqd": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 12:44:35.528151",
+ "modified": "2026-12-16 14:59:10.833766",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Engineer Onboarding",

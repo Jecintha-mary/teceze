@@ -177,7 +177,7 @@
    "depends_on": "eval:![\"Pending SDC Validation\",\"Rework Required\"].includes(doc.workflow_state)",
    "fieldname": "visit_record_tab",
    "fieldtype": "Tab Break",
-   "label": "<b style=\"color:#555555;font-size:15px\">Visit Record</b>"
+   "label": "<b style=\"color:#555555;font-size:15px\">Activity Record</b>"
   },
   {
    "fieldname": "activity_data_",
@@ -584,7 +584,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-01 12:34:05.632245",
+ "modified": "2026-12-19 12:39:39.177156",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Activity And Sign-Off",

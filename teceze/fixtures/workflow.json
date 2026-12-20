@@ -935,7 +935,7 @@
   "document_type": "Dispatch Payment Request",
   "enable_action_confirmation": 0,
   "is_active": 1,
-  "modified": "2026-11-30 12:05:29.891923",
+  "modified": "2026-12-19 17:33:08.316030",
   "name": "Dispatch Payment Request Workflow",
   "override_status": 0,
   "send_email_alert": 0,
@@ -969,7 +969,7 @@
     "workflow_builder_id": null
    },
    {
-    "allow_edit": "Finance",
+    "allow_edit": "Accounts Manager",
     "avoid_status_override": 0,
     "doc_status": "0",
     "evaluate_as_expression": 0,
@@ -983,7 +983,7 @@
     "workflow_builder_id": null
    },
    {
-    "allow_edit": "Finance",
+    "allow_edit": "Accounts Manager",
     "avoid_status_override": 0,
     "doc_status": "0",
     "evaluate_as_expression": 0,
@@ -999,7 +999,7 @@
   ],
   "transitions": [
    {
-    "action": "Send to FSO Head",
+    "action": "FSO Head Approval",
     "allow_self_approval": 1,
     "allowed": "SDM",
     "condition": "doc.margin_percentage < 50",
@@ -1010,7 +1010,7 @@
     "workflow_builder_id": null
    },
    {
-    "action": "Send to Finance",
+    "action": "Finance Billing",
     "allow_self_approval": 1,
     "allowed": "SDM",
     "condition": "doc.margin_percentage >= 50",
@@ -1045,7 +1045,7 @@
    {
     "action": "Complete",
     "allow_self_approval": 1,
-    "allowed": "System Manager",
+    "allowed": "Accounts Manager",
     "condition": null,
     "next_state": "Completed",
     "send_email_to_creator": 0,
@@ -1056,7 +1056,7 @@
    {
     "action": "Reject",
     "allow_self_approval": 1,
-    "allowed": "System Manager",
+    "allowed": "Accounts Manager",
     "condition": null,
     "next_state": "Pending FSO Head Approval",
     "send_email_to_creator": 0,
@@ -2730,7 +2730,7 @@
   "document_type": "Ticket",
   "enable_action_confirmation": 0,
   "is_active": 1,
-  "modified": "2026-12-17 12:39:04.851569",
+  "modified": "2026-12-19 12:53:00.914574",
   "name": "Dispatch Ticket Workflow",
   "override_status": 0,
   "send_email_alert": 0,
@@ -2934,7 +2934,7 @@
   ],
   "transitions": [
    {
-    "action": "Assign to FSO",
+    "action": "Submit",
     "allow_self_approval": 1,
     "allowed": "Service Desk",
     "condition": null,
@@ -3120,7 +3120,7 @@
   "document_type": "FSO Engineer Alignment",
   "enable_action_confirmation": 0,
   "is_active": 1,
-  "modified": "2026-12-17 12:16:03.508558",
+  "modified": "2026-12-19 12:00:10.036453",
   "name": "Dispatch Engineer Workflow",
   "override_status": 0,
   "send_email_alert": 0,
@@ -3293,7 +3293,7 @@
     "workflow_builder_id": null
    },
    {
-    "action": "Send To SDM",
+    "action": "Engineer Approval",
     "allow_self_approval": 1,
     "allowed": "FSO",
     "condition": null,
@@ -4914,7 +4914,7 @@
   "document_type": "Offer Request",
   "enable_action_confirmation": 0,
   "is_active": 1,
-  "modified": "2026-11-26 16:40:35.028506",
+  "modified": "2026-12-18 17:04:21.166771",
   "name": "Offer Request",
   "override_status": 0,
   "send_email_alert": 0,
@@ -4960,11 +4960,25 @@
     "update_field": "status",
     "update_value": "Pending Approval",
     "workflow_builder_id": null
+   },
+   {
+    "allow_edit": "Recruiter Lead",
+    "avoid_status_override": 0,
+    "doc_status": "0",
+    "evaluate_as_expression": 0,
+    "is_optional_state": 0,
+    "message": null,
+    "next_action_email_template": null,
+    "send_email": 1,
+    "state": "Offer Request Send to HR",
+    "update_field": "status",
+    "update_value": "Offer Request Send to HR",
+    "workflow_builder_id": null
    }
   ],
   "transitions": [
    {
-    "action": "Send Request",
+    "action": "Send For Approval",
     "allow_self_approval": 1,
     "allowed": "Recruiter",
     "condition": null,
@@ -4984,6 +4998,17 @@
     "state": "Draft",
     "transition_tasks": null,
     "workflow_builder_id": null
+   },
+   {
+    "action": "Approve",
+    "allow_self_approval": 1,
+    "allowed": "Recruiter Lead",
+    "condition": null,
+    "next_state": "Offer Request Send to HR",
+    "send_email_to_creator": 0,
+    "state": "Offer Request",
+    "transition_tasks": null,
+    "workflow_builder_id": null
    }
   ],
   "workflow_data": null,
@@ -4996,7 +5021,7 @@
   "document_type": "Job Applicant",
   "enable_action_confirmation": 0,
   "is_active": 1,
-  "modified": "2026-12-14 17:11:21.024880",
+  "modified": "2026-12-19 13:02:28.827540",
   "name": "Job Applicant Workflow",
   "override_status": 0,
   "send_email_alert": 0,
@@ -5812,6 +5837,76 @@
     "update_field": "status",
     "update_value": "Screening Finalized",
     "workflow_builder_id": null
+   },
+   {
+    "allow_edit": "Recruiter",
+    "avoid_status_override": 0,
+    "doc_status": "0",
+    "evaluate_as_expression": 0,
+    "is_optional_state": 0,
+    "message": null,
+    "next_action_email_template": null,
+    "send_email": 1,
+    "state": "Offer Request",
+    "update_field": "status",
+    "update_value": "Offer Request",
+    "workflow_builder_id": null
+   },
+   {
+    "allow_edit": "Recruiter",
+    "avoid_status_override": 0,
+    "doc_status": "0",
+    "evaluate_as_expression": 0,
+    "is_optional_state": 0,
+    "message": null,
+    "next_action_email_template": null,
+    "send_email": 1,
+    "state": "Supporting Documents Verified",
+    "update_field": "status",
+    "update_value": "Supporting Documents Verified",
+    "workflow_builder_id": null
+   },
+   {
+    "allow_edit": "System Manager",
+    "avoid_status_override": 0,
+    "doc_status": "0",
+    "evaluate_as_expression": 0,
+    "is_optional_state": 0,
+    "message": null,
+    "next_action_email_template": null,
+    "send_email": 1,
+    "state": "Onboarded",
+    "update_field": "status",
+    "update_value": "Onboarded",
+    "workflow_builder_id": null
+   },
+   {
+    "allow_edit": "HR Manager",
+    "avoid_status_override": 0,
+    "doc_status": "0",
+    "evaluate_as_expression": 0,
+    "is_optional_state": 0,
+    "message": null,
+    "next_action_email_template": null,
+    "send_email": 1,
+    "state": "Onboarded",
+    "update_field": "status",
+    "update_value": "Onboarded",
+    "workflow_builder_id": null
+   },
+   {
+    "allow_edit": "HR User",
+    "avoid_status_override": 0,
+    "doc_status": "0",
+    "evaluate_as_expression": 0,
+    "is_optional_state": 0,
+    "message": null,
+    "next_action_email_template": null,
+    "send_email": 1,
+    "state": "Onboarded",
+    "update_field": "status",
+    "update_value": "onboarded",
+    "workflow_builder_id": null
    }
   ],
   "transitions": [
@@ -5838,28 +5933,6 @@
     "workflow_builder_id": null
    },
    {
-    "action": "Schedule L1",
-    "allow_self_approval": 1,
-    "allowed": "Recruiter",
-    "condition": null,
-    "next_state": "L1 Interview Scheduled",
-    "send_email_to_creator": 0,
-    "state": "Associated",
-    "transition_tasks": null,
-    "workflow_builder_id": null
-   },
-   {
-    "action": "Schedule L1",
-    "allow_self_approval": 1,
-    "allowed": "System Manager",
-    "condition": null,
-    "next_state": "L1 Interview Scheduled",
-    "send_email_to_creator": 0,
-    "state": "Associated",
-    "transition_tasks": null,
-    "workflow_builder_id": null
-   },
-   {
     "action": "Start Screening",
     "allow_self_approval": 1,
     "allowed": "System Manager",
@@ -6234,28 +6307,6 @@
     "workflow_builder_id": null
    },
    {
-    "action": "Request Offer Letter to HR",
-    "allow_self_approval": 1,
-    "allowed": "Recruiter",
-    "condition": null,
-    "next_state": "Offer Request Sent to HR",
-    "send_email_to_creator": 0,
-    "state": "Shortlist",
-    "transition_tasks": null,
-    "workflow_builder_id": null
-   },
-   {
-    "action": "Request Offer Letter to HR",
-    "allow_self_approval": 1,
-    "allowed": "System Manager",
-    "condition": null,
-    "next_state": "Offer Request Sent to HR",
-    "send_email_to_creator": 0,
-    "state": "Shortlist",
-    "transition_tasks": null,
-    "workflow_builder_id": null
-   },
-   {
     "action": "Initiate Document Collection",
     "allow_self_approval": 1,
     "allowed": "Recruiter",
@@ -6300,35 +6351,35 @@
     "workflow_builder_id": null
    },
    {
-    "action": "Request Offer Letter to HR",
+    "action": "Support Docs Received",
     "allow_self_approval": 1,
     "allowed": "Recruiter",
     "condition": null,
-    "next_state": "Offer Request Sent to HR",
+    "next_state": "Supporting Documents Verified",
     "send_email_to_creator": 0,
     "state": "Supporting Documents Received",
     "transition_tasks": null,
     "workflow_builder_id": null
    },
    {
-    "action": "Request Offer Letter to HR",
+    "action": "Send For Approval",
     "allow_self_approval": 1,
-    "allowed": "System Manager",
+    "allowed": "Recruiter",
     "condition": null,
-    "next_state": "Offer Request Sent to HR",
+    "next_state": "Offer Request",
     "send_email_to_creator": 0,
-    "state": "Supporting Documents Received",
+    "state": "Supporting Documents Verified",
     "transition_tasks": null,
     "workflow_builder_id": null
    },
    {
     "action": "Request Offer Letter to HR",
     "allow_self_approval": 1,
-    "allowed": "HR Manager",
+    "allowed": "Recruiter Lead",
     "condition": null,
     "next_state": "Offer Request Sent to HR",
     "send_email_to_creator": 0,
-    "state": "Supporting Documents Received",
+    "state": "Offer Request",
     "transition_tasks": null,
     "workflow_builder_id": null
    },
@@ -6443,22 +6494,22 @@
     "workflow_builder_id": null
    },
    {
-    "action": "Joined",
+    "action": "Onboarding",
     "allow_self_approval": 1,
     "allowed": "System Manager",
     "condition": null,
-    "next_state": "Joined",
+    "next_state": "Onboarded",
     "send_email_to_creator": 0,
     "state": "Offer Accepted",
     "transition_tasks": null,
     "workflow_builder_id": null
    },
    {
-    "action": "Joined",
+    "action": "Onboarding",
     "allow_self_approval": 1,
     "allowed": "HR Manager",
     "condition": null,
-    "next_state": "Joined",
+    "next_state": "Onboarded",
     "send_email_to_creator": 0,
     "state": "Offer Accepted",
     "transition_tasks": null,
@@ -6479,6 +6530,28 @@
     "action": "No show",
     "allow_self_approval": 1,
     "allowed": "System Manager",
+    "condition": null,
+    "next_state": "No Show",
+    "send_email_to_creator": 0,
+    "state": "Offer Accepted",
+    "transition_tasks": null,
+    "workflow_builder_id": null
+   },
+   {
+    "action": "Onboarding",
+    "allow_self_approval": 1,
+    "allowed": "HR User",
+    "condition": null,
+    "next_state": "Onboarded",
+    "send_email_to_creator": 0,
+    "state": "Offer Accepted",
+    "transition_tasks": null,
+    "workflow_builder_id": null
+   },
+   {
+    "action": "No show",
+    "allow_self_approval": 1,
+    "allowed": "HR User",
     "condition": null,
     "next_state": "No Show",
     "send_email_to_creator": 0,
@@ -8477,8 +8550,8 @@
   "doctype": "Workflow",
   "document_type": "Salary Approval",
   "enable_action_confirmation": 0,
-  "is_active": 0,
-  "modified": "2026-12-18 12:33:51.528043",
+  "is_active": 1,
+  "modified": "2026-12-18 17:42:47.224910",
   "name": "Salary Approval Workflow",
   "override_status": 0,
   "send_email_alert": 0,
@@ -8493,12 +8566,26 @@
     "next_action_email_template": null,
     "send_email": 1,
     "state": "Draft",
-    "update_field": null,
-    "update_value": null,
+    "update_field": "status",
+    "update_value": "Draft",
     "workflow_builder_id": null
    },
    {
-    "allow_edit": "HR Manager Head",
+    "allow_edit": "HR User",
+    "avoid_status_override": 0,
+    "doc_status": "0",
+    "evaluate_as_expression": 0,
+    "is_optional_state": 0,
+    "message": null,
+    "next_action_email_template": null,
+    "send_email": 1,
+    "state": "Draft",
+    "update_field": "status",
+    "update_value": "Draft",
+    "workflow_builder_id": null
+   },
+   {
+    "allow_edit": "Department Head",
     "avoid_status_override": 0,
     "doc_status": "0",
     "evaluate_as_expression": 0,
@@ -8507,8 +8594,22 @@
     "next_action_email_template": null,
     "send_email": 1,
     "state": "Pending Approval",
-    "update_field": null,
-    "update_value": null,
+    "update_field": "status",
+    "update_value": "Sent",
+    "workflow_builder_id": null
+   },
+   {
+    "allow_edit": "HR Manager",
+    "avoid_status_override": 0,
+    "doc_status": "0",
+    "evaluate_as_expression": 0,
+    "is_optional_state": 0,
+    "message": null,
+    "next_action_email_template": null,
+    "send_email": 1,
+    "state": "Pending Approval",
+    "update_field": "status",
+    "update_value": "Sent",
     "workflow_builder_id": null
    },
    {
@@ -8521,8 +8622,8 @@
     "next_action_email_template": null,
     "send_email": 1,
     "state": "Approved",
-    "update_field": null,
-    "update_value": null,
+    "update_field": "status",
+    "update_value": "Approved",
     "workflow_builder_id": null
    },
    {
@@ -8535,12 +8636,12 @@
     "next_action_email_template": null,
     "send_email": 1,
     "state": "Rejected",
-    "update_field": null,
-    "update_value": null,
+    "update_field": "status",
+    "update_value": "Rejected",
     "workflow_builder_id": null
    },
    {
-    "allow_edit": "HR Manager",
+    "allow_edit": "HR User",
     "avoid_status_override": 0,
     "doc_status": "0",
     "evaluate_as_expression": 0,
@@ -8548,9 +8649,9 @@
     "message": null,
     "next_action_email_template": null,
     "send_email": 1,
-    "state": "offer sent",
-    "update_field": null,
-    "update_value": null,
+    "state": "Rejected",
+    "update_field": "status",
+    "update_value": "Rejected",
     "workflow_builder_id": null
    }
   ],
@@ -8567,9 +8668,31 @@
     "workflow_builder_id": null
    },
    {
+    "action": "Send For Approval",
+    "allow_self_approval": 1,
+    "allowed": "HR User",
+    "condition": null,
+    "next_state": "Pending Approval",
+    "send_email_to_creator": 0,
+    "state": "Draft",
+    "transition_tasks": null,
+    "workflow_builder_id": null
+   },
+   {
     "action": "Approve",
     "allow_self_approval": 1,
-    "allowed": "HR Manager Head",
+    "allowed": "Department Head",
+    "condition": null,
+    "next_state": "Approved",
+    "send_email_to_creator": 0,
+    "state": "Pending Approval",
+    "transition_tasks": null,
+    "workflow_builder_id": null
+   },
+   {
+    "action": "Approve",
+    "allow_self_approval": 1,
+    "allowed": "HR Manager",
     "condition": null,
     "next_state": "Approved",
     "send_email_to_creator": 0,
@@ -8580,7 +8703,18 @@
    {
     "action": "Reject",
     "allow_self_approval": 1,
-    "allowed": "HR Manager Head",
+    "allowed": "Department Head",
+    "condition": null,
+    "next_state": "Rejected",
+    "send_email_to_creator": 0,
+    "state": "Pending Approval",
+    "transition_tasks": null,
+    "workflow_builder_id": null
+   },
+   {
+    "action": "Reject",
+    "allow_self_approval": 1,
+    "allowed": "HR Manager",
     "condition": null,
     "next_state": "Rejected",
     "send_email_to_creator": 0,
@@ -8600,13 +8734,13 @@
     "workflow_builder_id": null
    },
    {
-    "action": "Send Offer",
+    "action": "Resend for Approval",
     "allow_self_approval": 1,
-    "allowed": "HR Manager",
+    "allowed": "HR User",
     "condition": null,
-    "next_state": "offer sent",
+    "next_state": "Pending Approval",
     "send_email_to_creator": 0,
-    "state": "Approved",
+    "state": "Rejected",
     "transition_tasks": null,
     "workflow_builder_id": null
    }

@@ -212,7 +212,7 @@ class Ticket(Document):
 		fso_assignment.duration = self.activity_duration
 		fso_assignment.spoc_contact = self.contact
 		fso_assignment.spoc = self.spoc_name
-		fso_assignment.location = self.location_address
+		fso_assignment.location = self.site_location
 		fso_assignment.scope = self.scope_of_work
 		fso_assignment.sdm=self.sdm
 		fso_assignment.sdm_email=self.sdm_email

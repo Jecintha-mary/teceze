@@ -32,14 +32,6 @@ frappe.ui.form.on("Ticket", {
             };
 
         });
-        // Active Time Zone filter
-        frm.set_query("filter_time_zone", function() {
-            return {
-                filters: {
-                    is_active: 1
-                }
-            };
-        });
 
         frm.set_query("act_time", function() {
             return {
@@ -76,34 +68,9 @@ frappe.ui.form.on("Ticket", {
 
         // Clear city and timezone when country changes
         frm.set_value("city", "");
-        frm.set_value("filter_time_zone", "");
-
+        
     },
-    city(frm) {
-
-        if (!frm.doc.city) {
-            frm.set_value("filter_time_zone", "");
-            return;
-        }
-
-        // Fetch Time Zone from City Master
-        frappe.db.get_value(
-            "City",
-            frm.doc.city,
-            "time_zone"
-        ).then(r => {
-
-            if (r.message && r.message.time_zone) {
-
-                const timezone = r.message.time_zone;
-                frm.set_value("filter_time_zone", timezone);
-
-
-            }
-
-        });
-
-    },
+    
 	project_name(frm) {
     frm.set_value("site_location", "");
     clear_site_fields(frm);
@@ -117,6 +84,7 @@ frappe.ui.form.on("Ticket", {
 	site_location(frm) {
 		if (!frm.doc.site_location) {
 			clear_site_fields(frm);
+            frm.set_value("filter_time_zone", "");
 			return;
 		}
 
@@ -133,6 +101,11 @@ frappe.ui.form.on("Ticket", {
 			frm.set_value("country", selected.country || "");
 			frm.set_value("street", selected.street || "");
 			frm.set_value("postal_code", selected.postal_code || "");
+            set_site_timezone(
+            frm,
+            selected.country,
+            selected.city
+        );
 		}
 	},
     refresh(frm) {
@@ -162,6 +135,33 @@ frappe.ui.form.on("Ticket", {
 
 });
 
+async function set_site_timezone(frm, country, city) {
+
+    if (!country || !city) {
+        await frm.set_value("filter_time_zone", "");
+        return;
+    }
+
+    const result = await frappe.db.get_list("City", {
+        filters: {
+            country: country,
+            city_name: city,
+            is_active: 1
+        },
+        fields: ["time_zone"],
+        limit: 1
+    });
+
+    if (result.length && result[0].time_zone) {
+        await frm.set_value("filter_time_zone", result[0].time_zone);
+    } else {
+        await frm.set_value("filter_time_zone", "");
+        frappe.show_alert({
+            message: __("Timezone not found for this City and Country"),
+            indicator: "orange"
+        });
+    }
+}
 function toggle_other_tools(frm) {
     let tools = frm.doc.tools_required || [];
 
@@ -193,6 +193,7 @@ function render_activity_log(frm) {
 		"Raised": { text: "#4E4780", dot: "#4E4780" },
 		"FSO Assigned": { text: "#365A7E", dot: "#365A7E" },
 		"In Progress": { text: "#7C5330", dot: "#7C5330" },
+        "SDM Pending Approval": { text: "#5A6B2E", dot: "#5A6B2E" },
 		"Pending SDC Validation": { text: "#2F6360", dot: "#2F6360" },
 		"Rework Required": { text: "#84434F", dot: "#84434F" },
 		"Pending Sign-off": { text: "#6E4673", dot: "#6E4673" },

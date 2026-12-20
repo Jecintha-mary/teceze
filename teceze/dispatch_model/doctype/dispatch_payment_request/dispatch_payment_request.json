@@ -15,10 +15,10 @@
   "client_name",
   "recruiter_name",
   "country",
+  "currency",
   "column_break_pynm",
   "project_name",
   "fso_owner",
-  "currency",
   "section_break_cyhe",
   "column_break_ldit",
   "column_break_tgiq",
@@ -57,6 +57,14 @@
   "column_break_rsep",
   "outcome",
   "engineer_cost_tab",
+  "rate_card_budget",
+  "full_day_rate",
+  "fixed_visit_rate",
+  "column_break_pgud",
+  "half_day_rate",
+  "travel_budget",
+  "column_break_xmwy",
+  "hourly_rate",
   "section_break_ahuq",
   "engineer_cost",
   "total_cost",
@@ -563,12 +571,55 @@
    "fieldtype": "Float",
    "hidden": 1,
    "label": "Gross Profit"
+  },
+  {
+   "fieldname": "full_day_rate",
+   "fieldtype": "Float",
+   "label": "Full Day Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fixed_visit_rate",
+   "fieldtype": "Float",
+   "label": "Fixed Visit Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_pgud",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "half_day_rate",
+   "fieldtype": "Float",
+   "label": "Half Day Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "travel_budget",
+   "fieldtype": "Float",
+   "label": "Travel Cost",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_xmwy",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "hourly_rate",
+   "fieldtype": "Float",
+   "label": "Hourly Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rate_card_budget",
+   "fieldtype": "Section Break",
+   "label": "<b style=\"color:#2490EF;font-size:15px\">Rate Card Budget</b>"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-02 12:18:10.850582",
+ "modified": "2026-12-19 16:26:13.887541",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Dispatch Payment Request",

@@ -16,7 +16,58 @@ function set_if_changed(frm, fieldname, value) {
 
 frappe.ui.form.on("FSO Engineer Alignment", {
 	// refresh: (frm) => load_banks(frm, true),
-	engineer_name: (frm) => load_banks(frm, false),
+	engineer_name: (frm) => {
+	load_banks(frm, false);
+
+		if (!frm.doc.engineer_name) {
+			clear_engineer_budget(frm);
+		} else {
+			fetch_engineer_budget(frm);
+		}
+	},
+
+	ticket: (frm) => {
+		if (!frm.doc.ticket) {
+			clear_engineer_budget(frm);
+		} else {
+			fetch_engineer_budget(frm);
+		}
+	},
+	full_day_rate(frm) {
+    update_engineer_margin(frm);
+	},
+	half_day_rate(frm) {
+		update_engineer_margin(frm);
+	},
+	hourly_rate(frm) {
+		update_engineer_margin(frm);
+	},
+	fixed_rate(frm) {
+		update_engineer_margin(frm);
+	},
+	travel_cost(frm) {
+		update_engineer_margin(frm);
+	},
+
+	budget_fullday_rate(frm) {
+		update_engineer_margin(frm);
+	},
+	budget_halfday_rate(frm) {
+		update_engineer_margin(frm);
+	},
+	budget_hourly_rate(frm) {
+		update_engineer_margin(frm);
+	},
+	budget_fixedvisit_rate(frm) {
+		update_engineer_margin(frm);
+	},
+	budget_travel_cost(frm) {
+		update_engineer_margin(frm);
+	},
+	onload_post_render(frm) {
+    render_engineer_margin(frm);
+	},
+
 
 	async bank_account(frm) {
 		const row = frm._banks?.[frm.doc.bank_account];
@@ -35,6 +86,7 @@ frappe.ui.form.on("FSO Engineer Alignment", {
 	travel_cst(frm) {
 		calculate_billing_total(frm);
 	},
+
 });
 
 // Child fieldnames that also exist on this doctype (cached once per session)
@@ -108,4 +160,204 @@ function calculate_billing_total(frm) {
     let total_cost = eng_cost + other_cost + travel_cst;
     frm.set_value("total_cost", total_cost);
 
+}
+
+async function fetch_engineer_budget(frm) {
+    if (!frm.doc.engineer_name || !frm.doc.ticket) {
+        return;
+    }
+
+    try {
+        // Step 1: Fetch Engineer Country and Currency
+        const engineer = await frappe.db.get_value(
+            "Engineer Onboarding",
+            frm.doc.engineer_name,
+            ["country", "currency"]
+        );
+
+        if (!engineer.message) {
+            frappe.msgprint("Unable to fetch Engineer details.");
+            return;
+        }
+
+        const country = engineer.message.country;
+        const currency = engineer.message.currency;
+
+        if (!country || !currency) {
+            frappe.msgprint("Engineer Country or Currency is missing.");
+            return;
+        }
+
+        // Step 2: Fetch Ticket document
+        const ticket = await frappe.db.get_doc(
+            "Ticket",
+            frm.doc.ticket
+        );
+
+        const project_name = ticket.project_name;
+
+        console.log("Selected Ticket:", frm.doc.ticket);
+        console.log("Project Name:", project_name);
+
+        if (!project_name) {
+            frappe.msgprint("No Project linked to this Ticket.");
+            return;
+        }
+
+        // Step 3: Fetch Project and Rate Card
+        const project = await frappe.db.get_doc(
+            "Project",
+            project_name
+        );
+
+        const margin = flt(project.custom_target_margin_);
+
+        const rate = (project.custom_rate_card || []).find(row =>
+            row.country === country &&
+            row.currency === currency
+        );
+
+        if (!rate) {
+            frappe.msgprint(
+                `No Rate Card found for Country: ${country} and Currency: ${currency}`
+            );
+            return;
+        }
+
+        // Step 4: Calculate Budget using Target Margin
+        const factor = (100 - margin) / 100;
+
+        const budget = {
+            budget_fullday_rate: flt(rate.full_day) * factor,
+            budget_halfday_rate: flt(rate.half_day) * factor,
+            budget_hourly_rate: flt(rate.hourly) * factor,
+            budget_fixedvisit_rate: flt(rate.fixed_visit) * factor,
+            budget_travel_cost: flt(rate.travel) * factor
+        };
+
+        // Step 5: Update Budget fields
+        await Promise.all(
+            Object.entries(budget).map(([field, value]) =>
+                frm.set_value(field, value)
+            )
+        );
+
+        // Step 6: Update Engineer Margin
+        update_engineer_margin(frm);
+
+        frappe.show_alert({
+            message: "Engineer Budget rates updated successfully",
+            indicator: "green"
+        });
+
+    } catch (error) {
+        console.error("Engineer Budget Error:", error);
+
+        frappe.msgprint({
+            title: "Budget Fetch Error",
+            message: error.message || "Unable to fetch Engineer Budget rates. Check Ticket and Project permissions.",
+            indicator: "red"
+        });
+    }
+}
+
+
+function clear_engineer_budget(frm) {
+    const fields = [
+        "budget_hourly_rate",
+        "budget_fixedvisit_rate",
+        "budget_halfday_rate",
+        "budget_travel_cost",
+        "budget_fullday_rate"
+    ];
+
+    fields.forEach(field => {
+        frm.set_value(field, 0);
+    });
+}
+function update_engineer_margin(frm) {
+    const comparisons = [
+        {
+            label: "Full Day",
+            rate: "full_day_rate",
+            budget: "budget_fullday_rate",
+            margin: "fullday_margin"
+        },
+        {
+            label: "Half Day",
+            rate: "half_day_rate",
+            budget: "budget_halfday_rate",
+            margin: "halfday_margin"
+        },
+        {
+            label: "Hourly",
+            rate: "hourly_rate",
+            budget: "budget_hourly_rate",
+            margin: "hourlyrate_margin"
+        },
+        {
+            label: "Fixed Visit",
+            rate: "fixed_rate",
+            budget: "budget_fixedvisit_rate",
+            margin: "fixedvisit_margin"
+        },
+        {
+            label: "Travel",
+            rate: "travel_cost",
+            budget: "budget_travel_cost",
+            margin: "travelcost_margin"
+        }
+    ];
+
+    comparisons.forEach(item => {
+        const difference =
+            flt(frm.doc[item.budget]) - flt(frm.doc[item.rate]);
+
+        if (Math.abs(flt(frm.doc[item.margin]) - difference) > 0.000001) {
+            frm.set_value(item.margin, difference);
+        }
+    });
+
+    render_engineer_margin(frm);
+}
+
+
+function render_engineer_margin(frm) {
+    const comparisons = [
+        { label: "Full Day", field: "fullday_margin" },
+        { label: "Half Day", field: "halfday_margin" },
+        { label: "Hourly", field: "hourlyrate_margin" },
+        { label: "Fixed Visit", field: "fixedvisit_margin" },
+        
+    ];
+
+    let html = `<div style="line-height:2;font-size:15px;">`;
+
+    comparisons.forEach(item => {
+        const difference = flt(frm.doc[item.field]);
+
+        const color = difference > 0 ? "#16834a" :
+                      difference < 0 ? "#dc3545" : "#64748b";
+
+        const arrow = difference > 0 ? "▲" :
+                      difference < 0 ? "▼" : "●";
+
+        html += `
+            <div>
+                <b style="color:${color};">
+                    ${arrow} ${format_currency(
+                        difference,
+                        frm.doc.currency || frappe.boot.sysdefaults.currency
+                    )}
+                </b>
+                &nbsp; ${item.label}
+            </div>
+        `;
+    });
+
+    html += `</div>`;
+
+    if (frm.fields_dict.engineer_margin) {
+        frm.fields_dict.engineer_margin.$wrapper.html(html);
+    }
 }

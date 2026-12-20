@@ -14,20 +14,24 @@
   {
    "fieldname": "name1",
    "fieldtype": "Data",
+   "in_list_view": 1,
    "label": "Name",
    "options": "Name",
+   "reqd": 1,
    "unique": 1
   },
   {
    "fieldname": "email",
    "fieldtype": "Data",
-   "label": "Email"
+   "in_list_view": 1,
+   "label": "Email",
+   "reqd": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-12 12:52:31.394953",
+ "modified": "2026-12-19 12:56:46.403043",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Project Manager",
