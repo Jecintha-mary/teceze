@@ -22,7 +22,8 @@
         mobile_number: "custom_mobile_number",
         skills: "custom_required_skils",      // <-- CHECK
         link: "resume_attachment",             // <-- CHECK
-        country: "country"
+        country: "country",
+        work_experience: "custom_work_experience"
     };
 
     function can_upload_resume() {
@@ -80,130 +81,129 @@
     }
 
     // Step 3: dialog with pre-filled details, Save creates the record
-    function show_resume_dialog(listview, file_url, f) {
-        const d = new frappe.ui.Dialog({
-            title: __("New Job Applicant from Resume"),
-            size: "large",
-            fields: [
-                {
-                    fieldname: "job_title",
-                    fieldtype: "Link",
-                    options: "Job Opening",
-                    label: __("Job Opening"),
-                    get_query: () => ({ filters: { status: "In Progress" } }),
-                    change() {
-                        const opening = d.get_value("job_title");
-                        if (!opening) return;
+    // function show_resume_dialog(listview, file_url, f) {
+    //     const d = new frappe.ui.Dialog({
+    //         title: __("New Job Applicant from Resume"),
+    //         size: "large",
+    //         fields: [
+    //             {
+    //                 fieldname: "job_title",
+    //                 fieldtype: "Link",
+    //                 options: "Job Opening",
+    //                 label: __("Job Opening"),
+    //                 get_query: () => ({ filters: { status: "In Progress" } }),
+    //                 change() {
+    //                     const opening = d.get_value("job_title");
+    //                     if (!opening) return;
 
-                        frappe.db.get_value("Job Opening", opening, "custom_work_type")
-                            .then(r => {
-                                const work_type = r.message && r.message.custom_work_type;
-                                if (work_type) d.set_value("custom_work_type", work_type);
-                            });
-                    }
-                },
-                {
-                    fieldname: "custom_work_type",
-                    fieldtype: "Select",
-                    label: __("Work Type"),
-                    options: "\nInternal\nExternal",
-                    reqd: 1
-                },
-                {
-                    fieldname: "applicant_name",
-                    fieldtype: "Data",
-                    label: __("Full Name"),
-                    reqd: 1,
-                    default: f.applicant_name || ""
-                },
-                {
-                    fieldname: "email_id",
-                    fieldtype: "Data",
-                    options: "Email",
-                    label: __("Email Address"),
-                    reqd: 1,
-                    default: f.email_id || ""
-                },
+    //                     frappe.db.get_value("Job Opening", opening, "custom_work_type")
+    //                         .then(r => {
+    //                             const work_type = r.message && r.message.custom_work_type;
+    //                             if (work_type) d.set_value("custom_work_type", work_type);
+    //                         });
+    //                 }
+    //             },
+    //             {
+    //                 fieldname: "custom_work_type",
+    //                 fieldtype: "Select",
+    //                 label: __("Work Type"),
+    //                 options: "\nInternal\nExternal",
+    //                 reqd: 1
+    //             },
+    //             {
+    //                 fieldname: "applicant_name",
+    //                 fieldtype: "Data",
+    //                 label: __("Full Name"),
+    //                 reqd: 1,
+    //                 default: f.applicant_name || ""
+    //             },
+    //             {
+    //                 fieldname: "email_id",
+    //                 fieldtype: "Data",
+    //                 options: "Email",
+    //                 label: __("Email Address"),
+    //                 reqd: 1,
+    //                 default: f.email_id || ""
+    //             },
 
-                { fieldtype: "Column Break" },
+    //             { fieldtype: "Column Break" },
 
-                {
-                    fieldname: "country",
-                    fieldtype: "Link",
-                    options: "Country",
-                    label: __("Country"),
-                    default: f.country || ""
-                },
-                {
-                    fieldname: "custom_mobile_number",
-                    fieldtype: "Data",
-                    label: __("Mobile Number"),
-                    reqd: 1,
-                    default: f.mobile_number || "",
-                    description: __("Format: +91-9876543210 (country code, then number)")
-                },
-                {
-                    fieldname: "link",
-                    fieldtype: "Data",
-                    label: __("LinkedIn / Portfolio Link"),
-                    default: f.link || ""
-                },
+    //             {
+    //                 fieldname: "country",
+    //                 fieldtype: "Link",
+    //                 options: "Country",
+    //                 label: __("Country"),
+    //                 default: f.country || ""
+    //             },
+    //             {
+    //                 fieldname: "custom_mobile_number",
+    //                 fieldtype: "Data",
+    //                 label: __("Mobile Number"),
+    //                 reqd: 1,
+    //                 default: f.mobile_number || "",
+    //                 description: __("Format: +91-9876543210 (country code, then number)")
+    //             },
+    //             {
+    //                 fieldname: "link",
+    //                 fieldtype: "Data",
+    //                 label: __("LinkedIn / Portfolio Link"),
+    //                 default: f.link || ""
+    //             },
+    //             { fieldtype: "Section Break", label: __("Resume & Skills") },
 
-                { fieldtype: "Section Break", label: __("Resume & Skills") },
+    //             {
+    //                 fieldname: "resume_attachment",
+    //                 fieldtype: "Attach",
+    //                 label: __("Resume"),
+    //                 reqd: 1,
+    //                 default: file_url
+    //             },
+    //             {
+    //                 fieldname: "skills",
+    //                 fieldtype: "Small Text",
+    //                 label: __("Skill Set"),
+    //                 default: f.skills || ""
+    //             }
+    //         ],
+    //         primary_action_label: __("Save"),
+    //         primary_action(values) {
+    //             d.disable_primary_action();
 
-                {
-                    fieldname: "resume_attachment",
-                    fieldtype: "Attach",
-                    label: __("Resume"),
-                    reqd: 1,
-                    default: file_url
-                },
-                {
-                    fieldname: "skills",
-                    fieldtype: "Small Text",
-                    label: __("Skill Set"),
-                    default: f.skills || ""
-                }
-            ],
-            primary_action_label: __("Save"),
-            primary_action(values) {
-                d.disable_primary_action();
+    //             frappe.call({
+    //                 method: RESUME_CREATE_API,
+    //                 args: { data: values },
+    //                 freeze: true,
+    //                 freeze_message: __("Saving applicant..."),
+    //                 callback(r) {
+    //                     const name = r.message && r.message.name;
 
-                frappe.call({
-                    method: RESUME_CREATE_API,
-                    args: { data: values },
-                    freeze: true,
-                    freeze_message: __("Saving applicant..."),
-                    callback(r) {
-                        const name = r.message && r.message.name;
+    //                     d.hide();
+    //                     listview.refresh();
 
-                        d.hide();
-                        listview.refresh();
+    //                     // Refresh the top cards if job_applicant_list.js exposed the reloader
+    //                     if (typeof listview.__reload_dashboard === "function") {
+    //                         listview.__reload_dashboard();
+    //                     }
 
-                        // Refresh the top cards if job_applicant_list.js exposed the reloader
-                        if (typeof listview.__reload_dashboard === "function") {
-                            listview.__reload_dashboard();
-                        }
+    //                     frappe.show_alert({
+    //                         message: name
+    //                             ? __("Job Applicant created: {0}", [
+    //                                 `<a href="/app/job-applicant/${encodeURIComponent(name)}">${frappe.utils.escape_html(name)}</a>`
+    //                             ])
+    //                             : __("Job Applicant created"),
+    //                         indicator: "green"
+    //                     }, 7);
+    //                 },
+    //                 error() {
+    //                     // Server validation message is already shown by Frappe
+    //                     d.enable_primary_action();
+    //                 }
+    //             });
+    //         }
+    //     });
 
-                        frappe.show_alert({
-                            message: name
-                                ? __("Job Applicant created: {0}", [
-                                    `<a href="/app/job-applicant/${encodeURIComponent(name)}">${frappe.utils.escape_html(name)}</a>`
-                                ])
-                                : __("Job Applicant created"),
-                            indicator: "green"
-                        }, 7);
-                    },
-                    error() {
-                        // Server validation message is already shown by Frappe
-                        d.enable_primary_action();
-                    }
-                });
-            }
-        });
-
-        d.show();
-    }
+    //     d.show();
+    // }
 
     // Add the button to the list view WITHOUT touching job_applicant_list.js:
     // wrap whatever onload already exists (works whichever file loads first).
@@ -273,7 +273,7 @@
 
         // Country first: the form's country() handler resets the phone picker,
         // so the phone number must be set AFTER the country.
-        const order = ["country", "applicant_name", "email_id", "skills", "link", "mobile_number"];
+        const order = ["country", "applicant_name", "email_id", "skills", "link", "work_experience","mobile_number"];
 
         for (const key of order) {
             const value = fields[key];

@@ -42,7 +42,13 @@
   "policy_and_agreement_section",
   "is_show_policy",
   "column_break_cjba",
-  "threshold_allowed_hours"
+  "threshold_allowed_hours",
+  "payroll_section",
+  "email_salary_slip_to_employee",
+  "sender",
+  "sender_copy",
+  "sender_email",
+  "email_template"
  ],
  "fields": [
   {
@@ -243,13 +249,54 @@
    "fieldname": "probation_notice_period",
    "fieldtype": "Data",
    "label": "Probation Notice Period"
+  },
+  {
+   "fieldname": "payroll_section",
+   "fieldtype": "Section Break",
+   "label": "Payroll"
+  },
+  {
+   "default": "1",
+   "description": "Emails salary slip to employee based on preferred email selected in Employee",
+   "fieldname": "email_salary_slip_to_employee",
+   "fieldtype": "Check",
+   "label": "Email Salary Slip to Employee"
+  },
+  {
+   "depends_on": "eval:doc.email_salary_slip_to_employee",
+   "fieldname": "sender",
+   "fieldtype": "Link",
+   "label": "Sender",
+   "options": "Email Account"
+  },
+  {
+   "depends_on": "eval:doc.email_salary_slip_to_employee",
+   "fieldname": "sender_copy",
+   "fieldtype": "Link",
+   "label": "Sender Copy",
+   "options": "Email Account"
+  },
+  {
+   "depends_on": "eval:doc.sender",
+   "fetch_from": "sender.email_id",
+   "fieldname": "sender_email",
+   "fieldtype": "Data",
+   "label": "Sender Email",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.email_salary_slip_to_employee",
+   "fieldname": "email_template",
+   "fieldtype": "Link",
+   "label": "Email Template",
+   "options": "Email Template"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-14 15:45:16.066834",
+ "modified": "2026-12-21 12:47:43.362814",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Teceze Settings",

@@ -2,11 +2,10 @@
 import frappe
 from frappe.utils import escape_html, get_url
 
-LOGO_PATH = "/files/teceze-logo.png"  # upload as a Public file, then fix the filename
+LOGO_PATH = "/files/teceze-logo.png"  
 BRAND = "#1769e0"
 EXPIRY_DAYS = 7
 
-# Optional one-line descriptions, keyed by document_type. Unknown types just skip the subtitle.
 DOC_SUBTITLES = {
     "Offer Letter": "Terms of your offer",
     "NDA": "Confidentiality terms",

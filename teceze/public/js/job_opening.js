@@ -5,9 +5,8 @@
 
     const JO_PIPELINE_FIELD = "custom_pipeline_html";
     const JO_ASSOC_FIELD = "custom_associated_applicants_html";
-    const BULK_UPLOAD_ROLES = ["Recruiter", "Recruiter Lead"];
     function can_bulk_upload() {
-        return BULK_UPLOAD_ROLES.some(role => frappe.user.has_role(role));
+    return frappe.perm.has_perm("Job Applicant", "create");
     }
 
     const JO_STATUS_MAP = {
@@ -935,7 +934,98 @@ function open_applicant_dialog(frm) {
                 render_job_pipeline(frm),
                 render_job_opening_records(frm)
             ]);
-        }
+        },
+        before_workflow_action(frm) {
+            if (frm.selected_workflow_action !== "Mark as Filled") return;
+            console.log("WF action:", JSON.stringify(frm.selected_workflow_action));
+
+            const required = cint(frm.doc.custom_number_of_positions);
+            console.log("required:", required);
+
+            return frappe.call({
+                method: "frappe.client.get_count",
+                args: {
+                    doctype: "Job Applicant",
+                    filters: { job_title: frm.doc.name }
+                }
+            }).then(r => {
+                const filled = cint(r.message);
+
+                // Positions completed -> dialog vendam, direct-aa allow
+                if (filled >= required) return;
+
+                // Not completed -> dialog open
+                frappe.dom.unfreeze();
+
+                return new Promise((resolve, reject) => {
+                    let done = false;
+
+                    const d = new frappe.ui.Dialog({
+                        title: __("Reason for Marking as Filled"),
+                        static: true,
+                        fields: [
+                            {
+                                fieldtype: "HTML",
+                                fieldname: "info",
+                                options: `<p class="text-muted">${__(
+                                    "Only {0} of {1} positions are completed. Please enter the reason.",
+                                    [filled, required]
+                                )}</p>`
+                            },
+                            {
+                                fieldname: "reason",
+                                fieldtype: "Small Text",
+                                label: __("Reason"),
+                                reqd: 1,
+                                default: frm.doc.custom_reason || ""
+                            }
+                        ],
+                        primary_action_label: __("Submit"),
+                        primary_action: async (values) => {
+                            const reason = (values.reason || "").trim();
+
+                            if (!reason) {
+                                frappe.msgprint(__("Please enter the reason."));
+                                return;
+                            }
+
+                            d.disable_primary_action();
+
+                            try {
+                                // Direct-aa DB-la save pannu (workflow reload-ku munnadi)
+                                await frappe.db.set_value(
+                                    "Job Opening",
+                                    frm.doc.name,
+                                    "custom_reason",
+                                    reason
+                                );
+
+                                // Form-layum update pannu
+                                frm.doc.custom_reason = reason;
+                                frm.refresh_field("custom_reason");
+                            } catch (e) {
+                                console.error("Reason save error:", e);
+                                d.enable_primary_action();
+                                return;
+                            }
+
+                            done = true;
+                            d.hide();
+                            resolve();   // ippo workflow continue aagum
+                        }
+                    });
+
+                    d.onhide = () => {
+                        if (!done) {
+                            frappe.dom.unfreeze();
+                            reject();    // close pannina action stop
+                        }
+                    };
+
+                    d.show();
+                });
+            });
+        },
     });
 
 })();

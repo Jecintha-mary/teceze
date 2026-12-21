@@ -1721,13 +1721,65 @@ function restrict_mobile_number_input(frm) {
         }
     });
 }
+async function autofill_from_resume(frm) {
+    const file_url = frm.doc.resume_attachment;
+    if (!file_url) return;
+
+    const base = "teceze.teceze.overrides.resume_parser.";
+    const field_map = {
+        country: "country",
+        applicant_name: "applicant_name",
+        email_id: "email_id",
+        skills: "custom_required_skils",
+        link: "resume_link",
+        work_experience: "custom_work_experience",
+        mobile_number: "custom_mobile_number"
+    };
+
+    const r = await frappe.call({
+        method: base + "parse_resume",
+        args: { file_url: file_url, country: frm.doc.country || null },
+        freeze: true,
+        freeze_message: __("Reading resume...")
+    });
+    const result = r.message || {};
+
+    if (result.error) {
+        frappe.show_alert({ message: result.error, indicator: "orange" }, 7);
+        return;
+    }
+
+    for (const [key, fieldname] of Object.entries(field_map)) {
+        const value = (result.fields || {})[key];
+        if (!value || !frm.fields_dict[fieldname]) continue;
+
+        // Skill Set is a table, so handle it separately
+        if (key === "skills") {
+            if ((frm.doc[fieldname] || []).length) continue;
+
+            const res = await frappe.call({
+                method: base + "get_skill_rows",
+                args: { skills: value }
+            });
+            (res.message || []).forEach(name =>
+                frm.add_child(fieldname, { required_skills: name }));
+            frm.refresh_field(fieldname);
+            continue;
+        }
+
+        // Only fill EMPTY fields
+        if (!frm.doc[fieldname]) await frm.set_value(fieldname, value);
+    }
+}
 
     /* ---------------- Form events ---------------- */
 
 frappe.ui.form.on("Job Applicant", {
+    resume_attachment(frm) {
+        autofill_from_resume(frm);
+    },
 
     create_custom_buttons(frm) {
-    // Do not add the standard HRMS Create Interview button.
 
 
     // Preserve Shortlist and Reject buttons.
@@ -1776,12 +1828,31 @@ before_workflow_action(frm) {
 
     frm._last_workflow_action = action;
 
-    console.log("Workflow action:", action);
+    console.log("Workflow action:", action); 
+    if (action === "Initiate CTC Discussion") {
+        frappe.dom.unfreeze();
 
-    // Open the screening dialog only when Resume Screening is clicked.
+        frappe.db.get_value("Salary Approval", { applicant: frm.doc.name }, "name")
+            .then(r => {
+                if (r.message && r.message.name) {
+                    frappe.set_route("Form", "Salary Approval", r.message.name);
+                    return;
+                }
+
+                frappe.model.with_doctype("Salary Approval", () => {
+                    const doc = frappe.model.get_new_doc("Salary Approval");
+                    doc.applicant = frm.doc.applicant;   // direct-a set pannurom
+                    frappe.set_route("Form", "Salary Approval", doc.name);
+                });
+            });
+
+        // click pannum pothu status change aaga koodathu
+        return Promise.reject();
+    }
+    
     if (
         action === "Resume Screening" &&
-        frm.doc.workflow_state === "Screening In Progress"
+        frm.doc.workflow_state === "Associated"
     ) {
         frappe.dom.unfreeze();
 
@@ -1793,8 +1864,16 @@ before_workflow_action(frm) {
         return Promise.reject();
     }
 
+    
+
+    if (action === "Send For Approval") {
+        if ((frm.doc.custom_work_type || "").trim() === "Internal") {
+            return;                      
+        }
+        return open_offer_request_dialog(frm);  
+    }
     if (action === "Request Offer Letter to HR") {
-        return open_offer_request_dialog(frm);
+        return open_offer_request_review(frm);
     }
 
     const INTERVIEW_ACTIONS = [
@@ -1838,7 +1917,6 @@ after_workflow_action(frm) {
 },
 
     get_interview_for_dashboard(frm) {
-        // Prevent HRMS from calling the API for a new, unsaved applicant
         if (frm.is_new()) return;
 
         // Run the standard HRMS function for saved applicants
@@ -2103,150 +2181,211 @@ async function get_job_description(frm) {
 }
 
 async function open_offer_request_dialog(frm, workflow_mode = true) {
-    const job_description = await get_job_description(frm);
-    // Promise ALWAYS settle aaganum, illana screen freeze aagidum
+    const is_revision = frm.doc.workflow_state === "Offer Request Revision";
+
+    const [job_description, offer] = await Promise.all([
+        get_job_description(frm),
+        is_revision
+            ? frappe.db.get_list("Offer Request", {
+                filters: { job_applicant: frm.doc.name, workflow_state: "Revision Required" },
+                fields: [
+                    "name", "role", "nature_of_contract", "contract_duration",
+                    "start_date", "willing_to_go_onsite", "site_address", "visa",
+                    "currency", "salary", "payment_terms", "taxation",
+                    "emergency_contact", "bank_details", "support_document",
+                    "resume_attachment", "id_proof", "job_description",
+                    "reason_for_revision"
+                ],
+                order_by: "modified desc",
+                limit: 1
+            }).then(r => r[0] || null)
+            : Promise.resolve(null)
+    ]);
+
+    if (is_revision && !offer) {
+        frappe.dom.unfreeze();
+        frappe.msgprint(__("No Offer Request in 'Revision Required' state was found for this applicant."));
+        return workflow_mode ? Promise.reject() : undefined;
+    }
+
+    const v = (field, fallback = "") => (is_revision ? offer[field] : fallback) || fallback;
+
+    const esc = frappe.utils.escape_html;
+
     return new Promise((resolve, reject) => {
         let done = false;
 
+        const fields = [];
+
+        if (is_revision) {
+            fields.push({ fieldtype: "HTML", fieldname: "reason_box" });
+        }
+
+        fields.push(
+            {
+                fieldname: "job_applicant",
+                fieldtype: "Link",
+                options: "Job Applicant",
+                label: __("Job Applicant"),
+                default: frm.doc.name,
+                read_only: 1,
+                reqd: 1,
+            },
+            {
+                fieldname: "role",
+                fieldtype: "Data",
+                label: __("Roles/Designation"),
+                default: v("role", frm.doc.designation || ""),
+                reqd: 1,
+            },
+            {
+                fieldname: "nature_of_contract",
+                fieldtype: "Select",
+                label: __("Nature Of Contract"),
+                options: "\nLong Term\nShort Term",
+                default: v("nature_of_contract"),
+                reqd: 1,
+            },
+            {
+                fieldname: "contract_duration",
+                fieldtype: "Data",
+                label: __("Contract Duration"),
+                default: v("contract_duration"),
+                reqd: 1,
+            },
+
+            { fieldtype: "Column Break" },
+
+            {
+                fieldname: "start_date",
+                fieldtype: "Date",
+                label: __("Start Date"),
+                default: v("start_date"),
+                reqd: 1,
+            },
+            {
+                fieldname: "willing_to_go_onsite",
+                fieldtype: "Select",
+                label: __("Willing to go Onsite"),
+                options: "\nYes\nNo",
+                default: v("willing_to_go_onsite"),
+                reqd: 1,
+            },
+            {
+                fieldname: "site_address",
+                fieldtype: "Data",
+                label: __("Site Address"),
+                default: v("site_address"),
+                reqd: 1,
+            },
+            {
+                fieldname: "visa",
+                fieldtype: "Data",
+                label: __("Visa & Validity"),
+                default: v("visa"),
+                reqd: 1,
+            },
+
+            { fieldtype: "Section Break", label: __("Compensation") },
+
+            {
+                fieldname: "currency",
+                fieldtype: "Link",
+                options: "Currency",
+                label: __("Currency"),
+                default: v("currency"),
+                reqd: 1,
+            },
+            {
+                fieldname: "salary",
+                fieldtype: "Data",
+                label: __("Salary"),
+                default: v("salary"),
+                reqd: 1,
+            },
+            { fieldtype: "Column Break" },
+            {
+                fieldname: "payment_terms",
+                fieldtype: "Data",
+                label: __("Payment Terms"),
+                default: v("payment_terms"),
+                reqd: 1,
+            },
+            {
+                fieldname: "taxation",
+                fieldtype: "Data",
+                label: __("Taxation"),
+                default: v("taxation"),
+                reqd: 1,
+            },
+
+            { fieldtype: "Section Break", label: __("Other Details") },
+
+            {
+                fieldname: "emergency_contact",
+                fieldtype: "Data",
+                label: __("Emergency Contact"),
+                default: v("emergency_contact"),
+                reqd: 1,
+            },
+            {
+                fieldname: "bank_details",
+                fieldtype: "Data",
+                label: __("Bank Details"),
+                default: v("bank_details"),
+                reqd: 1,
+            },
+            {
+                fieldname: "support_document",
+                fieldtype: "Link",
+                options: "Support Documents",
+                label: __("Collected Document"),
+                default: v("support_document", frm.doc.custom_collected_document || ""),
+            },
+            { fieldtype: "Column Break" },
+            {
+                fieldname: "resume_attachment",
+                fieldtype: "Attach",
+                label: __("Resume Attachment"),
+                default: v("resume_attachment", frm.doc.resume_attachment || ""),
+            },
+            {
+                fieldname: "id_proof",
+                fieldtype: "Attach",
+                label: __("Id Proof"),
+                default: v("id_proof"),
+            },
+
+            { fieldtype: "Section Break" },
+            {
+                fieldname: "job_description",
+                fieldtype: "Small Text",
+                label: __("Job Description"),
+                default: v("job_description", job_description),
+            }
+        );
+
         const d = new frappe.ui.Dialog({
-            title: __("Offer Request"),
+            title: is_revision ? __("Revise Offer Request") : __("Offer Request"),
             size: "extra-large",
             static: true,
-            fields: [
-                {
-                    fieldname: "job_applicant",
-                    fieldtype: "Link",
-                    options: "Job Applicant",
-                    label: __("Job Applicant"),
-                    default: frm.doc.name,
-                    read_only: 1,
-                    reqd: 1,
-                },
-                {
-                    fieldname: "role",
-                    fieldtype: "Data",
-                    label: __("Roles/Designation"),
-                    default: frm.doc.designation || "",
-                    reqd: 1,
-                },
-                {
-                    fieldname: "nature_of_contract",
-                    fieldtype: "Select",
-                    label: __("Nature Of Contract"),
-                    options: "\nLong Term\nShort Term",
-                    reqd: 1,
-                },
-                {
-                    fieldname: "contract_duration",
-                    fieldtype: "Data",
-                    label: __("Contract Duration"),
-                    reqd: 1,
-                },
-
-                { fieldtype: "Column Break" },
-
-                {
-                    fieldname: "start_date",
-                    fieldtype: "Date",
-                    label: __("Start Date"),
-                    reqd: 1,
-                },
-                {
-                    fieldname: "willing_to_go_onsite",
-                    fieldtype: "Select",
-                    label: __("Willing to go Onsite"),
-                    options: "\nYes\nNo",
-                    reqd: 1,
-                },
-                {
-                    fieldname: "site_address",
-                    fieldtype: "Data",
-                    label: __("Site Address"),
-                    reqd: 1,
-                },
-                {
-                    fieldname: "visa",
-                    fieldtype: "Data",
-                    label: __("Visa & Validity"),
-                    reqd: 1,
-                },
-
-                { fieldtype: "Section Break", label: __("Compensation") },
-
-                {
-                    fieldname: "currency",
-                    fieldtype: "Link",
-                    options: "Currency",
-                    label: __("Currency"),
-                    reqd: 1,
-                },
-                {
-                    fieldname: "salary",
-                    fieldtype: "Data",
-                    label: __("Salary"),
-                    reqd: 1,
-                },
-                { fieldtype: "Column Break" },
-                {
-                    fieldname: "payment_terms",
-                    fieldtype: "Data",
-                    label: __("Payment Terms"),
-                    reqd: 1,
-                },
-                {
-                    fieldname: "taxation",
-                    fieldtype: "Data",
-                    label: __("Taxation"),
-                    reqd: 1,
-                },
-
-                { fieldtype: "Section Break", label: __("Other Details") },
-
-                {
-                    fieldname: "emergency_contact",
-                    fieldtype: "Data",
-                    label: __("Emergency Contact"),
-                    reqd: 1,
-                },
-                {
-                    fieldname: "bank_details",
-                    fieldtype: "Data",
-                    label: __("Bank Details"),
-                    reqd: 1,
-                },
-                { fieldtype: "Column Break" },
-                {
-                    fieldname: "resume_attachment",
-                    fieldtype: "Attach",
-                    label: __("Resume Attachment"),
-                    default: frm.doc.resume_attachment || "",
-                },
-                {
-                    fieldname: "id_proof",
-                    fieldtype: "Attach",
-                    label: __("Id Proof"),
-                },
-
-                { fieldtype: "Section Break" },
-                {
-                    fieldname: "job_description",
-                    fieldtype: "Small Text",
-                    label: __("Job Description"),
-                    default: job_description,
-                },
-            ],
-            primary_action_label: __("Submit"),
+            fields: fields,
+            primary_action_label: is_revision ? __("Resubmit for Approval") : __("Submit"),
             primary_action: async function (values) {
                 d.disable_primary_action();
 
                 try {
-                    await frappe.call({
-                        method: "teceze.teceze.doctype.offer_request.offer_request.create_offer_request",
-                        args: {
-                            applicant: frm.doc.name,
-                            data: values,
-                        },
-                    });
+                    if (is_revision) {
+                        await frappe.call({
+                            method: "teceze.teceze.doctype.offer_request.offer_request.resubmit_offer_request",
+                            args: { name: offer.name, data: values },
+                        });
+                    } else {
+                        await frappe.call({
+                            method: "teceze.teceze.doctype.offer_request.offer_request.create_offer_request",
+                            args: { applicant: frm.doc.name, data: values },
+                        });
+                    }
                 } catch (e) {
                     d.enable_primary_action();
                     return;
@@ -2262,20 +2401,34 @@ async function open_offer_request_dialog(frm, workflow_mode = true) {
                 }
 
                 frappe.show_alert({
-                    message: __("Offer Request created successfully"),
+                    message: is_revision
+                        ? __("Offer Request resubmitted for approval")
+                        : __("Offer Request created successfully"),
                     indicator: "green"
                 });
 
                 frappe.dom.unfreeze();
 
                 if (workflow_mode) {
-                    reject(); // Preserve existing workflow behavior
+                    reject();
                 } else {
                     resolve();
-                }            },
+                }
+            },
         });
 
-        // Close (x) button - Interview.js maadhiri
+        if (is_revision) {
+            d.fields_dict.reason_box.$wrapper.html(`
+                <div style="background:#fef2f2;border:1px solid #fecaca;border-left:4px solid #dc2626;
+                            border-radius:6px;padding:10px 14px;margin-bottom:6px;">
+                    <div style="font-weight:700;color:#b91c1c;font-size:13px;margin-bottom:4px;">
+                        ${__("Reason for Revision")}
+                    </div>
+                    <div style="color:#7f1d1d;font-size:13px;white-space:pre-wrap;">${esc(offer.reason_for_revision || "-")}</div>
+                </div>
+            `);
+        }
+
         const close_btn = $(`
             <button type="button" class="btn btn-link btn-modal-close"
                 aria-label="Close" title="Close">
@@ -2288,7 +2441,7 @@ async function open_offer_request_dialog(frm, workflow_mode = true) {
         d.onhide = () => {
             if (!done) {
                 frappe.dom.unfreeze();
-        
+
                 if (workflow_mode) {
                     reject();
                 } else {
@@ -2299,15 +2452,12 @@ async function open_offer_request_dialog(frm, workflow_mode = true) {
 
         frappe.dom.unfreeze();
         d.show();
-        
-        // Keep Offer Request dialog within the screen
         d.$wrapper.find(".modal-dialog").css({
             "height": "calc(100vh - 40px)",
             "max-height": "calc(100vh - 40px)",
             "margin-top": "20px",
             "margin-bottom": "20px"
         });
-        
         d.$wrapper.find(".modal-content").css({
             "height": "100%",
             "max-height": "100%",
@@ -2315,20 +2465,17 @@ async function open_offer_request_dialog(frm, workflow_mode = true) {
             "flex-direction": "column",
             "overflow": "hidden"
         });
-        
         d.$wrapper.find(".modal-body").css({
             "flex": "1 1 auto",
             "min-height": "0",
             "overflow-y": "auto",
             "overflow-x": "hidden"
         });
-        
         d.$wrapper.find(".modal-header, .modal-footer").css({
             "flex-shrink": "0"
         });
     });
 }
-
 function open_interview_dialog(frm, action, workflow_mode = true) {
     return new Promise((resolve, reject) => {
         let done = false;
@@ -2465,7 +2612,7 @@ function open_interview_dialog(frm, action, workflow_mode = true) {
                 frappe.dom.unfreeze();
 
                 if (workflow_mode) {
-                    reject(); // Existing workflow behavior: do not continue workflow again
+                    reject();
                 } else {
                     resolve();
                 }
@@ -2492,3 +2639,220 @@ function open_interview_dialog(frm, action, workflow_mode = true) {
         d.show();
     });
 }
+async function open_offer_request_review(frm) {
+    const [offer] = await frappe.db.get_list("Offer Request", {
+        filters: { job_applicant: frm.doc.name },
+        fields: [
+            "name", "role", "nature_of_contract", "contract_duration",
+            "start_date", "willing_to_go_onsite", "site_address", "visa",
+            "currency", "salary", "payment_terms", "taxation",
+            "emergency_contact", "support_document"
+        ],
+        order_by: "creation desc",
+        limit: 1
+    });
+    if (!offer) return;
+
+    const esc = frappe.utils.escape_html;
+    const rows = [
+        ["Role / Designation", offer.role],
+        ["Nature of Contract", offer.nature_of_contract],
+        ["Contract Duration", offer.contract_duration],
+        ["Start Date", offer.start_date ? frappe.datetime.str_to_user(offer.start_date) : ""],
+        ["Willing to go Onsite", offer.willing_to_go_onsite],
+        ["Site Address", offer.site_address],
+        ["Visa & Validity", offer.visa],
+        ["Currency", offer.currency],
+        ["Salary", offer.salary],
+        ["Payment Terms", offer.payment_terms],
+        ["Taxation", offer.taxation],
+        ["Emergency Contact", offer.emergency_contact],
+        ["Collected Document", offer.support_document]
+    ].map(([label, value]) => `
+        <tr>
+            <td style="width:35%;font-weight:600;color:#475569;">${esc(label)}</td>
+            <td>${esc(String(value || "-"))}</td>
+        </tr>
+    `).join("");
+
+    return new Promise((resolve, reject) => {
+        let done = false;
+
+        const d = new frappe.ui.Dialog({
+            title: __("Review Offer Request"),
+            size: "large",
+            static: true,
+            fields: [{ fieldtype: "HTML", fieldname: "summary" }],
+            primary_action_label: __("Request Offer Letter to HR"),
+            primary_action: () => {
+                done = true;
+                d.hide();
+                resolve();        
+            },
+            secondary_action_label: __("View Full Record"),
+            secondary_action: () => frappe.set_route("Form", "Offer Request", offer.name)
+        });
+        
+
+        d.fields_dict.summary.$wrapper.html(`
+            <table class="table table-bordered" style="font-size:13px;margin:0;">
+                <tbody>${rows}</tbody>
+            </table>
+        `);
+        const close_btn = $(`
+            <button type="button" class="btn btn-link btn-modal-close"
+                aria-label="Close" title="Close">
+                <span style="font-size: 22px;">&times;</span>
+            </button>
+        `);
+        d.$wrapper.find(".modal-header").append(close_btn);
+        close_btn.on("click", () => d.hide());
+
+        d.onhide = () => {
+            if (!done) {
+                frappe.dom.unfreeze();
+                reject();         
+            }
+        };
+
+        frappe.dom.unfreeze();
+        d.show();
+    });
+}
+window.open_salary_approval_dialog = function (frm) {
+    const STRUCTURE = "2026 - Salary Structure";
+    const BASE = "teceze.teceze.doctype.salary_approval.salary_approval.";
+    const esc = frappe.utils.escape_html;
+
+    return new Promise((resolve, reject) => {
+        let completed = false;
+
+        const dialog = new frappe.ui.Dialog({
+            title: __("Create Salary Approval"),
+            size: "large",
+            fields: [
+                { fieldname: "ctc", fieldtype: "Currency", label: __("Annual CTC"), reqd: 1 },
+                { fieldname: "variable_percent", fieldtype: "Percent", label: __("Variable Percentage"), default: 0, reqd: 1 },
+                { fieldname: "preview_button", fieldtype: "Button", label: __("Preview Salary"), click: () => preview() },
+                { fieldname: "salary_preview", fieldtype: "HTML" }
+            ],
+            primary_action_label: __("Save Salary Approval"),
+            primary_action: async function (values) {
+                if (flt(values.ctc) <= 0) {
+                    frappe.msgprint(__("Enter a valid Annual CTC."));
+                    return;
+                }
+
+                dialog.disable_primary_action();
+
+                try {
+                    const response = await frappe.call({
+                        method: BASE + "create_salary_approval",
+                        args: {
+                            applicant: frm.doc.name,
+                            ctc: values.ctc,
+                            variable_percent: values.variable_percent
+                        },
+                        freeze: true,
+                        freeze_message: __("Saving Salary Approval...")
+                    });
+
+                    if (!response.message) {
+                        frappe.throw(__("Salary Approval was not created."));
+                    }
+
+                    completed = true;
+                    dialog.hide();
+
+                    frappe.show_alert({
+                        message: __("Salary Approval {0} created successfully.", [response.message]),
+                        indicator: "green"
+                    });
+
+                    frappe.dom.freeze();
+                    resolve();
+                } catch (error) {
+                    console.error("Salary Approval creation error:", error);
+                    dialog.enable_primary_action();
+                }
+            }
+        });
+
+        async function preview() {
+            const values = dialog.get_values();
+            if (!values) return;
+
+            if (flt(values.ctc) <= 0) {
+                frappe.msgprint(__("Enter a valid Annual CTC."));
+                return;
+            }
+
+            try {
+                const response = await frappe.call({
+                    method: BASE + "calculate_salary",
+                    args: {
+                        ctc: values.ctc,
+                        variable_percent: values.variable_percent,
+                        salary_structure: STRUCTURE
+                    },
+                    freeze: true,
+                    freeze_message: __("Calculating...")
+                });
+
+                const result = response.message;
+                if (!result) {
+                    frappe.msgprint(__("Salary calculation failed."));
+                    return;
+                }
+
+                const summary = [
+                    ["Monthly CTC", result.monthly_ctc],
+                    ["Monthly Gross", result.monthly_gross],
+                    ["Monthly Net Pay", result.net_pay],
+                    ["Yearly Variable", result.yearly_variable],
+                    ["Yearly Gross Salary", result.gross_salary]
+                ].map(([label, amount]) => `
+                    <div class="col-md-4">
+                        <b>${label}</b>
+                        <div>${format_currency(amount)}</div>
+                    </div>
+                `).join("");
+
+                const rows = (result.salary_components || []).map(row => `
+                    <tr>
+                        <td>${esc(row.salary_component || "")}</td>
+                        <td>${esc(row.type || "")}</td>
+                        <td class="text-right">${format_currency(row.monthly_amount)}</td>
+                        <td class="text-right">${format_currency(row.yearly_amount)}</td>
+                    </tr>
+                `).join("");
+
+                dialog.fields_dict.salary_preview.$wrapper.html(`
+                    <div class="row">${summary}</div>
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                                <th>Salary Component</th>
+                                <th>Type</th>
+                                <th class="text-right">Monthly</th>
+                                <th class="text-right">Yearly</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                `);
+            } catch (error) {
+                console.error("Salary preview error:", error);
+            }
+        }
+
+        dialog.onhide = function () {
+            if (!completed) {
+                reject(new Error("Salary Approval dialog cancelled."));
+            }
+        };
+
+        frappe.dom.unfreeze();
+        dialog.show();
+    });
+};

@@ -14,9 +14,8 @@ DOCTYPE = "E-Sign Request"
 SIGNABLE = ("Pending", "Email Sent", "Viewed")
 
 
-def set_state(doctype, name, state, status=None):
-    """workflow_state + status rendayum update pannum (workflow validation bypass)."""
-    values = {"status": status or state}
+def set_state(doctype, name, state, status=None,**extra):
+    values = {"status": status or state, **extra}
     wf_field = frappe.db.get_value(
         "Workflow", {"document_type": doctype, "is_active": 1}, "workflow_state_field"
     )
@@ -34,9 +33,6 @@ ESIGN_TO_JOB_OFFER = {
     "Expired": "Expired",
     "Cancelled": "Cancelled",
 }
-# Ovvoru document-oda signature/date idathai PDF text-ah vechi kandupidikkum.
-# mode "text"  -> andha text irukkura idathulaye signature (placeholder text-ah cover pannum)
-# mode "below" -> andha label-ku keezha irukkura box-la signature
 FILLS = [
     {"key": "offer_date",   "find": "received the letter of offer on"},
     {"key": "joining_date", "find": "join service on"},
@@ -86,9 +82,10 @@ def sync_job_offer_status(doc, method=None):
 def _find(pdf, text, first):
     pages = range(len(pdf)) if first else range(len(pdf) - 1, -1, -1)
     for pno in pages:
-        hits = pdf[pno].search_for(text)
-        if hits:
-            return pno, (hits[0] if first else hits[-1])
+        page = pdf[pno]
+        hits = [h for h in page.search_for(text)
+                if page.get_textbox(h).strip() ==text]
+        if hits: return pno,(hits[0] if first else hits[-1])
     return None, None
 
 
@@ -170,9 +167,8 @@ def layout_for_browser(pdf, doc_type):
     return layout
 
 
-# ----------------------------------------------------------------------
+
 # Helpers
-# ----------------------------------------------------------------------
 def _get_request(token):
     if not token:
         frappe.throw("Invalid signing link")
@@ -204,30 +200,6 @@ def _applicant_name(doc):
             return name
     return doc.applicant_name or ""
 
-
-def _certificate_pdf(doc, signature_b64, signer_name):
-    sig_img = f"data:image/png;base64,{signature_b64}"
-    html = f"""
-    <div style="font-family:Arial,sans-serif;padding:40px;">
-      <h2 style="margin-bottom:4px;">Electronic Signature Certificate</h2>
-      <hr>
-      <p><b>Document:</b> {escape_html(doc.document_type or 'Offer Document')} ({escape_html(doc.job_offer or doc.name)})</p>
-      <p><b>Signed by:</b> {escape_html(signer_name)}</p>
-      <p><b>Email:</b> {escape_html(doc.applicant_email or '')}</p>
-      <p><b>Signed on:</b> {escape_html(str(doc.signed_on))}</p>
-      <p><b>IP address:</b> {escape_html(doc.ip_address or '')}</p>
-      <p><b>Request ID:</b> {escape_html(doc.name)}</p>
-      <p style="margin-top:30px;"><b>Signature:</b></p>
-      <div style="border:1px solid #ccc;display:inline-block;padding:10px;">
-        <img src="{sig_img}" style="width:300px;">
-      </div>
-      <p style="margin-top:30px;font-size:12px;color:#555;">
-        The signer agreed to sign this document electronically.
-      </p>
-    </div>
-    """
-    return get_pdf(html)
-
 def _fmt(d, with_time=False):
     if not d:
         return ""
@@ -244,21 +216,26 @@ def _fill_values(doc):
     }
 
 
-def _build_signed_pdf(doc, png_bytes, signature_b64, signer_name):
+def _build_signed_pdf(doc, png_bytes):
     signed_on = get_datetime(doc.signed_on)
     pdf = stamp_document(
         _file_bytes(doc.original_document), doc.document_type, png_bytes,
         signed_on.strftime("%d-%m-%Y"), values=_fill_values(doc),
     )
-    return pdf.tobytes(garbage=3, deflate=True)
+    try:
+        return pdf.tobytes(garbage=3, deflate=True)
+    finally:
+        pdf.close()   # PyMuPDF memory-ah free pannum
 
 
-# ----------------------------------------------------------------------
+
 # Candidate side (guest)
-# ----------------------------------------------------------------------
 @frappe.whitelist(allow_guest=True)
 def get_document(key):
     doc = _get_request(key)
+    if doc.status in ("Pending", "Email Sent"):
+        set_state(DOCTYPE, doc.name, "Viewed", viewed_on=now_datetime())
+        doc.status = doc.workflow_state = "Viewed"
 
     if doc.status in ("Pending", "Email Sent"):
         doc.db_set({"status": "Viewed", "viewed_on": now_datetime()})
@@ -345,7 +322,7 @@ def submit_signature(key, signer_name, signature, signature_type="Draw"):
     doc.signed_on = now_datetime()
 
     # 2) Signed PDF -> File -> signed_document field
-    signed_pdf = _build_signed_pdf(doc, png_bytes, sig_b64, signer_name)
+    signed_pdf = _build_signed_pdf(doc, png_bytes)
     signed_file = frappe.get_doc({
         "doctype": "File",
         "file_name": f"Signed_{doc.name}.pdf",

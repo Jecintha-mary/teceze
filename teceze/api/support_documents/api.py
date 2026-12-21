@@ -1,6 +1,4 @@
-
 import json
-import re
 
 import frappe
 from frappe.utils import get_datetime, now_datetime
@@ -15,89 +13,144 @@ CHILD_TABLE_FIELD = "other_documents"
 
 ALLOWED_EXTENSIONS = {"pdf", "jpg", "jpeg", "png"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+MAX_TEXT_LENGTH = 500
 
 ATTACH_FIELD_TYPES = ("Attach", "Attach Image")
+TEXT_FIELD_TYPES = ("Data", "Small Text", "Phone")
 
 
-def is_field_visible(field, work_type):
-    """
-    Evaluate the supported depends_on condition for a Support Documents field.
+# ---------------------------------------------------------------------------
+# FIELD LIST PER WORK TYPE  (edit only this block to change what each
+# applicant sees). The public page AND the server both read this one list.
+#
+#   attach          -> file upload fields (shown in this order)
+#   text            -> typable fields
+#   bank_details    -> show the "Bank Details" text box (True / False)
+#   other_documents -> show the "Other Documents" repeatable rows
+# ---------------------------------------------------------------------------
 
-    Supported examples:
-        eval:doc.work_type == "External"
-        eval:doc.work_type == "Internal"
+FIELDS_BY_WORK_TYPE = {
+    "External": {
+        "attach": [
+            "resume",
+            "education_proof",
+            "visa",
+            "local_id_proof",
+            "passport",
+            "bank",
+            "permanent_address_proof",
+        ],
+        "text": [
+            "candidate_name",
+            "personal_email",
+            "mobile_number",
+            "permanent_address",
+            "current_living_address",
+            "mention_nationality",
+            "visa_type",
+        ],
+        "bank_details": False,
+        "other_documents": False,
+    },
+    "Internal": {
+        "attach": [
+            "tenth_mark_sheet",
+            "twelfth_mark_sheet",
+            "graduation_marksheets",
+            "graduation_provisional_certificate",
+            "graduation_degree_certificate",
+            "post_graduation_marksheets",
+            "post_graduation_provisional_certificate",
+            "post_graduation_degree_certificate",
+            "professional_certifications",
+            "pan_card",
+            "aadhaar_front",
+            "aadhaar_back",
+            "passport",
+            "permanent_address_proof",
+        ],
+        "text": [],
+        "bank_details": True,
+        "other_documents": True,
+    },
+}
 
-    Fields without depends_on are available to both Work Types.
-    """
 
-    condition = (field.depends_on or "").strip()
+def get_work_type_config(work_type):
+    """Return the field configuration for a Work Type."""
 
-    if not condition:
-        return True
+    config = FIELDS_BY_WORK_TYPE.get(work_type)
 
-    if not condition.startswith("eval:"):
-        frappe.throw(
-            f"Unsupported depends_on condition for field '{field.fieldname}'. "
-            "Use an eval condition based on doc.work_type."
-        )
+    if not config:
+        frappe.throw("Invalid applicant Work Type.")
 
-    expression = condition[5:].strip()
-
-    match = re.fullmatch(
-        r"""doc\.work_type\s*(==|!=)\s*(['"])(Internal|External)\2""",
-        expression,
-    )
-
-    if not match:
-        frappe.throw(
-            f"Unsupported depends_on condition for field '{field.fieldname}'. "
-            "Supported conditions compare doc.work_type with Internal or External."
-        )
-
-    operator, _, expected_value = match.groups()
-    is_match = work_type == expected_value
-
-    return is_match if operator == "==" else not is_match
+    return config
 
 
 def get_allowed_upload_fields(work_type):
-    """Get visible Attach fields dynamically from the DocType metadata."""
-
-    if work_type not in ("Internal", "External"):
-        frappe.throw("Invalid applicant Work Type.")
+    """Attach fields allowed for this Work Type (must exist in the DocType)."""
 
     meta = frappe.get_meta(DOCTYPE)
+    allowed = []
 
-    return [
-        field.fieldname
-        for field in meta.fields
-        if field.fieldtype in ATTACH_FIELD_TYPES
-        and is_field_visible(field, work_type)
-    ]
+    for fieldname in get_work_type_config(work_type)["attach"]:
+        field = meta.get_field(fieldname)
+
+        if not field or field.fieldtype not in ATTACH_FIELD_TYPES:
+            frappe.log_error(
+                f"Support Documents: '{fieldname}' is in FIELDS_BY_WORK_TYPE "
+                f"({work_type}) but is not an Attach field in the DocType.",
+                "Support Documents Config",
+            )
+            continue
+
+        allowed.append(fieldname)
+
+    return allowed
+
+
+def get_allowed_text_fields(work_type):
+    """Typable fields allowed for this Work Type (must exist in the DocType)."""
+
+    meta = frappe.get_meta(DOCTYPE)
+    allowed = []
+
+    for fieldname in get_work_type_config(work_type)["text"]:
+        field = meta.get_field(fieldname)
+
+        if not field or field.fieldtype not in TEXT_FIELD_TYPES:
+            frappe.log_error(
+                f"Support Documents: '{fieldname}' is in FIELDS_BY_WORK_TYPE "
+                f"({work_type}) but is not a text field in the DocType.",
+                "Support Documents Config",
+            )
+            continue
+
+        allowed.append(fieldname)
+
+    return allowed
 
 
 def get_optional_upload_fields(work_type):
-    """Get the visibility of Bank Details and Other Documents from metadata."""
+    """Whether Bank Details and Other Documents are available."""
 
-    if work_type not in ("Internal", "External"):
-        frappe.throw("Invalid applicant Work Type.")
-
+    config = get_work_type_config(work_type)
     meta = frappe.get_meta(DOCTYPE)
 
     bank_details_field = meta.get_field("bank_details")
     other_documents_field = meta.get_field(CHILD_TABLE_FIELD)
 
     bank_details_visible = bool(
-        bank_details_field
+        config["bank_details"]
+        and bank_details_field
         and bank_details_field.fieldtype == "Small Text"
-        and is_field_visible(bank_details_field, work_type)
     )
 
     other_documents_visible = bool(
-        other_documents_field
+        config["other_documents"]
+        and other_documents_field
         and other_documents_field.fieldtype == "Table"
         and other_documents_field.options == CHILD_DOCTYPE
-        and is_field_visible(other_documents_field, work_type)
     )
 
     return {
@@ -106,24 +159,44 @@ def get_optional_upload_fields(work_type):
     }
 
 
+def get_text_field_details(work_type, doc):
+    """Typable fields for the page, with their current values."""
+
+    meta = frappe.get_meta(DOCTYPE)
+    fields = []
+
+    for fieldname in get_allowed_text_fields(work_type):
+        field = meta.get_field(fieldname)
+
+        fields.append({
+            "fieldname": field.fieldname,
+            "label": field.label or field.fieldname.replace("_", " ").title(),
+            "fieldtype": field.fieldtype,    # Data / Phone / Small Text
+            "options": field.options or "",  # "Email" for personal_email
+            "description": field.description or "",
+            "reqd": bool(field.reqd),
+            "value": doc.get(fieldname) or "",
+        })
+
+    return fields
+
+
 def get_upload_field_details(work_type):
     """Return upload field information for rendering the public upload page."""
 
     meta = frappe.get_meta(DOCTYPE)
     fields = []
 
-    for field in meta.fields:
-        if (
-            field.fieldtype in ATTACH_FIELD_TYPES
-            and is_field_visible(field, work_type)
-        ):
-            fields.append({
-                "fieldname": field.fieldname,
-                "label": field.label or field.fieldname.replace("_", " ").title(),
-                "fieldtype": field.fieldtype,
-                "description": field.description or "",
-                "reqd": bool(field.reqd),
-            })
+    for fieldname in get_allowed_upload_fields(work_type):
+        field = meta.get_field(fieldname)
+
+        fields.append({
+            "fieldname": field.fieldname,
+            "label": field.label or field.fieldname.replace("_", " ").title(),
+            "fieldtype": field.fieldtype,
+            "description": field.description or "",
+            "reqd": bool(field.reqd),
+        })
 
     optional_fields = get_optional_upload_fields(work_type)
 
@@ -178,7 +251,7 @@ def get_support_document(key):
 
 
 def has_uploaded_documents(doc):
-    """Check visible Attach fields, Other Documents rows, and Bank Details."""
+    """Check allowed Attach fields, Other Documents rows, and Bank Details."""
 
     allowed_fields = get_allowed_upload_fields(doc.work_type)
     optional_fields = get_optional_upload_fields(doc.work_type)
@@ -266,7 +339,7 @@ def update_job_applicant_status(job_applicant):
 
 @frappe.whitelist(allow_guest=True)
 def get_upload_details(key):
-    """Return applicant information and visible upload fields for the Web Form."""
+    """Return applicant information and allowed fields for the public page."""
 
     doc = get_support_document(key)
 
@@ -274,13 +347,14 @@ def get_upload_details(key):
         "candidate_name": doc.candidate_name,
         "status": doc.status,
         "work_type": doc.work_type,
+        "text_fields": get_text_field_details(doc.work_type, doc),
         **get_upload_field_details(doc.work_type),
     }
 
 
 @frappe.whitelist(allow_guest=True)
 def submit_documents(key):
-    """Upload visible supporting documents through the public page."""
+    """Upload supporting documents through the public page."""
 
     doc = get_support_document(key)
 
@@ -288,6 +362,7 @@ def submit_documents(key):
     form_data = frappe.request.form
 
     allowed_fields = set(get_allowed_upload_fields(doc.work_type))
+    allowed_text_fields = get_allowed_text_fields(doc.work_type)
     optional_fields = get_optional_upload_fields(doc.work_type)
 
     updates = {}
@@ -303,7 +378,6 @@ def submit_documents(key):
     if not isinstance(other_documents, list):
         frappe.throw("Invalid Other Documents information.")
 
-    # Do not accept Other Documents when its depends_on condition is false.
     if other_documents and not optional_fields["other_documents"]:
         frappe.throw("Other Documents are not available for this Work Type.")
 
@@ -338,24 +412,28 @@ def submit_documents(key):
 
             seen_document_names.add(document_name)
 
-    # Reject file inputs that are not allowed by the DocType conditions.
+    # Reject file inputs that are not in the list for this Work Type.
     for fieldname in uploaded_files.keys():
         if fieldname not in expected_file_keys:
             frappe.throw("Invalid document upload field.")
 
-    meta = frappe.get_meta(DOCTYPE)
+    # Reject typed values that are not in the list for this Work Type.
+    all_text_fields = {
+        name
+        for config in FIELDS_BY_WORK_TYPE.values()
+        for name in config["text"]
+    }
 
-    # Process the visible standard Attach fields.
+    for fieldname in all_text_fields:
+        if form_data.get(fieldname) and fieldname not in allowed_text_fields:
+            frappe.throw(f"{fieldname} is not available for this Work Type.")
+
+    # Process the allowed Attach fields.
     for fieldname in allowed_fields:
         uploaded_file = uploaded_files.get(fieldname)
 
         if not uploaded_file or not uploaded_file.filename:
             continue
-
-        field = meta.get_field(fieldname)
-
-        if not field or field.fieldtype not in ATTACH_FIELD_TYPES:
-            frappe.throw(f"Invalid document field: {fieldname}")
 
         filename, content = validate_uploaded_file(uploaded_file)
         file_url = save_private_file(filename, content, DOCTYPE, doc.name)
@@ -392,7 +470,7 @@ def submit_documents(key):
             },
         )
 
-    # Process Bank Details only when the DocType condition allows it.
+    # Process Bank Details only when this Work Type allows it.
     bank_details = form_data.get("bank_details")
 
     if bank_details and not optional_fields["bank_details"]:
@@ -401,6 +479,24 @@ def submit_documents(key):
     if optional_fields["bank_details"] and bank_details:
         doc.bank_details = bank_details.strip()
         updates["bank_details"] = bank_details.strip()
+
+    # Process typable fields.
+    for fieldname in allowed_text_fields:
+        value = form_data.get(fieldname)
+
+        if value is None:
+            continue
+
+        value = value.strip()
+
+        if not value:
+            continue
+
+        if len(value) > MAX_TEXT_LENGTH:
+            frappe.throw(f"{fieldname} is too long.")
+
+        doc.set(fieldname, value)
+        updates[fieldname] = value
 
     # Validate the linked Job Applicant.
     if not doc.job_applicant:
@@ -414,6 +510,7 @@ def submit_documents(key):
         frappe.throw("Please provide at least one document.")
 
     # Save uploaded fields and child-table rows.
+    doc.acknowledgement = 1
     doc.save(ignore_permissions=True)
 
     # Update submission status separately from the HR Workflow.

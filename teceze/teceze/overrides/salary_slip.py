@@ -2,7 +2,7 @@ import frappe
 from hrms.payroll.doctype.salary_slip.salary_slip import SalarySlip
 from frappe.utils import flt
 from frappe.utils import flt, getdate
-
+from frappe.utils.background_jobs import enqueue
 import frappe
 
 
@@ -163,6 +163,94 @@ class CustomSalarySlip(SalarySlip):
             - flt(assignment["custom_year_variable"])
             + custom_variable
         )
+    
+    def email_salary_slip(self):
+        # 1. Check Teceze Settings
+        teceze_settings = frappe.get_single("Teceze Settings")
+
+        if not teceze_settings.email_salary_slip_to_employee:
+            return
+
+        # 2. Send only for Salary Slips linked to Payroll Entry
+        if not self.payroll_entry:
+            return
+
+        # 3. Get Employee Email
+        receiver = frappe.db.get_value(
+            "Employee",
+            self.employee,
+            "prefered_email",
+            cache=True
+        )
+
+        if not receiver:
+            frappe.msgprint(
+                frappe._(
+                    "{0}: Employee email not found, hence email not sent"
+                ).format(self.employee_name)
+            )
+            return
+
+        # 4. Get Email Template from Teceze Settings
+        subject = f"Salary Slip - from {self.start_date} to {self.end_date}"
+        message = frappe._("Please see attachment")
+
+        if teceze_settings.email_template:
+            email_template = frappe.get_doc(
+                "Email Template",
+                teceze_settings.email_template
+            )
+
+            context = self.as_dict()
+
+            subject = frappe.render_template(
+                email_template.subject or "",
+                context
+            )
+
+            body = (
+                email_template.response_html
+                if email_template.use_html and email_template.response_html
+                else email_template.response
+            )
+
+            message = frappe.render_template(body or "", context)
+
+        # 5. Prepare Email
+        posting_date = getdate(self.posting_date)
+
+        email_args = {
+            "sender": teceze_settings.sender_email or None,
+            "recipients": [receiver],
+            "message": message,
+            "subject": subject,
+            "attachments": [
+                frappe.attach_print(
+                    self.doctype,
+                    self.name,
+                    file_name=self.name
+                )
+            ],
+            "reference_doctype": self.doctype,
+            "reference_name": self.name,
+            "send_after": (
+                posting_date if posting_date > getdate() else None
+            ),
+        }
+
+        # 6. Send Email
+        if not frappe.flags.in_test:
+            enqueue(
+                method=frappe.sendmail,
+                queue="short",
+                timeout=300,
+                is_async=True,
+                **email_args
+            )
+        else:
+            frappe.sendmail(**email_args)
+
+
     def update_manual_income_tax(self):
 
 

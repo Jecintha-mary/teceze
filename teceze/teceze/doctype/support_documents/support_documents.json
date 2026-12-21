@@ -7,66 +7,76 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "job_applicant",
   "tenth_mark_sheet",
-  "twelfth_mark_sheet",
   "graduation_marksheets",
+  "post_graduation_marksheets",
+  "post_graduation_degree_certificate",
+  "pan_card",
+  "submitted_on",
+  "other_documents",
+  "phone_number",
+  "aadhaar_front",
+  "verified_by",
+  "naming_series",
+  "expires_on",
+  "acknowledgement",
+  "contact_number",
+  "column_break_eywi",
+  "work_type",
+  "twelfth_mark_sheet",
   "graduation_provisional_certificate",
   "graduation_degree_certificate",
-  "post_graduation_marksheets",
   "post_graduation_provisional_certificate",
-  "post_graduation_degree_certificate",
-  "professional_certifications",
-  "candidate_name",
-  "email",
-  "phone_number",
-  "pan_card",
-  "aadhaar_front",
-  "aadhaar_back",
-  "passport",
-  "present_address_proof",
-  "permanent_address_proof",
-  "job_applicant",
-  "token",
   "link_sent_on",
-  "submitted_on",
-  "verified_by",
-  "remarks",
   "status",
-  "expires_on",
-  "work_type",
   "job_title",
-  "visa",
+  "token",
+  "email",
+  "professional_certifications",
   "bank_details",
-  "other_documents",
-  "naming_series"
+  "remarks",
+  "aadhaar_back",
+  "permanent_address_proof",
+  "section_break_vrqz",
+  "candidate_name",
+  "personal_email",
+  "permanent_address",
+  "current_living_address",
+  "visa_type",
+  "mention_nationality",
+  "column_break_bsmu",
+  "job_description",
+  "passport",
+  "resume",
+  "education_proof",
+  "visa",
+  "local_id_proof",
+  "bank",
+  "mobile_number"
  ],
  "fields": [
   {
-   "depends_on": "eval:doc.work_type == \"Internal\"",
    "fieldname": "tenth_mark_sheet",
    "fieldtype": "Attach",
    "label": "10th Mark Sheet"
   },
   {
-   "depends_on": "eval:doc.work_type == \"Internal\"",
    "fieldname": "twelfth_mark_sheet",
    "fieldtype": "Attach",
    "label": "12th Mark Sheet"
   },
   {
-   "depends_on": "eval:doc.work_type == \"Internal\"",
    "fieldname": "graduation_marksheets",
    "fieldtype": "Attach",
    "label": "Graduation All Semester Mark Sheets"
   },
   {
-   "depends_on": "eval:doc.work_type == \"Internal\"",
    "fieldname": "graduation_provisional_certificate",
    "fieldtype": "Attach",
    "label": "Graduation Provisional Certificate"
   },
   {
-   "depends_on": "eval:doc.work_type == \"Internal\"",
    "fieldname": "graduation_degree_certificate",
    "fieldtype": "Attach",
    "label": "Graduation Degree / Convocation Certificate"
@@ -78,13 +88,11 @@
    "label": "Post-Graduation All Semester Mark Sheets"
   },
   {
-   "depends_on": "eval:doc.work_type == \"Internal\"",
    "fieldname": "post_graduation_provisional_certificate",
    "fieldtype": "Attach",
    "label": "Post-Graduation Provisional Certificate"
   },
   {
-   "depends_on": "eval:doc.work_type == \"Internal\"",
    "fieldname": "post_graduation_degree_certificate",
    "fieldtype": "Attach",
    "label": "Post-Graduation Degree / Convocation Certificate"
@@ -95,15 +103,12 @@
    "label": "Professional Certifications"
   },
   {
-   "depends_on": "eval:doc.job_applicant",
-   "fetch_from": "job_applicant.applicant_name",
+   "depends_on": "eval:doc.work_type == \"External\"",
    "fieldname": "candidate_name",
    "fieldtype": "Data",
-   "label": "Candidate Name",
-   "read_only": 1
+   "label": "Full Name (AS per ID Proof)"
   },
   {
-   "depends_on": "eval:doc.job_applicant",
    "fetch_from": "job_applicant.email_id",
    "fieldname": "email",
    "fieldtype": "Data",
@@ -111,7 +116,6 @@
    "read_only": 1
   },
   {
-   "depends_on": "eval:doc.job_applicant",
    "fetch_from": "job_applicant.phone_number",
    "fieldname": "phone_number",
    "fieldtype": "Data",
@@ -119,19 +123,16 @@
    "read_only": 1
   },
   {
-   "depends_on": "eval:doc.work_type == \"Internal\"",
    "fieldname": "pan_card",
    "fieldtype": "Attach",
    "label": "PAN Card"
   },
   {
-   "depends_on": "eval:doc.work_type == \"Internal\"",
    "fieldname": "aadhaar_front",
    "fieldtype": "Attach",
    "label": "Aadhaar Front Side"
   },
   {
-   "depends_on": "eval:doc.work_type == \"Internal\"",
    "fieldname": "aadhaar_back",
    "fieldtype": "Attach",
    "label": "Aadhaar Back Side"
@@ -141,11 +142,6 @@
    "fieldtype": "Attach",
    "in_list_view": 1,
    "label": "Passport"
-  },
-  {
-   "fieldname": "present_address_proof",
-   "fieldtype": "Attach",
-   "label": "Present Address Proof"
   },
   {
    "fieldname": "permanent_address_proof",
@@ -203,35 +199,29 @@
    "read_only": 1
   },
   {
-   "depends_on": "eval:doc.job_applicant",
    "fetch_from": "job_applicant.custom_work_type",
    "fieldname": "work_type",
    "fieldtype": "Select",
    "label": "Work Type",
-   "options": "External\nInternal",
-   "read_only": 1
+   "options": "External\nInternal"
   },
   {
-   "depends_on": "eval:doc.job_applicant",
    "fieldname": "job_title",
    "fieldtype": "Data",
    "label": "Job Title",
    "read_only": 1
   },
   {
-   "depends_on": "eval:doc.work_type == \"External\"",
    "fieldname": "visa",
    "fieldtype": "Attach",
-   "label": "Visa"
+   "label": "Valid Visa/Work Permit (In case of Non-Citizen)"
   },
   {
-   "depends_on": "eval:doc.work_type == \"External\"",
    "fieldname": "bank_details",
    "fieldtype": "Small Text",
    "label": "Bank Details"
   },
   {
-   "depends_on": "eval:doc.work_type == \"External\"",
    "fieldname": "other_documents",
    "fieldtype": "Table",
    "label": "Other Documents",
@@ -243,12 +233,97 @@
    "hidden": 1,
    "label": "Naming Series",
    "options": "SUP-DOC-.YYYY.-.####"
+  },
+  {
+   "default": "0",
+   "fieldname": "acknowledgement",
+   "fieldtype": "Check",
+   "label": "Acknowledgement"
+  },
+  {
+   "fieldname": "contact_number",
+   "fieldtype": "Int",
+   "label": "Contact Number"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"External\"",
+   "fieldname": "personal_email",
+   "fieldtype": "Data",
+   "label": "Personal Email",
+   "options": "Email"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"External\"",
+   "fieldname": "visa_type",
+   "fieldtype": "Data",
+   "label": "Mention Visa Type & Validity Details"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"External\"",
+   "fieldname": "mention_nationality",
+   "fieldtype": "Data",
+   "label": "Mention Nationality"
+  },
+  {
+   "fieldname": "resume",
+   "fieldtype": "Attach",
+   "label": "Original CV/Resume"
+  },
+  {
+   "fieldname": "education_proof",
+   "fieldtype": "Attach",
+   "label": "Education proof"
+  },
+  {
+   "fieldname": "local_id_proof",
+   "fieldtype": "Attach",
+   "label": "Local ID Proof Document in Work Location"
+  },
+  {
+   "fieldname": "bank",
+   "fieldtype": "Attach",
+   "label": "Bank Details"
+  },
+  {
+   "fieldname": "column_break_eywi",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_vrqz",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "job_description",
+   "fieldtype": "Select",
+   "label": "Job Description",
+   "options": "Yes\nNo"
+  },
+  {
+   "fieldname": "column_break_bsmu",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"External\"",
+   "fieldname": "permanent_address",
+   "fieldtype": "Data",
+   "label": "Permanent Address"
+  },
+  {
+   "depends_on": "eval:doc.work_type == \"External\"",
+   "fieldname": "current_living_address",
+   "fieldtype": "Data",
+   "label": "Current Living Address"
+  },
+  {
+   "fieldname": "mobile_number",
+   "fieldtype": "Phone",
+   "label": "Contact Number"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-03 00:28:35.279600",
+ "modified": "2026-12-18 14:27:33.624674",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Support Documents",

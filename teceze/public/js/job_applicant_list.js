@@ -13,11 +13,46 @@
             import_type: "Insert New Records"
         });
     }
+
     const RESUME_PARSE_API = "teceze.teceze.overrides.resume_parser.parse_resume";
     const RESUME_CREATE_API = "teceze.teceze.overrides.resume_parser.create_applicant_from_resume";
 
+    /* ======================================================================
+       RESUME UPLOAD  (upload -> parse -> dialog -> save)
+       ====================================================================== */
+
+    // Child doctype definitions are loaded ONCE and cached (speed).
+    let child_meta_promise = null;
+    function load_child_meta() {
+        if (!child_meta_promise) {
+            child_meta_promise = Promise.all(
+                ["Education", "Work Experience"].map(
+                    dt => new Promise(resolve => frappe.model.with_doctype(dt, resolve))
+                )
+            );
+        }
+        return child_meta_promise;
+    }
+
+    // Builds grid columns from the real child doctype (no duplicated options)
+    function table_fields(doctype, list_cols) {
+        return frappe.get_meta(doctype).fields
+            .filter(df => !frappe.model.no_value_type.includes(df.fieldtype))
+            .map(df => ({
+                fieldname: df.fieldname,
+                fieldtype: df.fieldtype,
+                label: df.label,
+                options: df.options,
+                in_list_view: list_cols[df.fieldname] ? 1 : 0,
+                columns: list_cols[df.fieldname] || 0
+            }));
+    }
+
     // Step 1: choose / upload the resume file
     function open_resume_upload(listview) {
+        // Start loading child doctype meta while the user picks the file
+        load_child_meta();
+
         new frappe.ui.FileUploader({
             allow_multiple: false,
             disable_file_browser: true,
@@ -30,17 +65,20 @@
         });
     }
 
-    // Step 2: server reads the resume, then we open the dialog with the values
+    // Step 2: server parses the resume (in parallel with meta loading), then open dialog
     async function parse_resume_and_open_dialog(listview, file_url) {
         let fields = {};
 
         try {
-            const r = await frappe.call({
-                method: RESUME_PARSE_API,
-                args: { file_url: file_url },
-                freeze: true,
-                freeze_message: __("Reading resume...")
-            });
+            const [r] = await Promise.all([
+                frappe.call({
+                    method: RESUME_PARSE_API,
+                    args: { file_url: file_url },
+                    freeze: true,
+                    freeze_message: __("Reading resume...")
+                }),
+                load_child_meta()
+            ]);
 
             const result = r.message || {};
 
@@ -56,6 +94,7 @@
                 message: __("Could not read the resume. Please fill the details manually."),
                 indicator: "orange"
             }, 7);
+            await load_child_meta();
         }
 
         show_resume_dialog(listview, file_url, fields);
@@ -63,9 +102,12 @@
 
     // Step 3: dialog with pre-filled details, Save creates the record
     function show_resume_dialog(listview, file_url, f) {
+        const work_rows = (f.work_history || []).map(r => ({ ...r }));
+        const edu_rows = (f.education_details || []).map(r => ({ ...r }));
+
         const d = new frappe.ui.Dialog({
             title: __("New Job Applicant from Resume"),
-            size: "large",
+            size: "extra-large",
             fields: [
                 {
                     fieldname: "job_title",
@@ -130,6 +172,13 @@
                     label: __("LinkedIn / Portfolio Link"),
                     default: f.link || ""
                 },
+                {
+                    fieldname: "custom_work_experience",
+                    fieldtype: "Select",
+                    label: __("Work Experience"),
+                    options: "\nFresher\n0-2 years\n2-4 years\n4-5 years\n5+ years\n10+ years",
+                    default: f.work_experience || ""
+                },
 
                 { fieldtype: "Section Break", label: __("Resume & Skills") },
 
@@ -145,6 +194,30 @@
                     fieldtype: "Small Text",
                     label: __("Skill Set"),
                     default: f.skills || ""
+                },
+
+                { fieldtype: "Section Break", label: __("Work History") },
+                {
+                    fieldname: "work_history",
+                    fieldtype: "Table",
+                    label: __("Work History"),
+                    data: work_rows,
+                    get_data: () => work_rows,
+                    fields: table_fields("Work Experience", {
+                        title: 3, company: 2, start_date: 2, end_date: 2, currently_working: 1
+                    })
+                },
+
+                { fieldtype: "Section Break", label: __("Education") },
+                {
+                    fieldname: "education_details",
+                    fieldtype: "Table",
+                    label: __("Education"),
+                    data: edu_rows,
+                    get_data: () => edu_rows,
+                    fields: table_fields("Education", {
+                        institution_name: 3, degree: 3, field_of_study: 2, grade: 1, end_date: 1
+                    })
                 }
             ],
             primary_action_label: __("Save"),
@@ -186,14 +259,16 @@
 
         d.show();
     }
+
     function show_bulk_report(report) {
         report = report || {};
+        const esc = frappe.utils.escape_html;
 
         const details = (report.details || []).map(x => `
             <tr>
-                <td>${escape_html(x.file)}</td>
-                <td>${escape_html(x.status)}</td>
-                <td>${escape_html(x.message)}</td>
+                <td>${esc(x.file)}</td>
+                <td>${esc(x.status)}</td>
+                <td>${esc(x.message)}</td>
             </tr>
         `).join("");
 
@@ -217,6 +292,10 @@
             `
         });
     }
+
+    /* ======================================================================
+       LIST VIEW SETTINGS  (formatters + onload: buttons + dashboard cards)
+       ====================================================================== */
 
     frappe.listview_settings["Job Applicant"] = Object.assign(existing, {
         formatters: {
@@ -279,7 +358,6 @@
                     color: "#fff",
                     border: "none"
                 });
-
 
                 // Past imports of Job Applicant
                 // listview.page.add_inner_button(__("Import History"), () => {
@@ -548,6 +626,9 @@
                     }
                 });
             }
+
+            // Lets the resume dialog refresh the cards after Save
+            listview.__reload_dashboard = load_dashboard;
 
             load_dashboard();
 

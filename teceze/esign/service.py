@@ -8,14 +8,11 @@ from teceze.esign.pdf import PDFService
 from teceze.esign.token import TokenService
 from teceze.esign.validators import ESignValidator
 
-# (document_type, print format)  -> ovvonnukkum thani E-Sign Request
 DOCUMENTS = [
     ("Offer Letter", "Teceze Offer Letter - new"),
     ("NDA", "Teceze NDA - New"),
     ("Terms of Employment", "Teceze Terms Of Employment - new"),
 ]
-
-
 class ESignService:
     def create_request(self, job_offer):
         job_offer_doc = frappe.get_doc("Job Offer", job_offer)
@@ -57,4 +54,4 @@ class ESignService:
             requests.append(req)
 
         EmailService.send_requests(requests)
-        return requests[0]  # pazhaya code .name use panna break aagaadhu (first request)
+        return requests[0]

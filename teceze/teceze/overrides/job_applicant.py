@@ -38,12 +38,13 @@ def validate_job_applicant(doc, method=None):
     validate_shortlist_requires_feedback(doc)
     validate_onboarding_checklist_before_joined(doc)
     validate_phone_number(doc, method)
+    set_collected_document(doc)
 
     if doc.status == "Open":
         return
     state = (doc.get("workflow_state") or "").strip().lower()
 
-    if state == "supporting documents received":
+    if state == "supporting documents verified":
         if not (
             doc.get("custom_supporting_docs_collected")
             or doc.get("custom_supporting_docs_pending")
@@ -107,25 +108,44 @@ def validate_shortlist_requires_feedback(doc):
             title=_("Interview Feedback Required"),
         )
 
-def validate_onboarding_checklist_before_joined(doc):
-    """Require all onboarding items before entering Joined."""
 
-    if doc.workflow_state != "Joined":
+def validate_onboarding_checklist_before_joined(doc):
+    """Require onboarding checklist items based on work type before Onboarded."""
+
+    if doc.workflow_state != "Onboarding":
         return
 
     previous = doc.get_doc_before_save()
 
-    # Allow normal edits after the applicant has already joined.
-    if previous and previous.workflow_state == "Joined":
+    # Allow normal edits after the applicant has already been onboarded.
+    if previous and previous.workflow_state == "Onboarding":
         return
 
-    required_fields = {
-        "custom_supporting_docs_collected": "Supporting Docs Collected",
-        "custom_signed_offercontract_received": "Signed Offer/Contract Received",
-        "custom_hr_induction": "HR Induction",
-        "custom_microsoft_account_access": "Microsoft Account Access",
-        "custom_pottu_account_creation": "Pottu Account Creation",
-    }
+    work_type = (doc.get("custom_work_type") or "").strip().lower()
+
+    # Internal employees: all five checklist items are mandatory.
+    if work_type == "internal":
+        required_fields = {
+            "custom_supporting_docs_collected": "Supporting Docs Collected",
+            "custom_signed_offercontract_received": "Signed Offer/Contract Received",
+            "custom_hr_induction": "HR Induction",
+            "custom_microsoft_account_access": "Microsoft Account Access",
+            "custom_pottu_account_creation": "Pottu Account Creation",
+        }
+
+    # External employees: only three checklist items are mandatory.
+    elif work_type == "external":
+        required_fields = {
+            "custom_supporting_docs_collected": "Supporting Docs Collected",
+            "custom_signed_offercontract_received": "Signed Offer/Contract Received",
+            "custom_microsoft_account_access": "Microsoft Account Access",
+        }
+
+    else:
+        frappe.throw(
+            _("Please select a valid Work Type (Internal or External)."),
+            title=_("Work Type Required"),
+        )
 
     missing_items = [
         label
@@ -135,9 +155,10 @@ def validate_onboarding_checklist_before_joined(doc):
 
     if missing_items:
         frappe.throw(
-            _("Complete the following onboarding checklist items before moving to Joined: {0}").format(
-                "<br>".join(missing_items)
-            ),
+            _(
+                "Complete the following onboarding checklist items "
+                "before moving to Onboarded: {0}"
+            ).format("<br>".join(missing_items)),
             title=_("Onboarding Checklist Incomplete"),
         )
 
@@ -518,3 +539,22 @@ def get_applicant_status_counts():
     )
 
     return rows
+def set_collected_document(doc):
+    # Only when ticked and still empty (HR's manual choice is not overwritten)
+    if not doc.get("custom_supporting_docs_collected"):
+        return
+    if doc.get("custom_collected_document"):
+        return
+
+    name = frappe.db.get_value(
+        "Support Documents",
+        {
+            "job_applicant": doc.name,
+            "status": ["not in", ["Cancelled", "Expired"]],
+        },
+        "name",
+        order_by="creation desc",
+    )
+
+    if name:
+        doc.custom_collected_document = name

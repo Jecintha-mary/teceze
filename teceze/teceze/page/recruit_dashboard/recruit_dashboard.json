@@ -4,7 +4,7 @@
  "docstatus": 0,
  "doctype": "Page",
  "idx": 0,
- "modified": "2026-12-02 17:43:00.358207",
+ "modified": "2026-12-15 17:09:06.943594",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "recruit-dashboard",
@@ -19,6 +19,12 @@
   },
   {
    "role": "Recruiter Lead"
+  },
+  {
+   "role": "Department Manager"
+  },
+  {
+   "role": "HR Manager"
   }
  ],
  "script": null,

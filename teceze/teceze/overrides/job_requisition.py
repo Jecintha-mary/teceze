@@ -5,8 +5,9 @@ from frappe.utils import get_link_to_form, now_datetime
 
 
 def create_job_opening(doc, method=None):
+    allowed_states = ("Approved","Job Created")
 
-    if doc.workflow_state != "Approved":
+    if doc.workflow_state not in allowed_states:
         return
 
     previous_doc = doc.get_doc_before_save()
@@ -18,29 +19,35 @@ def create_job_opening(doc, method=None):
         return
 
     # Create Job Opening with mapped fields
-    opening = frappe.get_doc({
+    values = {
         "doctype": "Job Opening",
-
-        "job_title": doc.designation,
         "employment_type": doc.custom_job_type,
         "custom_budget_range": doc.custom_budget_range,
         "custom_priority_": doc.custom_priority,
-        "department": doc.department,
         "custom_number_of_positions": doc.no_of_positions,
         "custom_country": doc.custom_country,
         "custom_city": doc.custom_city,
         "currency": doc.custom_currency,
         "description": doc.description,
         "custom_target_date": doc.expected_by,
-        "custom_work_type": "Internal",
+        "custom_work_type": doc.custom_work_type,
         "posted_on": now_datetime(),
         "status": "In Progress",
-        ""
-
-        # Link to Job Requisition
+        "custom_hiring_manager": doc.custom_request_owner,
+        "custom_required_skils": doc.custom_required_skills,
         "job_requisition": doc.name,
-    })
+    }
 
+    # Work type base department mapping
+    if doc.custom_work_type == "Internal":
+        values["department"] = doc.department
+        values["job_title"] = doc.designation
+        values["designation"] =doc.designation
+    else:
+        values["custom_department_external"] = doc.custom_department_external
+        values["job_title"] = doc.custom_posting_title
+
+    opening = frappe.get_doc(values)
     opening.insert()
 
     frappe.msgprint(
@@ -52,23 +59,36 @@ def create_job_opening(doc, method=None):
     )
 
 
-def update_job_requisition_owner(doc, method=None):
+# def update_job_requisition_owner(doc, method=None):
 
-    if not doc.job_requisition:
-        return
+#     if not doc.job_requisition:
+#         return
 
-    requisition = frappe.get_doc(
-        "Job Requisition",
-        doc.job_requisition
-    )
+#     # Stop if Job Requisition has no owner table field
+#     if not frappe.get_meta("Job Requisition").has_field("custom_job_owner_copy"):
+#         return
 
-    # Skip if Job Owner is unchanged
-    if requisition.get("custom_job_owner") == doc.custom_job_owner:
-        return
+#     requisition = frappe.get_doc("Job Requisition", doc.job_requisition)
 
-    # Update Job Owner in Job Requisition
-    requisition.custom_job_owner = doc.custom_job_owner
-    requisition.save()
+#     new_owners = {
+#         row.job_owner
+#         for row in (doc.get("custom_job_owner_copy") or [])
+#         if row.job_owner
+#     }
+#     old_owners = {
+#         row.job_owner
+#         for row in (requisition.get("custom_job_owner_copy") or [])
+#         if row.job_owner
+#     }
+
+#     if new_owners == old_owners:
+#         return
+
+#     requisition.set("custom_job_owner_copy", [])
+#     for owner in new_owners:
+#         requisition.append("custom_job_owner_copy", {"job_owner": owner})
+
+#     requisition.save()
 
 
 @frappe.whitelist()
@@ -92,18 +112,11 @@ def get_job_requisition_kpi_data():
         total += count
 
     # Calculate total requested positions
-    requisitions = frappe.get_list(
-        "Job Requisition",
-        fields=["no_of_positions"],
-        limit_page_length=0
-    )
-
-    total_positions = sum(
-        int(row.no_of_positions or 0)
-        for row in requisitions
-    )
-
-    # Get requisitions linked to Job Openings
+    position_data = frappe.db.sql("""
+        SELECT COALESCE(SUM(no_of_positions), 0) AS total_positions
+        FROM `tabJob Requisition`
+        """, as_dict=True)
+    total_positions = int(position_data[0].total_positions or 0)
     openings = frappe.get_list(
         "Job Opening",
         filters={"job_requisition": ["is", "set"]},
@@ -130,13 +143,25 @@ def get_country_salary_ranges(country):
     if not country:
         return []
 
-    country_doc = frappe.get_doc("Country", country)
+    if not frappe.db.exists("Country", country):
+        return []
+
+    ranges = frappe.get_all(
+        "Country Salary Range",
+        filters={
+            "parent": country,
+            "parenttype": "Country",
+            "parentfield": "custom_salary_ranges"
+        },
+        fields=["range_label"],
+        order_by="idx asc"
+    )
 
     return [
         {
             "label": row.range_label,
             "value": row.range_label
         }
-        for row in country_doc.custom_salary_ranges
+        for row in ranges
         if row.range_label
     ]

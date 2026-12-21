@@ -408,13 +408,6 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-25 16:06:49.741061",
-  "name": "Send For Approval",
-  "workflow_action_name": "Send For Approval"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
   "modified": "2026-11-25 23:38:02.508588",
   "name": "Schedule Interview",
   "workflow_action_name": "Schedule Interview"
@@ -541,13 +534,6 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-29 23:38:46.554859",
-  "name": "BGV On Hold",
-  "workflow_action_name": "BGV On Hold"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
   "modified": "2026-09-15 11:45:41.108631",
   "name": "Revoke",
   "workflow_action_name": "Revoke"
@@ -632,13 +618,6 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-26 16:16:42.200945",
-  "name": "Request Offer Letter to HR",
-  "workflow_action_name": "Request Offer Letter to HR"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
   "modified": "2026-11-25 22:32:09.531983",
   "name": "In Active",
   "workflow_action_name": "In Active"
@@ -702,9 +681,51 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-27 11:40:31.577089",
-  "name": "Schedule L2",
-  "workflow_action_name": "Schedule L2"
+  "modified": "2026-12-20 21:01:07.723251",
+  "name": "Support Document Verified",
+  "workflow_action_name": "Support Document Verified"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-21 00:00:19.861968",
+  "name": "Request Revision",
+  "workflow_action_name": "Request Revision"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-21 00:06:01.706648",
+  "name": "Clarification Needed",
+  "workflow_action_name": "Clarification Needed"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-21 12:15:48.123615",
+  "name": "CTC Offer Send To Applicant",
+  "workflow_action_name": "CTC Offer Send To Applicant"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-21 12:20:06.997143",
+  "name": "Reject CTC",
+  "workflow_action_name": "Reject CTC"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-21 12:20:16.789055",
+  "name": "CTC Rejected",
+  "workflow_action_name": "CTC Rejected"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-11-25 16:06:49.741061",
+  "name": "Send For Approval",
+  "workflow_action_name": "Send For Approval"
  },
  {
   "docstatus": 0,
@@ -716,16 +737,9 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-30 11:41:43.476360",
-  "name": "No show",
-  "workflow_action_name": "No show"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
-  "modified": "2026-11-30 11:35:32.790573",
-  "name": "Offer Reject",
-  "workflow_action_name": "Offer Reject"
+  "modified": "2026-11-26 16:16:42.200945",
+  "name": "Request Offer Letter to HR",
+  "workflow_action_name": "Request Offer Letter to HR"
  },
  {
   "docstatus": 0,
@@ -733,6 +747,34 @@
   "modified": "2026-11-30 11:37:48.849463",
   "name": "Joined",
   "workflow_action_name": "Joined"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-21 12:08:54.076681",
+  "name": "Initiate CTC Discussion",
+  "workflow_action_name": "Initiate CTC Discussion"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-21 12:17:51.343965",
+  "name": "Accept CTC",
+  "workflow_action_name": "Accept CTC"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-06-10 15:03:44.699021",
+  "name": "Approve",
+  "workflow_action_name": "Approve"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-21 00:13:51.224993",
+  "name": "Requested Offer Request Revision",
+  "workflow_action_name": "Requested Offer Request Revision"
  },
  {
   "docstatus": 0,
@@ -751,6 +793,13 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
+  "modified": "2026-11-30 11:41:43.476360",
+  "name": "No show",
+  "workflow_action_name": "No show"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
   "modified": "2026-11-27 11:45:46.219070",
   "name": "Schedule L3",
   "workflow_action_name": "Schedule L3"
@@ -765,9 +814,16 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-30 11:35:57.781270",
-  "name": "Offer Accept",
-  "workflow_action_name": "Offer Accept"
+  "modified": "2026-12-21 12:11:19.269063",
+  "name": "CTC Discussion Approved",
+  "workflow_action_name": "CTC Discussion Approved"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-11-30 11:35:32.790573",
+  "name": "Offer Reject",
+  "workflow_action_name": "Offer Reject"
  },
  {
   "docstatus": 0,
@@ -779,13 +835,6 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-06-10 15:03:44.699021",
-  "name": "Approve",
-  "workflow_action_name": "Approve"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
   "modified": "2026-12-01 16:52:44.555701",
   "name": "Support Docs Received",
   "workflow_action_name": "Support Docs Received"
@@ -793,9 +842,9 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-12-19 12:57:46.465516",
-  "name": "Onboarding",
-  "workflow_action_name": "Onboarding"
+  "modified": "2026-11-27 11:40:31.577089",
+  "name": "Schedule L2",
+  "workflow_action_name": "Schedule L2"
  },
  {
   "docstatus": 0,
@@ -803,6 +852,34 @@
   "modified": "2026-12-01 16:07:21.716737",
   "name": "Initiate Document Collection",
   "workflow_action_name": "Initiate Document Collection"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-11-29 23:38:46.554859",
+  "name": "BGV On Hold",
+  "workflow_action_name": "BGV On Hold"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-11-30 11:35:57.781270",
+  "name": "Offer Accept",
+  "workflow_action_name": "Offer Accept"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-11-25 22:31:00.897614",
+  "name": "Put On Hold",
+  "workflow_action_name": "Put On Hold"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-19 12:57:46.465516",
+  "name": "Onboarding",
+  "workflow_action_name": "Onboarding"
  },
  {
   "docstatus": 0,
@@ -817,13 +894,6 @@
   "modified": "2026-11-26 15:43:37.413364",
   "name": "Shortlist",
   "workflow_action_name": "Shortlist"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
-  "modified": "2026-11-25 22:31:00.897614",
-  "name": "Put On Hold",
-  "workflow_action_name": "Put On Hold"
  },
  {
   "docstatus": 0,

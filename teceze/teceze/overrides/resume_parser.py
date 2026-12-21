@@ -1,13 +1,12 @@
-from curses import meta
+import datetime
+import itertools
 import os
 import re
-import sys
 
 import frappe
 from frappe import _
+from frappe.model import no_value_fields
 
-from frappe.model import meta
-from frappe.utils import data
 from teceze.teceze.overrides.job_applicant_ats_utils import (
 	ATSResumeError,
 	get_resume_text,
@@ -43,6 +42,321 @@ STOP_HEAD_RE = re.compile(
 	r"languages?|interests|hobbies|declaration|personal\s+details|references)\s*:?\s*$",
 	re.IGNORECASE,
 )
+EXP_STATED_RE = re.compile(
+	r"(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:years?|yrs?)"
+	r"(?:\s*(?:and|&)?\s*(\d{1,2})\s*(?:months?|mos?))?"
+	r"\s*(?:of\s+)?(?:(?:total|relevant|professional|overall|work|industry|it|hands-on)\s+)*experience",
+	re.IGNORECASE,
+)
+EXP_LABEL_RE = re.compile(
+	r"experience\s*[:\-]\s*(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:years?|yrs?)",
+	re.IGNORECASE,
+)
+
+EXP_HEAD_RE = re.compile(
+	r"^\s*(?:(?:work|professional|employment|relevant|industry|career)\s+)?(?:experience|history)\s*:?\s*$"
+	r"|^\s*employment\s*:?\s*$",
+	re.IGNORECASE,
+)
+EXP_END_RE = re.compile(
+	r"^\s*(?:education\w*|academic\w*|(?:[a-z&]+\s+){0,2}skills?|certifications?|achievements?|"
+	r"(?:[a-z&]+\s+){0,2}projects?|languages?|interests|hobbies|declaration|"
+	r"personal\s+details|references|objective|profile)\s*:?\s*$",
+	re.IGNORECASE,
+)
+
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_DATE = (
+	r"(?:(?:" + "|".join(_MONTHS) + r")[a-z]*\.?,?\s*['’]?\s*|\d{1,2}\s*[/.\-]\s*)?(?:19|20)\d{2}"
+)
+DATE_RANGE_RE = re.compile(
+	rf"({_DATE})\s*(?:-|–|—|to|till|until)\s*({_DATE}|present|current|till\s+date|date|now|ongoing)",
+	re.IGNORECASE,
+)
+EDU_HEAD_RE = re.compile(
+    r"^\s*(?:education\w*|academic\w*|qualifications?)"
+    r"(?:\s+(?:qualifications?|details|background|profile))?\s*:?\s*$",
+    re.IGNORECASE,
+)
+EDU_END_RE = re.compile(
+    r"^\s*(?:(?:[a-z&]+\s+){0,2}experience|employment|(?:[a-z&]+\s+){0,2}skills?|"
+    r"certifications?|achievements?|(?:[a-z&]+\s+){0,2}projects?|languages?|interests|"
+    r"hobbies|declaration|personal\s+details|references|objective|summary|profile)\s*:?\s*$",
+    re.IGNORECASE,
+)
+BULLET_RE = re.compile(r"^\s*[•·●▪◦*>\-–]\s+")
+TITLE_WORDS_RE = re.compile(
+    r"engineer|developer|analyst|manager|consultant|lead|architect|administrator|designer|"
+    r"tester|intern|executive|associate|specialist|officer|director|programmer|recruiter|"
+    r"scientist|support|head|trainee|qa\b|sde",
+    re.IGNORECASE,
+)
+INSTITUTION_RE = re.compile(
+    r"university|college|institute|school|academy|polytechnic|iit\b|nit\b", re.IGNORECASE
+)
+PRESENT_RE = re.compile(r"(present|current|till|date|now|ongoing)", re.IGNORECASE)
+
+# Values MUST match the Select options of the Education doctype exactly.
+_DEGREES = [
+    (r"\bph\.?\s?d\b|doctorate", "Ph.D. – Doctor of Philosophy"),
+    (r"\bm\.?\s?pharm", "M.Pharm – Master of Pharmacy"),
+    (r"\bm\.?\s?tech\b|master of technology", "M.Tech – Master of Technology"),
+    (r"\bm\.e\b\.?|master of engineering|(?-i:\bME\b)", "M.E. – Master of Engineering"),
+    (r"\bmca\b|master of computer applications", "MCA – Master of Computer Applications"),
+    (r"\bmba\b|\bpgdm\b|master of business administration", "MBA – Master of Business Administration"),
+    (r"\bm\.?\s?com\b|master of commerce", "M.Com. – Master of Commerce"),
+    (r"\bm\.?\s?sc\b|master of science", "M.Sc. – Master of Science"),
+    (r"(?-i:\bM\.?A\b)|master of arts", "M.A. – Master of Arts"),
+    (r"\bb\.?\s?ed\b", "B.Ed – Bachelor of Education"),
+    (r"\bb\.?\s?pharm", "B.Pharm – Bachelor of Pharmacy"),
+    (r"\bb\.?\s?arch\b", "B.Arch – Bachelor of Architecture"),
+    (r"\bb\.?\s?tech\b|bachelor of technology", "B.Tech – Bachelor of Technology"),
+    (r"\bb\.e\b\.?|bachelor of engineering|(?-i:\bBE\b)", "B.E. – Bachelor of Engineering"),
+    (r"\bbca\b|bachelor of computer applications", "BCA – Bachelor of Computer Applications"),
+    (r"\bbba\b|bachelor of business administration", "BBA – Bachelor of Business Administration"),
+    (r"\bb\.?\s?com\b|bachelor of commerce", "B.Com. – Bachelor of Commerce"),
+    (r"\bb\.?\s?sc\b|bachelor of science", "B.Sc. – Bachelor of Science"),
+    (r"(?-i:\bB\.?A\b)|bachelor of arts", "B.A. – Bachelor of Arts"),
+]
+DEGREE_PATTERNS = [(re.compile(p, re.IGNORECASE), label) for p, label in _DEGREES]
+
+_FIELD_OPTIONS = [
+    "Nursing", "Pharmacy", "Law", "Psychology", "English", "Economics", "Marketing",
+    "Human Resources", "Business Administration", "Accounting & Finance", "Commerce",
+    "Chemistry", "Physics", "Mathematics", "Chemical Engineering", "Biotechnology",
+    "Civil Engineering", "Mechanical Engineering", "Electrical & Electronics Engineering",
+    "Electronics & Communication Engineering", "Software Engineering", "Data Analytics",
+    "Data Science", "Artificial Intelligence & Machine Learning",
+    "Artificial Intelligence & Data Science", "Information Technology", "Computer Science",
+]
+FIELD_PATTERNS = [
+    (re.compile(r"\b" + re.escape(o.lower()) + r"\b"), o)
+    for o in sorted(_FIELD_OPTIONS, key=len, reverse=True)
+]
+FIELD_ALIASES = [
+    (re.compile(r"\bcse\b"), "Computer Science"),
+    (re.compile(r"\bece\b"), "Electronics & Communication Engineering"),
+    (re.compile(r"\beee\b"), "Electrical & Electronics Engineering"),
+    (re.compile(r"\baiml\b"), "Artificial Intelligence & Machine Learning"),
+    (re.compile(r"\baids\b"), "Artificial Intelligence & Data Science"),
+]
+
+
+def _section(lines, head_re, end_re, limit=60):
+    """Non-empty lines between a section heading and the next heading."""
+    out, inside = [], False
+    for line in lines:
+        if not inside:
+            inside = bool(head_re.match(line))
+            continue
+        if end_re.match(line) or len(out) >= limit:
+            break
+        if line:
+            out.append(line)
+    return out
+
+
+def _to_date(token, is_end):
+    year, month = divmod(_month_index(token, is_end), 12)
+    return f"{year}-{month + 1:02d}-01"
+
+
+def _split_header(text):
+    text = re.sub(r"\s+", " ", text).strip(" \t|•-–—:,()")
+    parts = re.split(r"\s+at\s+|\s*[|–—@]\s*|\s+-\s+|,\s*", text, flags=re.IGNORECASE)
+    return [p.strip() for p in parts if p.strip()]
+
+
+def _pick_title_company(parts):
+    parts = parts[:2]
+    if not parts:
+        return "", ""
+    if len(parts) == 1:
+        return (parts[0], "") if TITLE_WORDS_RE.search(parts[0]) else ("", parts[0])
+    a, b = parts
+    if TITLE_WORDS_RE.search(b) and not TITLE_WORDS_RE.search(a):
+        return b, a
+    return a, b
+
+
+STRICT_TITLE_RE = re.compile(
+    r"\b(?:engineer|developer|analyst|manager|consultant|lead|architect|administrator|"
+    r"designer|tester|intern|executive|associate|specialist|officer|director|programmer|"
+    r"recruiter|scientist|head|trainee|sde|qa|coordinator|assistant|accountant)\b",
+    re.IGNORECASE,
+)
+YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
+
+
+def _work_history_from_dates(section):
+    rows, prev = [], ""
+
+    for line in section:
+        m = DATE_RANGE_RE.search(line)
+        if not m:
+            if not BULLET_RE.match(line) and len(line) <= 80:
+                prev = line
+            continue
+
+        head = (line[: m.start()] + " " + line[m.end():]).strip(" \t|•-–—:,()")
+        cur = _split_header(head)
+        old = _split_header(prev) if prev else []
+
+        if cur and (len(cur) >= 2 or not old or len(old[0].split()) > 6):
+            parts = cur
+        elif cur and old:
+            parts = [old[0], cur[0]]
+        else:
+            parts = old
+
+        try:
+            start = _to_date(m.group(1), False)
+            current = bool(PRESENT_RE.match(m.group(2).strip()))
+            end = "" if current else _to_date(m.group(2), True)
+        except Exception:
+            continue
+
+        title, company = _pick_title_company(parts)
+        rows.append({
+            "title": title[:140],
+            "company": company[:140],
+            "start_date": start,
+            "end_date": end,
+            "currently_working": 1 if current else 0,
+        })
+        prev = ""
+        if len(rows) >= 15:
+            break
+    return rows
+
+
+def _work_history_from_headers(section):
+    """Resumes without job dates: 'Title | Company | Location' header lines."""
+    rows = []
+    for line in section:
+        # project lines contain bullets or a year, job headers do not
+        if "|" not in line or "•" in line or YEAR_RE.search(line) or BULLET_RE.match(line):
+            continue
+
+        parts = [p.strip() for p in line.split("|") if p.strip()]
+        if not 2 <= len(parts) <= 3 or any(len(p) > 45 for p in parts):
+            continue
+
+        a, b = parts[0], parts[1]
+        if STRICT_TITLE_RE.search(a):
+            title, company = a, b
+        elif STRICT_TITLE_RE.search(b):
+            title, company = b, a
+        else:
+            continue
+
+        row = {
+            "title": title[:140],
+            "company": company[:140],
+            "currently_working": 0,
+        }
+        if len(parts) == 3:
+            row["location"] = parts[2][:140]
+        rows.append(row)
+        if len(rows) >= 15:
+            break
+    return rows
+
+
+def _extract_work_history(lines):
+    section = _section(lines, EXP_HEAD_RE, EXP_END_RE, limit=200)
+    return _work_history_from_dates(section) or _work_history_from_headers(section)
+
+
+def _extract_education(lines):
+    section = _section(lines, EDU_HEAD_RE, EDU_END_RE, limit=40)
+
+    hits = []
+    for i, line in enumerate(section):
+        for rx, label in DEGREE_PATTERNS:
+            if rx.search(line):
+                hits.append((i, label))
+                break
+
+    rows = []
+    for n, (i, label) in enumerate(hits[:6]):
+        stop = hits[n + 1][0] if n + 1 < len(hits) else len(section)
+        prev_hit = hits[n - 1][0] if n else -1
+        lo = i - 1 if i - 1 > prev_hit else i          # institution may sit above the degree
+        window = section[lo:min(stop, i + 4)]
+        text = " ".join(window)
+        low = re.sub(r"\s+(?:and|&)\s+", " & ", text.lower())
+
+        institution = ""
+        for line in window:
+            for part in re.split(r"\s*[,|–—]\s*|\s+-\s+", line):
+                if INSTITUTION_RE.search(part):
+                    institution = re.sub(r"\s*[\(\[]?\b(?:19|20)\d{2}\b.*$", "", part).strip(" ,|-–—:")
+                    break
+            if institution:
+                break
+
+        field = next((o for rx, o in FIELD_ALIASES if rx.search(low)), "")
+        if not field:
+            field = next((o for rx, o in FIELD_PATTERNS if rx.search(low)), "Others")
+
+        years = sorted({int(y) for y in re.findall(r"\b(?:19|20)\d{2}\b", text)})
+        start = f"{years[0]}-06-01" if len(years) >= 2 else ""
+        end = f"{years[-1]}-06-01" if years else ""
+
+        grade = ""
+        pct = re.search(r"(\d{1,3}(?:\.\d+)?)\s*(?:%|percent)", text, re.IGNORECASE)
+        if pct:
+            grade = float(pct.group(1))
+        else:
+            gpa = re.search(r"(?:cgpa|gpa|cpi)\s*[:\-]?\s*(\d(?:\.\d{1,2})?)", text, re.IGNORECASE)
+            if gpa:
+                grade = round(float(gpa.group(1)) * 10, 1)   # CGPA/10 -> percentage
+        if grade != "" and not 0 < grade <= 100:
+            grade = ""
+
+        row = {
+            "institution_name": institution[:140],
+            "degree": label,
+            "field_of_study": field,
+            "start_date": start,
+            "end_date": end,
+        }
+        if grade != "":
+            row["grade"] = grade
+        rows.append(row)
+    return rows
+
+
+TABLE_FIELDS = {
+    "education_details": "custom_education_details",
+    "work_history": "custom_work_history",
+}
+
+
+def _clean_rows(rows, child_doctype):
+    """Keep only valid child values: unknown Links / Select values are blanked, so save never fails."""
+    cmeta = frappe.get_meta(child_doctype)
+    link_cache, out = {}, []
+
+    for row in (rows or [])[:30]:
+        clean = {}
+        for df in cmeta.fields:
+            val = row.get(df.fieldname)
+            if val in (None, "") or df.fieldtype in no_value_fields:
+                continue
+            if df.fieldtype == "Link":
+                key = (df.options, val)
+                if key not in link_cache:
+                    link_cache[key] = bool(frappe.db.exists(df.options, val))
+                if not link_cache[key]:
+                    continue
+            elif df.fieldtype == "Select" and val not in (df.options or "").split("\n"):
+                continue
+            clean[df.fieldname] = val
+        if clean:
+            out.append(clean)
+    return out
 
 MAX_SKILLS = 40
 
@@ -74,6 +388,9 @@ def parse_resume(file_url, country=None):
 		"email_id": lambda: _extract_email(text),
 		"skills": lambda: _extract_skills(lines),
 		"link": lambda: _extract_link(text),
+		"work_experience": lambda: _extract_work_experience(text, lines),
+		"work_history": lambda: _extract_work_history(lines),          # NEW
+        "education_details": lambda: _extract_education(lines), 
 	}
 	for field, extractor in extractors.items():
 		if value := extractor():
@@ -91,7 +408,96 @@ MAX_DOCX_XML_BYTES = 30 * 1024 * 1024
 
 W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
+def _month_index(token, is_end):
+	"""'Jan 2019' / '03/2019' / '2019' / 'Present' -> absolute month number."""
+	token = token.strip().lower()
+	today = datetime.date.today()
+	if re.match(r"(present|current|till|date|now|ongoing)", token):
+		return today.year * 12 + today.month - 1
 
+	year = int(re.search(r"(?:19|20)\d{2}", token).group(0))
+	month = None
+
+	word = re.search(r"(" + "|".join(_MONTHS) + r")[a-z]*", token)
+	if word:
+		month = _MONTHS.index(word.group(1)) + 1
+	else:
+		num = re.match(r"(\d{1,2})\s*[/.\-]", token)
+		if num and 1 <= int(num.group(1)) <= 12:
+			month = int(num.group(1))
+
+	if month is None:  # year only
+		month = 12 if is_end else 1
+	return year * 12 + month - 1
+
+
+def _extract_experience(text, lines):
+	"""Total work experience in years (float) or ''."""
+	# 1) Resume itself says "5 years of experience"
+	for pattern in (EXP_STATED_RE, EXP_LABEL_RE):
+		match = pattern.search(text)
+		if match:
+			years = float(match.group(1))
+			if pattern.groups > 1 and match.group(2):
+				years += int(match.group(2)) / 12
+			if 0 < years <= 50:
+				return round(years, 1)
+
+	# 2) Calculate from date ranges inside the Experience section
+	section, inside = [], False
+	for line in lines:
+		if not inside:
+			inside = bool(EXP_HEAD_RE.match(line))
+			continue
+		if EXP_END_RE.match(line):
+			break
+		section.append(line)
+
+	spans = []
+	for match in DATE_RANGE_RE.finditer("\n".join(section)):
+		try:
+			start = _month_index(match.group(1), False)
+			end = _month_index(match.group(2), True)
+		except Exception:
+			continue
+		if end >= start:
+			spans.append((start, end))
+
+	if not spans:
+		return ""
+
+	# merge overlapping jobs so the same months are not counted twice
+	spans.sort()
+	merged = [list(spans[0])]
+	for start, end in spans[1:]:
+		if start <= merged[-1][1] + 1:
+			merged[-1][1] = max(merged[-1][1], end)
+		else:
+			merged.append([start, end])
+
+	months = sum(end - start + 1 for start, end in merged)
+	years = round(months / 12, 1)
+	return years if 0 < years <= 50 else ""
+def _experience_bucket(years):
+	"""Years (float) -> option of the Work Experience select field."""
+	if years >= 10:
+		return "10+ years"
+	if years >= 5:
+		return "5+ years"
+	if years >= 4:
+		return "4-5 years"
+	if years >= 2:
+		return "2-4 years"
+	return "0-2 years"
+
+
+def _extract_work_experience(text, lines):
+	years = _extract_experience(text, lines)
+	if years != "":
+		return _experience_bucket(years)
+	if re.search(r"\bfresher\b", text, re.IGNORECASE):
+		return "Fresher"
+	return ""
 
 def _get_resume_text(file_url):
     extension = os.path.splitext(file_url.split("?", 1)[0])[1].lower()
@@ -345,6 +751,7 @@ DIRECT_FIELDS = (
 	"custom_mobile_number",
 	"country",
 	"resume_attachment",
+	"custom_work_experience",
 )
 
 
@@ -475,3 +882,27 @@ def _apply_open_or_associated(doc):
 		frappe.db.set_value(
 			"Job Applicant", doc.name, "status", "Associated", update_modified=False
 		)
+@frappe.whitelist()
+def get_skill_rows(skills):
+	if not (
+		frappe.has_permission("Job Applicant", "create")
+		or frappe.has_permission("Job Applicant", "write")
+	):
+		frappe.throw(_("Not permitted."), frappe.PermissionError)
+
+	names = []
+	for skill in skills.split(","):
+		skill = skill.strip()
+		if not skill:
+			continue
+
+		name = frappe.db.get_value("Required Skills", {"skills": skill}, "name")
+		if not name:
+			doc = frappe.get_doc({"doctype": "Required Skills", "skills": skill})
+			doc.insert(ignore_permissions=True)
+			name = doc.name
+
+		if name not in names:
+			names.append(name)
+
+	return names

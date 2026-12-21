@@ -15215,22 +15215,6 @@
     "icon": null,
     "indent": 0,
     "keep_closed": 0,
-    "label": "Marketing Lead",
-    "link_to": "Marketing Lead",
-    "link_type": "DocType",
-    "navigate_to_tab": null,
-    "route_options": null,
-    "show_arrow": 0,
-    "type": "Link",
-    "url": null
-   },
-   {
-    "child": 1,
-    "collapsible": 1,
-    "filters": null,
-    "icon": null,
-    "indent": 0,
-    "keep_closed": 0,
     "label": "Dashboard",
     "link_to": "marketing-dashboard",
     "link_type": "Page",
@@ -15241,7 +15225,7 @@
     "url": null
    }
   ],
-  "modified": "2026-12-18 17:43:35.954223",
+  "modified": "2026-12-21 12:26:35.876233",
   "module": "CRM",
   "module_onboarding": null,
   "name": "CRM Desk",
@@ -16291,9 +16275,25 @@
     "show_arrow": 0,
     "type": "Link",
     "url": null
+   },
+   {
+    "child": 0,
+    "collapsible": 1,
+    "filters": null,
+    "icon": "list",
+    "indent": 0,
+    "keep_closed": 0,
+    "label": "Timesheet",
+    "link_to": "project-schedule-timesheet",
+    "link_type": "Page",
+    "navigate_to_tab": null,
+    "route_options": null,
+    "show_arrow": 0,
+    "type": "Link",
+    "url": null
    }
   ],
-  "modified": "2026-12-16 18:38:13.626909",
+  "modified": "2026-12-21 16:29:00.625982",
   "module": "Projects",
   "module_onboarding": "",
   "name": "Project Schedule",

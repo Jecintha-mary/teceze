@@ -121,29 +121,55 @@ def get_job_opening_details(job_opening: str) -> dict | None:
 
 
 def get_resume_text(file_url: str) -> str:
-	"""Text of an uploaded PDF/DOCX resume."""
-	extension = os.path.splitext(file_url.split("?", 1)[0])[1].lower()
-	if extension not in (".pdf", ".docx"):
-		raise ATSResumeError(_("ATS Score supports only PDF and DOCX resumes. Please upload one of these formats."))
+	"""Text of an uploaded PDF/DOCX resume (local or S3)."""
+	import tempfile
+	from urllib.parse import parse_qs, urlparse
 
 	file_name = frappe.db.get_value("File", {"file_url": file_url}, "name")
-	path = frappe.get_doc("File", file_name).get_full_path() if file_name else ""
-	if path.startswith(("http://", "https://")):
-		raise ATSResumeError(_("Resume links are not supported for ATS Score. Please upload the file."))
-	if not os.path.isfile(path):
+	if not file_name:
 		raise ATSResumeError(_("Resume file not found."))
-	if os.path.getsize(path) > MAX_FILE_SIZE_MB * 1024 * 1024:
-		raise ATSResumeError(_("Resume is larger than {0} MB and was not scored.").format(MAX_FILE_SIZE_MB))
+	file = frappe.get_doc("File", file_name)
+
+	extension = os.path.splitext(file.file_name or "")[1].lower()
+	if extension not in (".pdf", ".docx"):
+		raise ATSResumeError(_("Only PDF and DOCX resumes can be read."))
+	reader = _read_pdf if extension == ".pdf" else _read_docx
 
 	try:
-		text = _read_pdf(path) if extension == ".pdf" else _read_docx(path)
+		key = parse_qs(urlparse(file_url).query).get("key")
+		if key:  # S3 file
+			from frappe_s3_attachment.controller import S3Operations
+
+			with tempfile.NamedTemporaryFile(suffix=extension) as tmp:
+				tmp.write(S3Operations().read_file_from_s3(key[0])["Body"].read())
+				tmp.flush()
+				text = reader(tmp.name)
+		else:
+			text = reader(file.get_full_path())
 	except Exception as e:
-		raise ATSResumeError(_("Could not read the resume. Check that it is a valid, unprotected PDF or DOCX.")) from e
+		raise ATSResumeError(_("Could not read the resume.")) from e
 
 	if not text.strip():
-		raise ATSResumeError(_("No text found in the resume. Scanned or image-only resumes cannot be scored."))
+		raise ATSResumeError(_("No text found in the resume."))
 	return text
 
+
+@frappe.whitelist()
+def get_skill_rows(skills):
+    if not (frappe.has_permission("Job Applicant", "create")
+            or frappe.has_permission("Job Applicant", "write")):
+        frappe.throw(_("Not permitted."), frappe.PermissionError)
+
+    names = []
+    for skill in filter(None, map(str.strip, skills.split(","))):
+        name = frappe.db.get_value("Required Skills", {"skills": skill}, "name")
+        if not name:
+            name = frappe.get_doc(
+                {"doctype": "Required Skills", "skills": skill}
+            ).insert(ignore_permissions=True).name
+        names.append(name)
+
+    return list(dict.fromkeys(names))
 
 def _read_pdf(path: str) -> str:
 	from pypdf import PdfReader
@@ -722,10 +748,10 @@ def save_resume_screening(job_applicant, action, remarks=None):
     if applicant.docstatus != 0:
         frappe.throw(_("Only saved Job Applicants can be screened."))
 
-    if applicant.workflow_state != "Screening In Progress":
-        frappe.throw(
-            _("Applicant must be in Screening In Progress to complete screening.")
-        )
+    # if applicant.workflow_state != "Screening In Progress":
+    #     frappe.throw(
+    #         _("Applicant must be in Screening In Progress to complete screening.")
+    #     )
 
     # Validate access using the configured Workflow transition.
     from frappe.model.workflow import get_transitions

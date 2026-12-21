@@ -199,6 +199,8 @@ class CustomJobOpening(JobOpening):
             self.route = (
                 f"{self.route}-{frappe.scrub(self.name)}"
             )
+    def on_update(self):
+        super().on_update()
 
     def validate_current_vacancies(self):
 
@@ -206,9 +208,101 @@ class CustomJobOpening(JobOpening):
             return
 
         current_user = frappe.session.user
+        session_sid = frappe.local.session.sid
+        session_data = frappe.local.session.data
+        form_dict = frappe.local.form_dict
+
         frappe.set_user("Administrator")
 
         try:
             super().validate_current_vacancies()
         finally:
             frappe.set_user(current_user)
+            # set_user() wipes these, so put them back
+            frappe.local.session.sid = session_sid
+            frappe.local.session.data = session_data
+            frappe.local.form_dict = form_dict
+    def on_update(self):
+        parent_on_update = getattr(super(), "on_update", None)
+        if parent_on_update:
+            parent_on_update()
+
+        old_doc = self.get_doc_before_save()
+        old_rows = old_doc.get("custom_assigned_recruiter", []) if old_doc else []
+
+        old_recruiters = {
+            row.assign_recruiter
+            for row in old_rows
+            if row.assign_recruiter
+        }
+
+        new_recruiters = {
+            row.assign_recruiter
+            for row in self.get("custom_assigned_recruiter", [])
+            if row.assign_recruiter
+        }
+
+        # Normal string (no f): Jinja fills in the {{ }} values
+        template = """
+        <div style="font-family: Arial, Helvetica, sans-serif; background-color: #f5f7fa; padding: 30px 15px;">
+        <div style="max-width: 650px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+
+            <div style="background-color: #12344d; padding: 20px 25px;">
+            <h2 style="margin: 0; color: #ffffff; font-size: 20px;">Job Opening Assigned</h2>
+            </div>
+
+            <div style="padding: 25px; color: #334155; font-size: 14px; line-height: 1.6;">
+            <p style="margin-top: 0;">Dear <strong style="color: #12344d;">{{ frappe.get_fullname(recruiter) }}</strong>,</p>
+            <p>You have been assigned as a recruiter for the Job Opening below.</p>
+
+            <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                {% for label, value in [
+                ("Job Opening", doc.name),
+                ("Job Title", doc.job_title),
+                ("Department", doc.custom_department_external if doc.custom_work_type == "External" else doc.department),
+                ("Positions", doc.custom_number_of_positions),
+                ("Priority", doc.custom_priority_),
+                ("Target Date", frappe.utils.formatdate(doc.custom_target_date) if doc.custom_target_date else "")
+                ] %}
+                <tr>
+                <td style="padding: 10px 12px; background-color: #f8fafc; border-bottom: 1px solid #e2e8f0; width: 40%; color: #64748b;"><strong>{{ label }}</strong></td>
+                <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0;">{{ value or "-" }}</td>
+                </tr>
+                {% endfor %}
+            </table>
+
+            <div style="text-align: center; margin: 25px 0;">
+                <a href="{{ frappe.utils.get_url_to_form('Job Opening', doc.name) }}" style="display: inline-block; background-color: #168aad; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 5px; font-weight: 600;">View Job Opening</a>
+            </div>
+
+            <p style="margin-bottom: 0;">Kind regards,<br><strong style="color: #12344d;">HR Team</strong><br><span style="color: #94a3b8; font-size: 12px;">TECEZE Portal</span></p>
+            </div>
+
+            <div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 12px 25px; text-align: center;">
+            <span style="font-size: 11px; color: #94a3b8;">This is an automated notification from TECEZE Portal. Please do not reply to this email.</span>
+            </div>
+        </div>
+        </div>
+        """
+
+        for recruiter in new_recruiters - old_recruiters:
+
+            email = frappe.db.get_value(
+                "User",
+                {"name": recruiter, "enabled": 1},
+                "email"
+            )
+
+            if not email:
+                continue
+
+            frappe.sendmail(
+                recipients=[email],
+                subject=f"Job Opening Assigned: {self.name}",
+                message=frappe.render_template(
+                    template, {"doc": self, "recruiter": recruiter}
+                ),
+                reference_doctype=self.doctype,
+                reference_name=self.name,
+                delayed=True
+            )

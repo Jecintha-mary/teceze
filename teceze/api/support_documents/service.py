@@ -196,7 +196,7 @@ def validate_support_documents(doc, method=None):
         doc.work_type = details.get("work_type")
 
     # Validate only when entering Submitted status
-    previous = doc.get_doc_before_save()
+    previous = doc.get_doc_before_save()  
 
     entering_submitted = (
         doc.status == "Submitted"
@@ -205,13 +205,13 @@ def validate_support_documents(doc, method=None):
             or previous.status != "Submitted"
         )
     )
+    
 
     if entering_submitted and not has_uploaded_documents(doc):
         frappe.throw(
             "Please attach at least one supporting document "
             "before marking documents as received."
         )
-
 
 def on_support_documents_update(doc, method=None):
     """
@@ -237,6 +237,7 @@ def on_support_documents_update(doc, method=None):
             {
                 "status": "Supporting Documents Received",
                 "workflow_state": "Supporting Documents Received",
+                "custom_collected_document": doc.name, 
             },
         )
 

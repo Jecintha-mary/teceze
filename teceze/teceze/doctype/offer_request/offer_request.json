@@ -24,7 +24,9 @@
   "resume_attachment",
   "job_description",
   "bank_details",
-  "id_proof"
+  "id_proof",
+  "support_document",
+  "reason_for_revision"
  ],
  "fields": [
   {
@@ -103,7 +105,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "\nOffer Request\nPending Approval"
+   "options": "\nOffer Request\nPending Approval\nOffer Request Send to HR\nRevision Required"
   },
   {
    "fieldname": "job_applicant",
@@ -139,12 +141,24 @@
    "fieldname": "id_proof",
    "fieldtype": "Attach",
    "label": "Id Proof"
+  },
+  {
+   "fetch_from": "job_applicant.custom_collected_document",
+   "fieldname": "support_document",
+   "fieldtype": "Link",
+   "label": "Collected Document",
+   "options": "Support Documents"
+  },
+  {
+   "fieldname": "reason_for_revision",
+   "fieldtype": "Small Text",
+   "label": "Reason For Revision"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 18:02:10.318219",
+ "modified": "2026-12-21 00:18:09.677752",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Offer Request",

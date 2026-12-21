@@ -30,6 +30,9 @@ app_license = "mit"
 # app_include_css = "/assets/teceze/css/teceze.css"
 # app_include_js ="/assets/teceze/js/teceze.js"
 	
+# Login page Employee / Client switch
+# web_include_js = "/assets/teceze/js/login_switch.js?v=20261223"
+# web_include_css = "/assets/teceze/css/login_switch.css?v=20261223"
 
 # include js, css files in header of web template
 # web_include_css = "/assets/teceze/css/teceze.css"
@@ -81,7 +84,8 @@ doctype_js = {
     "Leave Encashment" : ["public/js/leave_encashment.js"],
     "Job Requisition" : ["public/js/job_requisition.js"],
     "Job Opening": ["public/js/job_opening.js"],
-    "Job Applicant": ["public/js/job_applicant.js","public/js/resume_parser.js"],
+    "Job Applicant": ["public/js/job_applicant.js","public/js/resume_parser.js","public/js/salary_approval.js"],
+    "Salary Approval": ["public/js/salary_approval.js"],
     "Ats Score Configuration": ["public/js/ats_score_configuration.js"],
     "Interview": ["public/js/interview.js"],
     "Job Offer": ["public/js/job_offer.js"],
@@ -179,6 +183,7 @@ doc_events = {
     },
     "Lead": {
             "validate": ["teceze.teceze.overrides.lead.validate"],
+            # "before_insert": ["teceze.teceze_crm.overrides.lead.lead_origin.set_lead_origin"],
         },
     "Contract": {
                "on_update_after_submit": [
@@ -192,7 +197,7 @@ override_doctype_class = {
     "Opportunity": "teceze.teceze.overrides.opportunity.CustomOpportunity",
     "Job Opening": "teceze.teceze.overrides.job_opening.CustomJobOpening",
     "Lead": "teceze.teceze.overrides.lead.CustomLead",
-
+    "Payroll Entry": "teceze.teceze.overrides.payroll_entry.CustomPayrollEntry",
 }
 
 
@@ -372,6 +377,9 @@ scheduler_events = {
              "teceze.teceze.overrides.employee.allocate_eligible_leaves",
    
 			],
+            "* * * * *": [
+			# "teceze.teceze.dispatch_model.doctype.ticket.ticket.check_fso_sla_breaches"
+		]
        
     },
 	"hourly": [
@@ -495,16 +503,16 @@ fixtures = [
 	# },
    	"Custom Field",
    	"Property Setter",
-	# "Workflow",
-   	# "Workflow Action Master",
-   	# "Workflow State",
+	"Workflow",
+   	"Workflow Action Master",
+   	"Workflow State",
    	# "Role",
    	"Workspace",
-	# "Print Format",
+	"Print Format",
    	"Custom DocPerm",
    	# "Report",
 	# "Number Card",
-	# "Web Form",
+	"Web Form",
     # "Web Page",
 	"Desktop Icon",
 	"Workspace Sidebar",

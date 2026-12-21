@@ -1,11 +1,5 @@
 {
- "actions": [
-  {
-   "action": "teceze.teceze.doctype.salary_approval.salary_approval_email.send_salary_approval",
-   "action_type": "Server Action",
-   "label": "Send Approval"
-  }
- ],
+ "actions": [],
  "allow_bulk_edit": 1,
  "autoname": "SA-.YYYY.-.####",
  "creation": "2026-09-22 11:35:24.621451",
@@ -13,35 +7,35 @@
  "engine": "InnoDB",
  "field_order": [
   "applicant",
+  "salary_structure",
   "applicant_name",
+  "email",
+  "department",
+  "designation",
+  "city",
+  "country",
   "status",
+  "offer_email_sent",
+  "approval_remarks",
+  "offer_email_sent_on",
   "salary_structure_tab",
   "ctc_components_yearly_section",
   "ctc",
   "variable_percent",
-  "gross_salary",
   "column_break_ikes",
-  "employer_pf_yearly",
-  "medical_yearly",
   "yearly_variable",
   "section_break_ogjj",
+  "gross_salary",
   "monthly_gross",
-  "monthly_variable",
   "column_break_vbqc",
-  "employer_pf",
-  "medical_insurance",
+  "monthly_variable",
   "section_break_zgqq",
   "monthly_ctc",
-  "basic",
-  "travelling_allowance",
   "column_break_lmlj",
-  "hra",
-  "fixed_allowance",
-  "food_allowance",
-  "salary_details_section",
   "net_pay",
+  "salary_details_section",
   "column_break_jfvo",
-  "employee_pf"
+  "salary_components"
  ],
  "fields": [
   {
@@ -61,7 +55,7 @@
   {
    "fieldname": "ctc",
    "fieldtype": "Currency",
-   "label": "CTC",
+   "label": "Annual CTC",
    "reqd": 1
   },
   {
@@ -78,42 +72,18 @@
   {
    "fieldname": "gross_salary",
    "fieldtype": "Currency",
-   "label": "Gross Salary",
+   "label": "Annual Gross Salary",
    "read_only": 1
   },
   {
    "fieldname": "monthly_variable",
    "fieldtype": "Currency",
-   "label": "Variable",
+   "label": "Monthly Variable Pay",
    "read_only": 1
   },
   {
    "fieldname": "column_break_ikes",
    "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "hra",
-   "fieldtype": "Currency",
-   "label": "House Rent Allowance",
-   "read_only": 1
-  },
-  {
-   "fieldname": "travelling_allowance",
-   "fieldtype": "Currency",
-   "label": "Travelling Allowance",
-   "read_only": 1
-  },
-  {
-   "fieldname": "food_allowance",
-   "fieldtype": "Currency",
-   "label": "Food Allowance",
-   "read_only": 1
-  },
-  {
-   "fieldname": "fixed_allowance",
-   "fieldtype": "Currency",
-   "label": "Fixed Allowance",
-   "read_only": 1
   },
   {
    "fieldname": "section_break_ogjj",
@@ -123,7 +93,7 @@
   {
    "fieldname": "net_pay",
    "fieldtype": "Currency",
-   "label": "Net Pay",
+   "label": "Monthly Net Pay",
    "read_only": 1
   },
   {
@@ -160,64 +130,89 @@
    "reqd": 1
   },
   {
-   "fieldname": "employer_pf_yearly",
-   "fieldtype": "Currency",
-   "label": "PF Employer Contribution",
-   "read_only": 1
-  },
-  {
-   "fieldname": "medical_yearly",
-   "fieldtype": "Currency",
-   "label": "Medical Insurance",
-   "read_only": 1
-  },
-  {
    "fieldname": "yearly_variable",
    "fieldtype": "Currency",
-   "label": "Variable",
+   "label": "Annual Variable Pay",
    "read_only": 1
   },
   {
    "fieldname": "monthly_ctc",
    "fieldtype": "Currency",
-   "label": "Total Monthly CTC",
+   "label": "Monthly CTC",
    "read_only": 1
   },
   {
    "fieldname": "monthly_gross",
    "fieldtype": "Currency",
-   "label": "Base (Gross Salary)",
+   "label": "Monthly Gross Salary",
    "read_only": 1
   },
   {
-   "fieldname": "employer_pf",
-   "fieldtype": "Currency",
-   "label": "PF Employer Contribution",
+   "fetch_from": "applicant.email_id",
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email"
+  },
+  {
+   "fetch_from": "applicant.custom_department",
+   "fieldname": "department",
+   "fieldtype": "Data",
+   "label": "Department"
+  },
+  {
+   "fetch_from": "applicant.designation",
+   "fieldname": "designation",
+   "fieldtype": "Data",
+   "label": "Designation"
+  },
+  {
+   "fetch_from": "applicant.custom_city",
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "label": "City"
+  },
+  {
+   "fetch_from": "applicant.country",
+   "fieldname": "country",
+   "fieldtype": "Data",
+   "label": "Country"
+  },
+  {
+   "default": "0",
+   "fieldname": "offer_email_sent",
+   "fieldtype": "Check",
+   "label": "Offer Email Sent",
    "read_only": 1
   },
   {
-   "fieldname": "medical_insurance",
-   "fieldtype": "Currency",
-   "label": "Medical Insurance",
+   "fieldname": "approval_remarks",
+   "fieldtype": "Small Text",
+   "label": "Approval Remarks"
+  },
+  {
+   "fieldname": "offer_email_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Offer Email Sent On",
    "read_only": 1
   },
   {
-   "fieldname": "basic",
-   "fieldtype": "Currency",
-   "label": "Basic Salary",
-   "read_only": 1
+   "fieldname": "salary_structure",
+   "fieldtype": "Link",
+   "label": "Salary Structure",
+   "options": "Salary Structure",
+   "reqd": 1
   },
   {
-   "fieldname": "employee_pf",
-   "fieldtype": "Currency",
-   "label": "Employee PF ",
-   "read_only": 1
+   "fieldname": "salary_components",
+   "fieldtype": "Table",
+   "label": "Salary Component Breakdown",
+   "options": "Salary Approval Component"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-24 18:02:09.315983",
+ "modified": "2026-12-19 21:10:37.642330",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Salary Approval",
