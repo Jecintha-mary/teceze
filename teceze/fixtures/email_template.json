@@ -1,0 +1,90 @@
+[
+ {
+  "docstatus": 0,
+  "doctype": "Email Template",
+  "enabled": 0,
+  "modified": "2026-07-07 18:30:51.426826",
+  "name": "Dispatch Notification",
+  "response": "<h1>Dispatch Notification</h1>\n<h3>Details:</h3>\n<table class=\"table table-bordered small\" style=\"max-width:500px\">\n    <tbody>\n        <tr>\n            <td>Customer's Name</td>\n            <td>{{ customer }}</td>\n        </tr>\n        <tr>\n            <td>Contact's Name</td>\n            <td>{{ first_name }} {{ last_name }}</td>\n        </tr>\n        <tr>\n            <td>Address Name</td>\n            <td>{{ address }}</td>\n        </tr>\n        <tr>\n            <td>Address Details</td>\n            <td>{{ customer_address }}</td>\n        </tr>\n        <tr>\n            <td>Order Number</td>\n            <td>{{ delivery_note }}</td>\n        </tr>\n        <tr>\n            <td>Order Total</td>\n            <td>{{ grand_total }}</td>\n        </tr>\n        <tr>\n            <td>Departure Time</td>\n            <td>{{ departure_time }}</td>\n        </tr>\n        <tr>\n            <td>Estimated Arrival</td>\n            <td>{{ estimated_arrival }}</td>\n        </tr>\n        <tr>\n            <td>Driver's Name</td>\n            <td>{{ driver_name }}</td>\n        </tr>\n        <tr>\n            <td>Driver's Number</td>\n            <td>{{ cell_number }}</td>\n        </tr>\n        <tr>\n            <td>Vehicle Number</td>\n            <td>{{ vehicle }}</td>\n        </tr>\n    </tbody>\n</table>\n",
+  "response_html": null,
+  "subject": "Your order is out for delivery!",
+  "use_html": 0
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Email Template",
+  "enabled": 0,
+  "modified": "2026-07-08 11:14:30.110392",
+  "name": "Leave Approval Notification",
+  "response": "<h1>Leave Application Notification</h1>\n<h3>Details:</h3>\n\n\t<table class=\"table table-bordered small\" style=\"max-width: 500px;\">\n\t\t<tr>\n\t\t\t<td>Employee</td>\n\t\t\t<td>{{employee_name}}</td>\n\t\t</tr>\n\t\t<tr>\n\t\t\t<td>Leave Type</td>\n\t\t\t<td>{{leave_type}}</td>\n\t\t</tr>\n\t\t<tr>\n\t\t\t<td>From Date</td>\n\t\t\t<td>{{from_date}}</td>\n\t\t</tr>\n\t\t<tr>\n\t\t\t<td>To Date</td>\n\t\t\t<td>{{to_date}}</td>\n\t\t</tr>\n\t\t<tr>\n\t\t\t<td>Status</td>\n\t\t\t<td>{{status}}</td>\n\t\t</tr>\n\t</table>\n\n\t{% set doc_link = frappe.utils.get_url_to_form('Leave Application', name) %}\n\n\t<br><br>\n\t<a class=\"btn btn-primary\" href=\"{{ doc_link }}\" target=\"_blank\">{{ _('Open Now') }}</a>",
+  "response_html": null,
+  "subject": "Leave Approval Notification",
+  "use_html": 0
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Email Template",
+  "enabled": 0,
+  "modified": "2026-07-08 11:14:30.115858",
+  "name": "Leave Status Notification",
+  "response": "<h1>Leave Application Notification</h1>\n<h3>Details:</h3>\n\n\t<table class=\"table table-bordered small\" style=\"max-width: 500px;\">\n\t\t<tr>\n\t\t\t<td>Employee</td>\n\t\t\t<td>{{employee_name}}</td>\n\t\t</tr>\n\t\t<tr>\n\t\t\t<td>Leave Type</td>\n\t\t\t<td>{{leave_type}}</td>\n\t\t</tr>\n\t\t<tr>\n\t\t\t<td>From Date</td>\n\t\t\t<td>{{from_date}}</td>\n\t\t</tr>\n\t\t<tr>\n\t\t\t<td>To Date</td>\n\t\t\t<td>{{to_date}}</td>\n\t\t</tr>\n\t\t<tr>\n\t\t\t<td>Status</td>\n\t\t\t<td>{{status}}</td>\n\t\t</tr>\n\t</table>\n\n\t{% set doc_link = frappe.utils.get_url_to_form('Leave Application', name) %}\n\n\t<br><br>\n\t<a class=\"btn btn-primary\" href=\"{{ doc_link }}\" target=\"_blank\">{{ _('Open Now') }}</a>",
+  "response_html": null,
+  "subject": "Leave Status Notification",
+  "use_html": 0
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Email Template",
+  "enabled": 0,
+  "modified": "2026-07-08 11:14:30.119926",
+  "name": "Interview Reminder",
+  "response": "<h1>Interview Reminder</h1>\n\n<p>\n\tInterview: {{name}} is scheduled on {{scheduled_on}} from {{from_time}} to {{to_time}}\n</p>\n",
+  "response_html": null,
+  "subject": "Interview Reminder",
+  "use_html": 0
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Email Template",
+  "enabled": 0,
+  "modified": "2026-07-08 11:14:30.132356",
+  "name": "Exit Questionnaire Notification",
+  "response": "<h2>Exit Questionnaire</h2>\n<br>\n\n<p>\n\tDear {{ employee_name }},\n\t<br><br>\n\n\tThank you for the contribution you have made during your time at {{ company }}. We value your opinion and welcome the feedback on your experience working with us.\n\tRequest you to take out a few minutes to fill up this Exit Questionnaire.\n\t{% set web_form = frappe.db.get_single_value('HR Settings','exit_questionnaire_web_form') %}\n\t{% set web_form_link = frappe.utils.get_url(uri=frappe.db.get_value('Web Form', web_form, 'route')) %}\n\n\t<br><br>\n\t<a class=\"btn btn-primary\" href=\"{{ web_form_link }}\" target=\"_blank\">{{ _('Submit Now') }}</a>\n</p>\n",
+  "response_html": null,
+  "subject": "Exit Questionnaire Notification",
+  "use_html": 0
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Email Template",
+  "enabled": 1,
+  "modified": "2026-10-16 18:36:52.902989",
+  "name": "Presales Submission",
+  "response": "<div class=\"ql-editor read-mode\"><p>&lt;div style=\"font-family: Arial, Helvetica, sans-serif; background-color: #f5f7fa; padding: 30px 15px;\"&gt;</p><p> &nbsp;&lt;div style=\"max-width: 650px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;\"&gt;</p><p> &nbsp; &nbsp;&lt;div style=\"background-color: #12344d; padding: 20px 25px;\"&gt;</p><p> &nbsp; &nbsp; &nbsp;&lt;h2 style=\"margin: 0; color: #ffffff; font-size: 20px;\"&gt;New Opportunity – Presales Assessment&lt;/h2&gt;</p><p> &nbsp; &nbsp;&lt;/div&gt;</p><p> &nbsp; &nbsp;&lt;div style=\"padding: 25px; color: #334155; font-size: 14px; line-height: 1.6;\"&gt;</p><p> &nbsp; &nbsp; &nbsp;&lt;p&gt;Dear Presales Manager&lt;/p&gt;</p><p> &nbsp; &nbsp; &nbsp;&lt;p&gt;A New Opportunity has been submitted by the Sales team and is ready for Presales Assessment.&lt;/p&gt;</p><p> &nbsp; &nbsp; &nbsp;&lt;div style=\"background-color: #eef6f8; border-left: 4px solid #168aad; padding: 10px 14px;\"&gt;</p><p> &nbsp; &nbsp; &nbsp; &nbsp;&lt;strong&gt;Opportunity Details&lt;/strong&gt;</p><p> &nbsp; &nbsp; &nbsp;&lt;/div&gt;</p><p> &nbsp; &nbsp; &nbsp;&lt;table style=\"width: 100%; border-collapse: collapse; font-size: 14px;\"&gt;</p><p> &nbsp; &nbsp; &nbsp; &nbsp;&lt;tr&gt;&lt;td style=\"padding: 10px; background: #f8fafc;\"&gt;&lt;strong&gt;Opportunity ID&lt;/strong&gt;&lt;/td&gt;&lt;td style=\"padding: 10px;\"&gt;{{ doc.name }}&lt;/td&gt;&lt;/tr&gt;</p><p> &nbsp; &nbsp; &nbsp; &nbsp; &lt;/table&gt;</p><p> &nbsp; &nbsp; &nbsp;&lt;p&gt;Please review the Opportunity details and proceed with the necessary presales assessment.&lt;/p&gt;</p><p> &nbsp; &nbsp; &nbsp;&lt;p&gt;Regards,&lt;br&gt;&lt;strong&gt;{{ frappe.db.get_value(\"User\", doc.get(\"opportunity_owner\"), \"full_name\") or doc.get(\"opportunity_owner\") or \"\" }}&lt;/strong&gt;&lt;/p&gt;</p><p> &nbsp; &nbsp;&lt;/div&gt;</p><p> &nbsp; &nbsp;&lt;div style=\"background: #f8fafc; padding: 12px 25px; text-align: center; font-size: 11px; color: #94a3b8;\"&gt;Automated notification from TECEZE Portal. Please do not reply to this email.&lt;/div&gt;</p><p> &nbsp;&lt;/div&gt;</p><p>&lt;/div&gt;</p></div>",
+  "response_html": "<div style=\"font-family: Arial, Helvetica, sans-serif; background-color: #f5f7fa; padding: 30px 15px;\">\r\n  <div style=\"max-width: 650px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;\">\r\n    <div style=\"background-color: #12344d; padding: 20px 25px;\">\r\n      <h2 style=\"margin: 0; color: #ffffff; font-size: 20px;\">New Opportunity – Presales Assessment</h2>\r\n    </div>\r\n    <div style=\"padding: 25px; color: #334155; font-size: 14px; line-height: 1.6;\">\r\n      <p>Dear Presales Manager</p>\r\n      <p>A New Opportunity has been submitted by the Sales team and is ready for Presales Assessment.</p>\r\n      <div style=\"background-color: #eef6f8; border-left: 4px solid #168aad; padding: 10px 14px;\">\r\n        <strong>Opportunity Details</strong>\r\n      </div>\r\n      <table style=\"width: 100%; border-collapse: collapse; font-size: 14px;\">\r\n        <tr><td style=\"padding: 10px; background: #f8fafc;\"><strong>Opportunity ID</strong></td><td style=\"padding: 10px;\">{{ doc.name }}</td></tr>\r\n         </table>\r\n      <p>Please review the Opportunity details and proceed with the necessary presales assessment.</p>\r\n      <p>Regards,<br><strong>{{ frappe.db.get_value(\"User\", doc.get(\"opportunity_owner\"), \"full_name\") or doc.get(\"opportunity_owner\") or \"\" }}</strong></p>\r\n    </div>\r\n    <div style=\"background: #f8fafc; padding: 12px 25px; text-align: center; font-size: 11px; color: #94a3b8;\">Automated notification from TECEZE Portal. Please do not reply to this email.</div>\r\n  </div>\r\n</div>",
+  "subject": "New Opportunity Submitted for Presales Assessment",
+  "use_html": 1
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Email Template",
+  "enabled": 1,
+  "modified": "2026-12-21 13:59:24.121379",
+  "name": "Salary Slip Email to Employee",
+  "response": "<div class=\"ql-editor read-mode\"><p>Dear {{ employee_name }},</p><p><br></p><p>Greetings from Teceze!</p><p><br></p><p>We are pleased to inform you that your salary slip for the period</p><p>&lt;b&gt;{{ frappe.utils.formatdate(start_date, 'dd MMM yyyy') }} to {{ frappe.utils.formatdate(end_date, 'dd MMM yyyy') }}&lt;/b&gt;</p><p>has been generated and is attached to this email for your records.</p><p><br></p><p>Please review the details at your convenience. Should you have any questions or notice any discrepancy, kindly reach out to the HR team, and we will be glad to assist you.</p><p><br></p><p>This is a confidential document intended solely for the recipient. Please do not share it with others.</p><p><br></p><p>Warm regards,</p><p>HR Team</p><p>Teceze Consultancy Pvt. Ltd.</p></div>",
+  "response_html": "{% set base_url = frappe.utils.get_url() %}\r\n\r\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" bgcolor=\"#f3f6fa\" style=\"background-color:#f3f6fa; padding:24px 0; font-family:'Segoe UI', Arial, Helvetica, sans-serif;\">\r\n  <tr>\r\n    <td align=\"center\">\r\n\r\n      <table width=\"640\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:640px; max-width:100%; background-color:#ffffff; border:1px solid #e1e8f0;\">\r\n\r\n        <!-- Letter head: header image -->\r\n        <tr>\r\n          <td style=\"padding:0; line-height:0; font-size:0;\">\r\n            <img src=\"{{ base_url }}/files/Letter_pad_header_300dpi_opaque.png\"\r\n                 alt=\"Teceze\"\r\n                 width=\"640\" style=\"display:block; width:100%; max-width:640px; height:auto; border:0;\">\r\n          </td>\r\n        </tr>\r\n\r\n        <!-- Body -->\r\n        <tr>\r\n          <td style=\"padding:32px 36px 8px 36px; color:#2d3748; font-size:15px; line-height:24px;\">\r\n            <div style=\"font-size:20px; font-weight:600; color:#0b3c6f; margin-bottom:16px;\">\r\n              Salary Slip for {{ frappe.utils.formatdate(start_date, \"MMMM yyyy\") }}\r\n            </div>\r\n            <p style=\"margin:0 0 14px 0;\">Dear <strong>{{ employee_name }}</strong>,</p>\r\n            <p style=\"margin:0 0 14px 0;\">Greetings from Teceze!</p>\r\n            <p style=\"margin:0 0 20px 0;\">\r\n              We are pleased to inform you that your salary slip has been generated\r\n              and is attached to this email for your records.\r\n            </p>\r\n          </td>\r\n        </tr>\r\n\r\n        <!-- Details card -->\r\n        <tr>\r\n          <td style=\"padding:0 36px 8px 36px;\">\r\n            <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" bgcolor=\"#f0f6fd\" style=\"background-color:#f0f6fd; border-left:4px solid #1e88e5;\">\r\n              <tr>\r\n                <td style=\"padding:16px 20px; font-size:14px; line-height:22px; color:#2d3748;\">\r\n                  <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">\r\n                    <tr>\r\n                      <td width=\"36%\" style=\"color:#6b7a90; padding:3px 0;\">Employee ID</td>\r\n                      <td style=\"font-weight:600; padding:3px 0;\">{{ employee }}</td>\r\n                    </tr>\r\n                    <tr>\r\n                      <td style=\"color:#6b7a90; padding:3px 0;\">Employee Name</td>\r\n                      <td style=\"font-weight:600; padding:3px 0;\">{{ employee_name }}</td>\r\n                    </tr>\r\n                    <tr>\r\n                      <td style=\"color:#6b7a90; padding:3px 0;\">Pay Period</td>\r\n                      <td style=\"font-weight:600; color:#0b3c6f; padding:3px 0;\">\r\n                        {{ frappe.utils.formatdate(start_date, \"MMMM yyyy\") }}\r\n                      </td>\r\n                    </tr>\r\n                  </table>\r\n                </td>\r\n              </tr>\r\n            </table>\r\n          </td>\r\n        </tr>\r\n\r\n        <!-- Help text -->\r\n        <tr>\r\n          <td style=\"padding:20px 36px 8px 36px; color:#2d3748; font-size:15px; line-height:24px;\">\r\n            <p style=\"margin:0 0 14px 0;\">\r\n              Please review the details at your convenience. Should you have any\r\n              questions or notice any discrepancy, kindly reach out to the\r\n              <strong style=\"color:#0b3c6f;\">HR team</strong>, and we will be glad to assist you.\r\n            </p>\r\n          </td>\r\n        </tr>\r\n\r\n        <!-- Sign-off -->\r\n        <tr>\r\n          <td style=\"padding:8px 36px 24px 36px; color:#2d3748; font-size:15px; line-height:24px;\">\r\n            Warm regards,<br>\r\n            <strong style=\"color:#0b3c6f;\">HR Team</strong>\r\n          </td>\r\n        </tr>\r\n\r\n        <!-- Confidentiality note -->\r\n        <tr>\r\n          <td style=\"padding:12px 36px; background-color:#f7f9fc; border-top:1px solid #e1e8f0; font-size:12px; line-height:18px; color:#8492a6;\">\r\n            This is a confidential document intended solely for the recipient.\r\n            Please do not share it with others. This is an automated email from the HR system.\r\n          </td>\r\n        </tr>\r\n\r\n        <!-- Letter head: footer image -->\r\n        <tr>\r\n          <td style=\"padding:0; line-height:0; font-size:0;\">\r\n            <img src=\"{{ base_url }}/files/Letter_pad_footer_300dpi_opaque.png\"\r\n                 alt=\"Teceze\"\r\n                 width=\"640\" style=\"display:block; width:100%; max-width:640px; height:auto; border:0;\">\r\n          </td>\r\n        </tr>\r\n\r\n      </table>\r\n\r\n    </td>\r\n  </tr>\r\n</table>",
+  "subject": "Salary Slip for {{ frappe.utils.formatdate(start_date, \"dd MMM yyyy\") }} to {{ frappe.utils.formatdate(end_date, \"dd MMM yyyy\") }}",
+  "use_html": 1
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Email Template",
+  "enabled": 0,
+  "modified": "2026-07-08 11:14:30.126969",
+  "name": "Interview Feedback Reminder",
+  "response": "<h1>Interview Feedback Reminder</h1>\n\n<p>\n\tInterview Feedback for Interview {{ name }} is not submitted yet. Please submit your feedback. Thank you, good day!\n</p>\n",
+  "response_html": null,
+  "subject": "Interview Feedback Reminder",
+  "use_html": 0
+ }
+]
