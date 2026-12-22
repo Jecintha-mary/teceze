@@ -9,10 +9,11 @@ from frappe.utils import now_datetime
 
 class Ticket(Document):
 	def validate(self):
+		
 		if self.workflow_state == "FSO Assigned" and not self.fso_engineer:
 			self.create_fso()
 			self.send_fso_email()
-
+	
 	def after_insert(self):
 			frappe.msgprint(
 			"Ticket created successfully. Kindly assign this ticket to the FSO Team.",
@@ -27,7 +28,7 @@ class Ticket(Document):
 		old_state = prev.workflow_state if prev else None
 		if self.workflow_state and old_state != self.workflow_state:
 			self.add_activity(previous_state=old_state)
-
+		
     # to send email to FSO team when ticket is assigned to them
 	def send_fso_email(self):
 		# Get FSO Team email from Dispatch Settings
@@ -207,6 +208,7 @@ class Ticket(Document):
 		fso_assignment.category = self.category
 		fso_assignment.activity = self.activity__details
 		fso_assignment.activity_date = self.activity_date
+		fso_assignment.ticket_reschedule_date=self.ticket_reschedule_date
 		fso_assignment.activity_time = self.activity_time
 		fso_assignment.service_level = self.service_level
 		fso_assignment.duration = self.activity_duration
@@ -297,7 +299,7 @@ def get_ticket_permission_query(user):
 		user = frappe.session.user
 
 	# System Manager can view all tickets
-	if "System Manager" in frappe.get_roles(user):
+	if any(role in frappe.get_roles(user) for role in ["System Manager", "FSO Owner" ,"SDC","SDM"]):
 		return ""
 	else:
 		# Other users can view tickets owned by them

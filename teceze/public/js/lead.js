@@ -15,6 +15,20 @@
             });
         }
     );
+      // Shared activity report
+    const render_activity_marketing = frm => frappe.require(
+        "/assets/teceze/js/activity.js", () => {
+            return window.teceze.activity.render(frm, {
+                child_doctype: "Marketing Lead Activity",
+                html_field: "custom_activity_marketings",
+                table_field: "custom_marketing_side_activity",
+                status_field: "status",
+                status_label: "Qualification",
+                owner_field: "lead_owner",
+                owner_label: "Lead Owner"
+            });
+        }
+    );
 
     // Lead form events
     frappe.ui.form.on("Lead", {
@@ -38,6 +52,7 @@
             }
 
             hide_unwanted_create_options(frm);
+            render_activity_marketing(frm);
 
             return render_activity(frm);
         },
@@ -46,6 +61,7 @@
         },
 
         after_save(frm) {
+            render_activity_marketing(frm);
             return render_activity(frm);
         },
 

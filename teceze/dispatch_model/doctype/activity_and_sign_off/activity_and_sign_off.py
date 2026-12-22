@@ -112,7 +112,8 @@ class ActivityAndSignOff(Document):
 				"hourlyrate":self.hourly_rate,
 				"fixedvisit_rate":self.fixed_visit_rate,
 				"travelcost":self.travel_cost,
-				"wh":self.working_hours
+				"wh":self.working_hours,
+				"service_desk_coordinator":self.service_desk_coordinator_name
 			},
 			update_modified=True
 			)

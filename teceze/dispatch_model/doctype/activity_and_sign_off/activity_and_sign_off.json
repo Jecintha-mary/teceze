@@ -12,13 +12,14 @@
   "column_break_rljs",
   "ticket_at_a_glance_section",
   "category",
+  "activity",
   "service_level",
   "column_break_gjae",
-  "activity",
+  "activity_data_",
   "duration",
   "column_break_ucle",
-  "activity_data_",
   "spoc",
+  "ticket_reschedule_date",
   "column_break_bwbk",
   "activity_time",
   "spoc_contact",
@@ -84,6 +85,7 @@
   "column_break_bgle",
   "sign_off",
   "working_hours",
+  "service_desk_coordinator_name",
   "section_break_onyk",
   "work_performed",
   "column_break_zoxs",
@@ -99,7 +101,8 @@
    "fieldtype": "Date",
    "in_list_view": 1,
    "label": "Activity Date",
-   "mandatory_depends_on": "eval:doc.workflow_state==\"Pending Sign-off\""
+   "mandatory_depends_on": "eval:doc.workflow_state==\"Pending Sign-off\"",
+   "read_only": 1
   },
   {
    "fieldname": "amended_from",
@@ -578,13 +581,26 @@
   {
    "fieldname": "column_break_hyvb",
    "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "service_desk_coordinator.sdc_name",
+   "fieldname": "service_desk_coordinator_name",
+   "fieldtype": "Link",
+   "label": "Service Desk Coordinator Name",
+   "options": "Service Desk Coordinator"
+  },
+  {
+   "fieldname": "ticket_reschedule_date",
+   "fieldtype": "Date",
+   "label": "Ticket Reschedule Date",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-19 12:39:39.177156",
+ "modified": "2026-12-22 12:07:31.518356",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Activity And Sign-Off",

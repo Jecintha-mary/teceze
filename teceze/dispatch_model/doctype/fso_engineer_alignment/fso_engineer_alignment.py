@@ -32,7 +32,7 @@ class FSOEngineerAlignment(Document):
 				if previous_state == "FSO Assigned":
 					self.send_mail_for_assign_user()
 
-				elif previous_state == "Pending SDM Approval":
+				elif previous_state == "Pending Service Delivery Approval":
 					self.send_mail_for_sdm_rejection()
 		if self.workflow_state == "Pending SDC Validation" and not self.progress_update:
 			self.send_sdc_validation_email()
@@ -57,7 +57,7 @@ class FSOEngineerAlignment(Document):
 			self.create_sign_off()
 		new_state = self.workflow_state
 		#mandatory field validation when fso process
-		if self.workflow_state == "Pending SDM Approval":
+		if self.workflow_state == "Pending Service Delivery Approval":
 			mandatory_fields = {
 				"engineer_name": "Engineer Name",
 				# "rate_currency": "Rate Currency",
@@ -854,6 +854,7 @@ class FSOEngineerAlignment(Document):
 		payment.travel_cost = self.travel_cst
 		payment.other_cost = self.other_cost
 		payment.total_cost = self.total_cost
+		payment.eng_ot_cost=self.ot_cost
 		payment.note = self.note
 		payment.sdm = self.sdm
 		payment.sdm_email = self.sdm_email
@@ -861,6 +862,7 @@ class FSOEngineerAlignment(Document):
 		payment.time_out= self.time_out
 		payment.sign_off_by_client= self.sign_off_by_client
 		payment.working_hours = self.working_hours
+		payment.service_desk_coordinator=self.service_desk_coordinator
 		payment.work_performed = self.work_performed
 		payment.engineer_remarks = self.engineer_remarks
 		payment.sign_off_sheet= self.sign_off_sheet
@@ -894,7 +896,7 @@ class FSOEngineerAlignment(Document):
 		payment.insert(ignore_permissions=True)
 		frappe.msgprint(
 						f"""
-						Dispatch Payment Requestf has been initiated successfully.
+						Dispatch Payment Request has been initiated successfully.
 						""",
 						title="Dispatch Payment Request",
 						indicator="green"
@@ -942,6 +944,7 @@ class FSOEngineerAlignment(Document):
 		sign_off.activity = self.activity
 		sign_off.activity_time = self.activity_time
 		sign_off.activity_date = self.activity_date
+		sign_off.ticket_reschedule_date=self.ticket_reschedule_date
 		sign_off.activity_data_ = self.activity_date
 		sign_off.service_level = self.service_level
 		sign_off.duration = self.duration
@@ -1002,32 +1005,20 @@ class FSOEngineerAlignment(Document):
 
 
 
+
 def get_engineer_permission_query(user):
 
     if not user:
         user = frappe.session.user
 
-    # System Manager and FSO Owner can view all records
-    if any(role in frappe.get_roles(user) for role in ["System Manager", "FSO Owner"]):
+    # System Manager can view all tickets
+    if any(role in frappe.get_roles(user) for role in ["System Manager", "FSO Owner" ,"SDC","SDM"]):
         return ""
 
-    return """
-        (
-            `tabFSO Engineer Alignment`.fso_assign_owner = {user}
-
-            OR EXISTS (
-                SELECT 1
-                FROM `tabTicket` AS ticket
-                INNER JOIN `tabProject` AS project
-                    ON project.name = ticket.project_name
-                WHERE ticket.name = `tabFSO Engineer Alignment`.ticket
-                AND project.custom_sdm_email = {user}
-            )
-        )
-    """.format(
-        user=frappe.db.escape(user)
+    # Other users can view tickets owned by them
+    return "`tabFSO Engineer Alignment`.fso_assign_owner = {}".format(
+        frappe.db.escape(user)
     )
-
 
 
 def sync_ticket(doc, state):

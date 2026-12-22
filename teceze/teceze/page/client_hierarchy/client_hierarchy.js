@@ -1089,11 +1089,7 @@ body.ch-dragging, body.ch-dragging * { cursor: grabbing !important; user-select:
                         </div>
 
                         <div class="ch-legend">
-                            <strong>Hierarchy Levels:</strong>
-                            <span class="ch-legend-item"><i class="ch-legend-dot" style="background:#0878ed"></i>Corporate Parent</span>
-                            <span class="ch-legend-item"><i class="ch-legend-dot" style="background:#ff9200"></i>Region Hub</span>
-                            <span class="ch-legend-item"><i class="ch-legend-dot" style="background:#b64ce5"></i>Service Division</span>
-                            <span class="ch-legend-item"><i class="ch-legend-dot" style="background:#22bd60"></i>Lead Stakeholder</span>
+                           
                             <span class="ch-legend-item">⠿ Drag the handle to rank leads</span>
                             <span class="ch-active-path" id="ch-active-path">Awaiting filters</span>
                         </div>

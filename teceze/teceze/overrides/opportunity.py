@@ -108,6 +108,7 @@ def fetch_frankfurter_rate(from_currency, to_currency):
 
     response = requests.get(
         url,
+        params={"date": nowdate()},
         timeout=EXCHANGE_RATE_TIMEOUT,
         allow_redirects=False,
         headers={"Accept": "application/json"},
@@ -775,23 +776,21 @@ def send_presales_assessment_notification(
     )
 
     doc.flags.presales_notification_queued = True
-
 @frappe.whitelist()
-def get_opportunity_exchange_rate(currency, company):
-
+def get_opportunity_exchange_rate(
+    currency, company, target_currency=None
+):
     validate_opportunity_permission("read")
-
-    if not isinstance(company, str) or not company.strip():
-        frappe.throw(_("Company is required."))
 
     company_doc = frappe.get_doc("Company", company)
     company_doc.check_permission("read")
 
-    company_currency = company_doc.default_currency
+    if target_currency not in (None, "", "USD"):
+        frappe.throw(_("Unsupported target currency."))
 
     return get_currency_exchange_rate(
         currency,
-        company_currency,
+        target_currency or company_doc.default_currency
     )
 # Company Currency
 

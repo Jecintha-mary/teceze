@@ -11,15 +11,15 @@
     // Fixed column order for all users
     const COLUMN_ORDER = [
         "name", // ID (first column)
-        "title",
         "custom_created" ,
         "status",
+         "opportunity_owner",
         "custom_requirement_title",
-          "probability",
-           "custom_region",
-        "opportunity_owner",
-        "custom_service_vertical",
+         "custom_region",
+         "custom_service_vertical",
+         "probability",
         "opportunity_amount",
+        "custom_usd_value",
         "custom_stages",
       
     ];

@@ -361,6 +361,7 @@ function bulk_workspace(frm) {
     // ------------------------------------------------------------------
 
     function api(method, args = {}, silent = false) {
+        alert('api ')
         return frappe.call({
             method: `${API}.${method}`,
             type: "POST",
@@ -370,6 +371,7 @@ function bulk_workspace(frm) {
     }
 
     function server_message(body) {
+        alert('ssssssssss')
         try {
             const messages = JSON.parse(body._server_messages || "[]");
             const text = messages.map(item => JSON.parse(item).message).join("<br>");
@@ -379,7 +381,7 @@ function bulk_workspace(frm) {
     }
 
     function campaign_required() {
-        return state.doctype === "Marketing Lead" && state.operation === INSERT;
+        return state.doctype === "Lead" && state.operation === INSERT;
     }
 
     let campaign_control;
@@ -395,7 +397,7 @@ function bulk_workspace(frm) {
             campaign_control = frappe.ui.form.make_control({
                 parent: $q("#sf-campaign-control"),
                 df: {
-                    fieldname: "campaign",
+                    fieldname: "custom_campaign",
                     label: __("Campaign"),
                     fieldtype: "Link",
                     options: "Campaign",

@@ -88,6 +88,7 @@ class BulkUpload(Document):
 # max_rows         : hard row limit per file
 # exclude_fields   : fieldnames never offered for import
 # link_match       : {link_fieldname: field_on_target_doctype}; default is "name"
+# user_link_role   : one role or a list of allowed roles (any match) for User links
 
 DEFAULT_CONFIG = {
     "default_fields": [],
@@ -96,28 +97,48 @@ DEFAULT_CONFIG = {
     "max_rows": 50000,
     "exclude_fields": [],
     "link_match": {},
+    "user_link_role": ["Sales User", "Sales Manager"],
 }
 
 DOCTYPE_CONFIG = {
-     "Marketing Lead": {
-        "default_fields": [
-            "first_name",
-            "last_name",
-            "email_id",
-            "mobile_no",
-            "company_name",
-            "source",
-            "industry",
-            "territory",
-            "custom_service_vertical",
-        ],
-        "duplicate_fields": [
-            ["email_id"],
-            ["mobile_no"],
-        ],
-        "match_field": "email_id",
-        "max_rows": 100000,
-    },
+    #  "Marketing Lead": {
+    #     "default_fields": [
+    #         "first_name",
+    #         "last_name",
+    #         "email_id",
+    #         "mobile_no",
+    #         "company_name",
+    #         "source",
+    #         "industry",
+    #         "territory",
+    #         "custom_service_vertical",
+    #     ],
+    #     "duplicate_fields": [
+    #         ["email_id"],
+    #         ["mobile_no"],
+    #     ],
+    #     "match_field": "email_id",
+    #     "max_rows": 100000,
+    # },
+    "Lead": {
+            "default_fields": [
+                "first_name",
+                "last_name",
+                "email_id",
+                "mobile_no",
+                "company_name",
+                "source",
+                "industry",
+                "territory",
+                "custom_service_vertical",
+            ],
+            "duplicate_fields": [
+                ["email_id"],
+                ["mobile_no"],
+            ],
+            "match_field": "email_id",
+            "max_rows": 100000,
+        },
     # "Opportunity": {},
     # "Customer": {
     #     "duplicate_fields": [["customer_name"]],
@@ -183,6 +204,43 @@ def _blank(value):
 def _chunks(items, size):
     for start in range(0, len(items), size):
         yield items[start:start + size]
+
+
+def _user_ids_with_role(role):
+    """Enabled users explicitly assigned at least one configured role."""
+    roles = [role] if isinstance(role, str) else list(role or [])
+    if not roles:
+        return []
+
+    user_ids = sorted(set(frappe.get_all(
+        "Has Role",
+        filters={
+            "parenttype": "User",
+            "parentfield": "roles",
+            "role": ["in", roles],
+        },
+        pluck="parent",
+        limit_page_length=0,
+    )))
+    enabled = set()
+    for chunk in _chunks(user_ids, IN_SIZE):
+        enabled.update(frappe.get_all(
+            "User",
+            filters={"name": ["in", chunk], "enabled": 1},
+            pluck="name",
+            limit_page_length=0,
+        ))
+    return sorted(enabled)
+
+
+def _user_role_label(role):
+    return role if isinstance(role, str) else " or ".join(role or [])
+
+
+def _invalid_user_message(role):
+    return _("Select an enabled User with an allowed role: {0}.").format(
+        _user_role_label(role)
+    )
 
 
 def _clean_message(exc):
@@ -332,7 +390,10 @@ def _make_spec(df, config):
             for o in spec.options.split("\n") if o.strip()
         }
     spec.link_doctype = spec.options if df.fieldtype == "Link" else None
-    spec.link_match = config["link_match"].get(df.fieldname, "name")
+    spec.link_match = (
+        "name" if spec.link_doctype == "User"
+        else config["link_match"].get(df.fieldname, "name")
+    )
     spec.kind = None
     if df.fieldtype == "Data" and spec.options in ("Email", "Phone"):
         spec.kind = spec.options
@@ -704,6 +765,10 @@ class Validator:
         self.cols = cols
         self.specs = {spec.fieldname: spec for index, spec in cols}
         self.link_specs = [spec for index, spec in cols if spec.link_doctype]
+        self.user_link_role = config["user_link_role"]
+        self.allowed_users = set(_user_ids_with_role(self.user_link_role)) if any(
+            spec.link_doctype == "User" for spec in self.link_specs
+        ) else set()
         self.match_field = match_field
 
         if self.insert:
@@ -814,7 +879,13 @@ class Validator:
                 continue
             status, name = self.links.lookup((spec.link_doctype, spec.link_match), value)
             if status == "ok":
-                clean[spec.fieldname] = name
+                if spec.link_doctype == "User" and name not in self.allowed_users:
+                    errors.append((
+                        spec.label, "Invalid User",
+                        _invalid_user_message(self.user_link_role),
+                    ))
+                else:
+                    clean[spec.fieldname] = name
             elif status == "ambiguous":
                 errors.append((spec.label, "Ambiguous Link", _("More than one {0} matches '{1}'.").format(spec.link_doctype, value)))
             else:
@@ -939,6 +1010,7 @@ def download_template(doctype, operation, selected_fields):
     cols = [specs[f] for f in selected]
 
     from openpyxl import Workbook
+    from openpyxl.workbook.defined_name import DefinedName
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
     from openpyxl.worksheet.datavalidation import DataValidation
@@ -956,9 +1028,53 @@ def download_template(doctype, operation, selected_fields):
         cell.alignment = Alignment(vertical="center")
     sheet.freeze_panes = "A2"
 
+    user_role = config["user_link_role"]
+    user_range = None
+    if any(spec.link_doctype == "User" for spec in cols):
+        users = _user_ids_with_role(user_role)
+        if not users:
+            frappe.throw(_(
+                "No enabled users with any of these roles: {0}. "
+                "Deselect the User fields or configure eligible users."
+            ).format(_user_role_label(user_role)))
+        if len(users) > 1048575:
+            frappe.throw(_("Too many users for an Excel dropdown."))
+
+        lookup = workbook.create_sheet("_User Options")
+        lookup.append(["User ID"])
+        for row, user_id in enumerate(users, start=2):
+            lookup.cell(row, 1, user_id).data_type = "s"
+        lookup.sheet_state = "hidden"
+
+        user_range = "BulkUserOptions"
+        definition = DefinedName(
+            user_range,
+            attr_text=f"'_User Options'!$A$2:$A${len(users) + 1}",
+        )
+        if hasattr(workbook.defined_names, "add"):
+            workbook.defined_names.add(definition)
+        else:
+            workbook.defined_names.append(definition)
+
     for position, spec in enumerate(cols, start=1):
         letter = get_column_letter(position)
         sheet.column_dimensions[letter].width = min(max(16, len(headers[position - 1]) + 4), 36)
+
+        if spec.link_doctype == "User":
+            validation = DataValidation(
+                type="list",
+                formula1=user_range,
+                allow_blank=True,
+                showDropDown=False,
+                showErrorMessage=True,
+                errorStyle="stop",
+                errorTitle="Invalid User",
+                error=_invalid_user_message(user_role),
+            )
+            sheet.add_data_validation(validation)
+            last_row = min(config["max_rows"] + 1, 1048576)
+            validation.add(f"{letter}2:{letter}{last_row}")
+            continue
 
         options = None
         if spec.fieldtype == "Select" and spec.select_map:
@@ -981,6 +1097,8 @@ def download_template(doctype, operation, selected_fields):
         notes = []
         if spec.fieldtype == "Select" and spec.select_map:
             notes.append("Allowed: " + ", ".join(spec.select_map.values()))
+        elif spec.link_doctype == "User":
+            notes.append(f"Select an enabled user with {_user_role_label(user_role)} (User ID)")
         elif spec.fieldtype == "Link":
             notes.append(f"Must match an existing {spec.link_doctype}")
         elif spec.fieldtype == "Date":
@@ -1306,6 +1424,14 @@ def run_import(operation_name):
     try:
         frappe.has_permission(job.reference_doctype, _permission_type(job.operation), throw=True)
         campaign = _validate_campaign(job.reference_doctype, job.operation, job.campaign)
+        user_role = _config(job.reference_doctype)["user_link_role"]
+        selected_fields = set(_parse_json(job.selected_fields, []) or [])
+        user_fields = {
+            df.fieldname for df in frappe.get_meta(job.reference_doctype).fields
+            if df.fieldtype == "Link" and df.options == "User"
+            and df.fieldname in selected_fields
+        }
+        allowed_users = set(_user_ids_with_role(user_role)) if user_fields else set()
         summary = _parse_json(job.validation_results, {}) or {}
         content, _filename = _read_file(summary.get("staging_file"))
 
@@ -1319,6 +1445,10 @@ def run_import(operation_name):
             try:
                 if campaign and item["d"].get("campaign") != campaign:
                     frappe.throw(_("Campaign changed after validation. Create a new import job."))
+                for fieldname in user_fields:
+                    user_id = item["d"].get(fieldname)
+                    if user_id and user_id not in allowed_users:
+                        frappe.throw(_invalid_user_message(user_role))
                 _write_record(job.reference_doctype, job.operation, item)
                 frappe.db.release_savepoint("bulk_row")
                 succeeded += 1
@@ -1346,6 +1476,8 @@ def run_import(operation_name):
                 if _cancel_requested(operation_name):
                     cancelled = True
                     break
+                if user_fields:
+                    allowed_users = set(_user_ids_with_role(user_role))
 
         updates = {"staging_file": ""}
         if error_lines:

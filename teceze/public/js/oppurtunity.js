@@ -54,6 +54,41 @@ window.teceze = window.teceze || {};
         ) || null;
     }
 
+async function calculate_usd_value(frm) {
+    const { name, currency, company } = frm.doc;
+
+    if (!currency || !company || !flt(frm.doc.opportunity_amount)) {
+        return frm.set_value("custom_usd_value", 0);
+    }
+
+    let rate = 1;
+
+    if (currency !== "USD") {
+        const { message } = await frappe.call({
+            method: "teceze.teceze.overrides.opportunity.get_opportunity_exchange_rate",
+            args: {
+                currency,
+                company,
+                target_currency: "USD"
+            }
+        });
+
+        rate = message;
+    }
+
+    if (
+        frm.doc.name !== name ||
+        frm.doc.currency !== currency ||
+        frm.doc.company !== company
+    ) {
+        return;
+    }
+
+    await frm.set_value(
+        "custom_usd_value",
+        flt(frm.doc.opportunity_amount * rate, 2)
+    );
+}
     function set_values(doctype, name, values) {
 
         return frappe.call({
@@ -2812,7 +2847,17 @@ window.teceze = window.teceze || {};
         custom_ship_location: "custom_location",
         custom_ship_country: "custom_bill_country"
     };
-
+function set_current_opportunity_owner(frm) {
+    if (
+        frm.is_new() &&
+        frm.doc.opportunity_owner !== frappe.session.user
+    ) {
+        return frm.set_value(
+            "opportunity_owner",
+            frappe.session.user
+        );
+    }
+}
     function hide_workflow_buttons(frm) {
 
         const state = frm.doc.workflow_state;
@@ -2842,7 +2887,9 @@ window.teceze = window.teceze || {};
 
     frappe.ui.form.on("Opportunity", {
 
-   
+    onload: set_current_opportunity_owner,
+    opportunity_owner: set_current_opportunity_owner,
+
         setup(frm) {
 
             frm.presales_owner_users = [];
@@ -2987,6 +3034,7 @@ window.teceze = window.teceze || {};
             await ns.validate_items(frm);
 
             await calculate_opportunity_amount(frm);
+            set_current_opportunity_owner(frm);
 
             if (
                 frm.doc.currency &&
@@ -3075,16 +3123,20 @@ window.teceze = window.teceze || {};
             await frm.trigger(
                 "set_dynamic_field_label"
             );
+            calculate_usd_value(frm);
         },
 
         async company(frm) {
 
             await update_exchange_rate(frm);
+            calculate_usd_value(frm);
         },
 
         opportunity_amount(frm) {
+            calculate_usd_value(frm);
 
             return calculate_base_amount(frm);
+            
         },
 
         conversion_rate(frm) {
@@ -3255,7 +3307,7 @@ window.teceze = window.teceze || {};
                 }
 
                 const series =
-                    `CRM-${abbreviation}-.YYYY.-`;
+                    `${abbreviation}-`;
 
                 frm.set_df_property(
                     "naming_series",
@@ -3274,46 +3326,40 @@ window.teceze = window.teceze || {};
             await render_quotation_items(frm);
         },
 
-        async party_name(frm) {
+       async party_name(frm) {
+                const party_name = frm.doc.party_name;
+                const opportunity_from = frm.doc.opportunity_from;
+                const document_name = frm.doc.name;
 
-            const party_name = frm.doc.party_name;
+                let owner = "";
 
-            const opportunity_from =
-                frm.doc.opportunity_from;
-
-            const document_name = frm.doc.name;
-
-            let owner = "";
-
-            if (
-                opportunity_from === "Lead" &&
-                party_name
-            ) {
-
-                const { message } =
-                    await frappe.db.get_value(
+                if (opportunity_from === "Lead" && party_name) {
+                    const { message } = await frappe.db.get_value(
                         "Lead",
                         party_name,
                         "lead_owner"
                     );
 
-                owner = message?.lead_owner || "";
-            }
+                    owner = message?.lead_owner || "";
+                }
 
-            if (
-                frm.doc.name !== document_name ||
-                frm.doc.party_name !== party_name ||
-                frm.doc.opportunity_from !== opportunity_from
-            ) {
-                return;
-            }
+                if (
+                    frm.doc.name !== document_name ||
+                    frm.doc.party_name !== party_name ||
+                    frm.doc.opportunity_from !== opportunity_from
+                ) {
+                    return;
+                }
 
-            await frm.set_value(
-                "custom_lead_owner",
-                owner
-            );
-        },
+                await frm.set_value("custom_lead_owner", owner);
 
+                if (frm.is_new()) {
+                    await frm.set_value(
+                        "opportunity_owner",
+                        frappe.session.user
+                    );
+                }
+            },
         async custom_use_billing_address(frm) {
 
             if (!frm.doc.custom_use_billing_address) {

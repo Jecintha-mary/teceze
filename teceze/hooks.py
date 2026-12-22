@@ -183,7 +183,7 @@ doc_events = {
     },
     "Lead": {
             "validate": ["teceze.teceze.overrides.lead.validate"],
-            # "before_insert": ["teceze.teceze_crm.overrides.lead.lead_origin.set_lead_origin"],
+            "before_insert": ["teceze.teceze_crm.overrides.lead.lead_origin.set_lead_origin"],
         },
     "Contract": {
                "on_update_after_submit": [
@@ -377,9 +377,7 @@ scheduler_events = {
              "teceze.teceze.overrides.employee.allocate_eligible_leaves",
    
 			],
-            "* * * * *": [
-			# "teceze.teceze.dispatch_model.doctype.ticket.ticket.check_fso_sla_breaches"
-		]
+           
        
     },
 	"hourly": [

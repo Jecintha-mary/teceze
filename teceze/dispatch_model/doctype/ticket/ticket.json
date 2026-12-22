@@ -51,6 +51,14 @@
   "activity_time_zone",
   "column_break_vnqq",
   "activity_date",
+  "ticket_reschedule_date",
+  "section_break_cxfu",
+  "fso_sla_status",
+  "fso_sla_started_on",
+  "fso_sla_deadline",
+  "column_break_nasj",
+  "fso_sla_completed_on",
+  "fso_sla_target",
   "section_break_xsgu",
   "activity__details",
   "ticket_details",
@@ -166,7 +174,7 @@
    "fieldname": "service_level",
    "fieldtype": "Select",
    "label": "Service level",
-   "options": "Same business day(SBD)\nNext business day (NBD)",
+   "options": "Same business day(SBD)\nNext business day (NBD)\n2BD\nScheduled",
    "reqd": 1
   },
   {
@@ -503,13 +511,64 @@
    "fieldtype": "Data",
    "hidden": 1,
    "label": "Primary Country"
+  },
+  {
+   "fieldname": "section_break_cxfu",
+   "fieldtype": "Section Break",
+   "hidden": 1
+  },
+  {
+   "default": "Not Started",
+   "fieldname": "fso_sla_status",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "FSO SLA Status",
+   "options": "Not Started\nIn Progress\nSLA Met\nSLA Breached",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fso_sla_started_on",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "FSO SLA Started On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fso_sla_deadline",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "FSO SLA Deadline",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_nasj",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fso_sla_completed_on",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "FSO SLA Completed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fso_sla_target",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "FSO SLA Target",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ticket_reschedule_date",
+   "fieldtype": "Date",
+   "label": "Ticket Reschedule Date"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-19 16:37:05.414964",
+ "modified": "2026-12-22 14:50:34.039954",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Ticket",

@@ -87,6 +87,10 @@ frappe.ui.form.on("FSO Engineer Alignment", {
 		calculate_billing_total(frm);
 	},
 
+    ot_cost(frm){
+        calculate_billing_total(frm);
+    }
+
 });
 
 // Child fieldnames that also exist on this doctype (cached once per session)
@@ -156,8 +160,8 @@ function calculate_billing_total(frm) {
     let eng_cost = flt(frm.doc.eng_cost);
     let other_cost = flt(frm.doc.other_cost);
     let travel_cst = flt(frm.doc.travel_cst);
-
-    let total_cost = eng_cost + other_cost + travel_cst;
+    let ot_cost=flt(frm.doc.ot_cost)
+    let total_cost = eng_cost + other_cost + ot_cost + travel_cst ;
     frm.set_value("total_cost", total_cost);
 
 }

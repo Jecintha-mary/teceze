@@ -2,6 +2,7 @@
 
 (() => {
     const API = "teceze.teceze.overrides.lead.get_lead_dashboard_counts";
+    const BULK_UPDATE_API = "teceze.teceze_crm.overrides.list_bulk_update";
 
     const STATUS = {
         "Lead":           ["blue", "#3b82f6", "user"],
@@ -481,6 +482,185 @@
         });
 
         listview.page.add_inner_button(__("Refresh Dashboard"), load_dashboard);
+        init_bulk_update(listview, load_dashboard);
         load_dashboard();
+    }
+
+
+    function init_bulk_update(listview, refresh_dashboard) {
+        // const allowed_roles = ["marketing Head", "Marketing user"];
+        // if (!allowed_roles.some(role => frappe.user_roles.includes(role))) return;
+
+        let opening = false;
+
+        const update_btn = listview.page.add_inner_button(__("Update"), async () => {
+            if (opening) return;
+
+            const names = [...new Set(listview.get_checked_items(true))];
+            if (!names.length) {
+                frappe.msgprint(__("Select at least one Lead."));
+                return;
+            }
+
+            opening = true;
+            try {
+                const config = await frappe.xcall(BULK_UPDATE_API + ".get_config", {
+                    doctype: "Lead"
+                });
+
+                if (names.length > config.max_records) {
+                    frappe.msgprint(__("Select up to {0} Leads at a time.", [
+                        config.max_records
+                    ]));
+                    return;
+                }
+
+                if (!config.fields.length) {
+                    frappe.msgprint(__("No editable dropdown fields are available."));
+                    return;
+                }
+
+                show_bulk_update_dialog(listview, names, config.fields, refresh_dashboard);
+            } finally {
+                opening = false;
+            }
+        });
+
+        update_btn.css({
+            background: "#059669",
+            color: "#ffffff",
+            border: "none",
+            fontWeight: "600"
+        });
+    }
+
+    function show_bulk_update_dialog(listview, names, definitions, refresh_dashboard) {
+        const fields = [{
+            fieldtype: "HTML",
+            fieldname: "update_help",
+            options: `<p class="text-muted">${esc(__("Select the fields you want to change, then choose their new values."))}</p>`
+        }, { fieldtype: "Section Break" }];
+        let dialog;
+        let submitting = false;
+
+        for (const [index, df] of definitions.entries()) {
+            if (definitions.length > 3 && index === Math.ceil(definitions.length / 2)) {
+                fields.push({ fieldtype: "Column Break" });
+            }
+
+            const check = "apply_" + df.fieldname;
+            const value = "value_" + df.fieldname;
+
+            const is_multi = df.fieldtype === "MultiSelectList";
+            const value_field = {
+                fieldname: value,
+                fieldtype: df.fieldtype,
+                label: is_multi ? __("Add {0}", [df.label]) : __("New {0}", [df.label]),
+                hidden: 1
+            };
+
+            if (is_multi) {
+                value_field.description = __("Selected users will be added. Existing users will remain.");
+                value_field.get_data = txt => {
+                    const query = String(txt || "").toLowerCase();
+                    return df.options
+                        .filter(user => user.toLowerCase().includes(query))
+                        .map(user => ({ value: user, description: "" }));
+                };
+            } else {
+                value_field.options = df.fieldtype === "Select"
+                    ? ["", ...df.options] : df.options;
+            }
+
+            fields.push({
+                fieldname: check,
+                fieldtype: "Check",
+                label: df.label,
+                default: 0,
+                onchange() {
+                    if (!dialog) return;
+                    const selected = Boolean(Number(dialog.get_value(check)));
+                    const control = dialog.fields_dict[value];
+                    control.df.hidden = !selected;
+                    control.df.reqd = selected;
+                    control.refresh();
+                }
+            }, value_field);
+        }
+
+        dialog = new frappe.ui.Dialog({
+            title: __("Update {0} Selected Leads", [names.length]),
+            size: "large",
+            fields,
+            primary_action_label: __("Update {0} Leads", [names.length]),
+            primary_action(values) {
+                if (submitting) return;
+
+                const updates = {};
+                for (const df of definitions) {
+                    if (!Number(values["apply_" + df.fieldname])) continue;
+                    const value = values["value_" + df.fieldname];
+
+                    if (df.fieldtype === "MultiSelectList") {
+                        if (!Array.isArray(value) || !value.length) {
+                            frappe.msgprint(__("Select at least one user for {0}.", [df.label]));
+                            return;
+                        }
+                        updates[df.fieldname] = [...new Set(value)];
+                    } else {
+                        if (typeof value !== "string" || !value.trim()) {
+                            frappe.msgprint(__("Choose a value for {0}.", [df.label]));
+                            return;
+                        }
+                        updates[df.fieldname] = value;
+                    }
+                }
+
+                if (!Object.keys(updates).length) {
+                    frappe.msgprint(__("Choose at least one field."));
+                    return;
+                }
+
+                submitting = true;
+                dialog.get_primary_btn().prop("disabled", true);
+
+                const reset = () => {
+                    submitting = false;
+                    dialog.get_primary_btn().prop("disabled", false);
+                };
+
+                frappe.confirm(
+                    __("Apply the checked fields to {0} selected Leads?", [
+                        names.length
+                    ]),
+                    async () => {
+                        try {
+                            const result = await frappe.xcall(BULK_UPDATE_API + ".update_records", {
+                                doctype: "Lead",
+                                names,
+                                updates
+                            });
+
+                            dialog.hide();
+                            frappe.show_alert({
+                                message: __("{0} Leads updated, {1} unchanged.", [
+                                    result.updated,
+                                    result.unchanged
+                                ]),
+                                indicator: "green"
+                            });
+                            listview.clear_checked_items?.();
+                            listview.refresh();
+                            refresh_dashboard();
+                        } finally {
+                            reset();
+                        }
+                    },
+                    reset
+                );
+            }
+        });
+
+        dialog.show();
     }
 })();
