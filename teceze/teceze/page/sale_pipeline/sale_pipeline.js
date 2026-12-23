@@ -1,4 +1,3 @@
-
 frappe.pages["sale-pipeline"].on_page_load = function (wrapper) {
     const page = frappe.ui.make_app_page({
         parent: wrapper,
@@ -6,9 +5,8 @@ frappe.pages["sale-pipeline"].on_page_load = function (wrapper) {
         single_column: true
     });
 
-    // --------------------------------------------------
     // INLINE CSS
-    // --------------------------------------------------
+
 
     const inline_css = `
         .lead-dashboard-root {
@@ -138,6 +136,41 @@ frappe.pages["sale-pipeline"].on_page_load = function (wrapper) {
             margin-top: 12px;
         }
 
+        .lead-dashboard-root .ld-kpi-metrics {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px 18px;
+            margin-top: 12px;
+        }
+
+        .lead-dashboard-root .ld-kpi-metrics .ld-kpi-value {
+            margin-top: 0;
+        }
+
+        .lead-dashboard-root .ld-kpi-amount {
+            min-width: 0;
+            flex: 0 1 auto;
+            text-align: right;
+            margin-left: auto;
+        }
+
+        .lead-dashboard-root .ld-kpi-amount-label {
+            color: #718096;
+            font-size: 11px;
+            margin-bottom: 4px;
+        }
+
+        .lead-dashboard-root .ld-kpi-amount-value {
+            color: #078f83;
+            font-size: clamp(16px, 1.6vw, 24px);
+            font-weight: 750;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.2;
+            overflow-wrap: anywhere;
+        }
+
         .lead-dashboard-root .ld-panel {
             background: #fff;
             border: 1px solid #e7edf4;
@@ -226,6 +259,61 @@ frappe.pages["sale-pipeline"].on_page_load = function (wrapper) {
             font-weight: 650;
         }
 
+        .lead-dashboard-root .ld-status-table {
+            min-width: 0;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .lead-dashboard-root .ld-status-table th,
+        .lead-dashboard-root .ld-status-table td {
+            padding: 11px 8px;
+        }
+
+        .lead-dashboard-root .ld-status-table td:nth-child(n+2),
+        .lead-dashboard-root .ld-status-table th:nth-child(n+2) {
+            text-align: right;
+        }
+
+        .lead-dashboard-root .ld-status-table td:first-child {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        .lead-dashboard-root .ld-status-table td:last-child {
+            font-weight: 700;
+            color: #17243a;
+        }
+
+        .lead-dashboard-root .ld-status-dot {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            margin-right: 7px;
+            vertical-align: 1px;
+        }
+
+        .lead-dashboard-root .ld-status-total td {
+            background: #f7f9fc;
+            font-weight: 700;
+        }
+
+        .lead-dashboard-root .ld-status-note {
+            display: block;
+            font-size: 10px;
+            font-weight: 400;
+            color: #8794a7;
+            margin-top: 3px;
+        }
+
+        .lead-dashboard-root .ld-status-amount {
+            white-space: nowrap;
+        }
+
+        .lead-dashboard-root .ld-status-breakdown {
+            overflow-x: auto;
+        }
+
         .lead-dashboard-root .ld-pill {
             display: inline-block;
             background: #e8f8f2;
@@ -308,26 +396,23 @@ frappe.pages["sale-pipeline"].on_page_load = function (wrapper) {
         text: inline_css
     }).appendTo("head");
 
-    // --------------------------------------------------
     // LOAD ECHARTS
-    // --------------------------------------------------
+
 
     frappe.require(
         "https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"
     ).then(() => {
-        init_lead_dashboard(wrapper, page);
+        init_sale_pipeline(wrapper, page);
     }).catch(error => {
         console.error("Sales Pipeline loading error:", error);
         frappe.msgprint("Unable to load Apache ECharts.");
     });
 };
 
-
-// ======================================================
 // SALES PIPELINE
-// ======================================================
 
-function init_lead_dashboard(wrapper, page) {
+
+function init_sale_pipeline(wrapper, page) {
 
     const root = $(wrapper).find(".layout-main-section");
 
@@ -335,14 +420,14 @@ function init_lead_dashboard(wrapper, page) {
 
     const state = {
         period: "daily",
-        employee: "all",
+        employee: null,
+        requestId: 0,
         data: null,
         charts: []
     };
 
-    // --------------------------------------------------
     // HTML
-    // --------------------------------------------------
+
 
     root.html(`
         <div class="ld-shell">
@@ -351,8 +436,8 @@ function init_lead_dashboard(wrapper, page) {
 
                 <div class="ld-filters">
 
-                    <select id="ld-employee-filter" class="form-control">
-                        <option value="all">All Employees</option>
+                    <select id="ld-employee-filter" class="form-control" disabled>
+                        <option value="">Loading employees...</option>
                     </select>
 
                     <div class="ld-periods">
@@ -391,11 +476,12 @@ function init_lead_dashboard(wrapper, page) {
                     <div class="ld-panel-heading">
                         <div>
                             <h3>Opportunity Status</h3>
-                            <p>Opportunities by current status</p>
+                            <p>Record count and total opportunity value (USD)</p>
                         </div>
                     </div>
 
                     <div id="ld-opportunity-chart" class="ld-chart"></div>
+                    <div id="ld-opportunity-breakdown" class="ld-status-breakdown"></div>
 
                 </div>
 
@@ -405,11 +491,12 @@ function init_lead_dashboard(wrapper, page) {
                     <div class="ld-panel-heading">
                         <div>
                             <h3>Quotation Status</h3>
-                            <p>Quotations by current status</p>
+                            <p>Record count and total quotation value (USD)</p>
                         </div>
                     </div>
 
                     <div id="ld-quotation-chart" class="ld-chart"></div>
+                    <div id="ld-quotation-breakdown" class="ld-status-breakdown"></div>
 
                 </div>
 
@@ -430,29 +517,13 @@ function init_lead_dashboard(wrapper, page) {
             </div>
 
 
-            <div class="ld-panel ld-table-panel">
-
-                <div class="ld-panel-heading">
-                    <div>
-                        <h3>Pipeline by Currency</h3>
-                        <p>Opportunity values are kept separate by currency</p>
-                    </div>
-                </div>
-
-                <div class="ld-table-wrap" id="ld-currency-table"></div>
-
-            </div>
-
-
             <div class="ld-error hidden" id="ld-error"></div>
 
         </div>
     `);
 
-
-    // --------------------------------------------------
     // HELPERS
-    // --------------------------------------------------
+
 
     const esc = value =>
         frappe.utils.escape_html(String(value ?? ""));
@@ -464,26 +535,19 @@ function init_lead_dashboard(wrapper, page) {
         });
 
 
-    const money = (value, currency) => {
+    const usdFormatter = new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
 
-        const amount = Number(value || 0);
+    const money = value => value == null || !Number.isFinite(Number(value))
+        ? "—"
+        : usdFormatter.format(Number(value));
 
-        try {
-            return new Intl.NumberFormat(undefined, {
-                style: "currency",
-                currency: currency || "INR",
-                maximumFractionDigits: 0
-            }).format(amount);
-
-        } catch (e) {
-            return `${currency || ""} ${number(amount)}`;
-        }
-    };
-
-
-    // --------------------------------------------------
     // CHART HELPERS
-    // --------------------------------------------------
+
 
     function disposeCharts() {
 
@@ -501,7 +565,7 @@ function init_lead_dashboard(wrapper, page) {
 
     function chart(id, option) {
 
-        const element = document.getElementById(id);
+        const element = root.find(`[id="${id}"]`)[0];
 
         if (!element || !window.echarts) return;
 
@@ -512,10 +576,8 @@ function init_lead_dashboard(wrapper, page) {
         state.charts.push(instance);
     }
 
-
-    // --------------------------------------------------
     // TABLE HELPER
-    // --------------------------------------------------
+
 
     function table(headers, rows) {
 
@@ -548,113 +610,197 @@ function init_lead_dashboard(wrapper, page) {
         `;
     }
 
-
-    // --------------------------------------------------
     // SALES PIPELINE RENDERING
-    // --------------------------------------------------
+
+
+    const statusColors = {
+        won: "#169b75",
+        converted: "#8b5cf6",
+        quotation: "#5378d8",
+        open: "#0d9488",
+        lost: "#dc6673",
+        closed: "#64748b",
+        expired: "#d39339",
+        cancelled: "#dc6673",
+        draft: "#94a3b8",
+        submitted: "#5378d8",
+        ordered: "#169b75",
+        replied: "#0d9488"
+    };
+
+    const statusPalette = [
+        "#5378d8", "#169b75", "#d39339", "#8b5cf6",
+        "#0d9488", "#dc6673", "#64748b", "#d66a9f"
+    ];
+
+    function renderStatus(kind, rows, totalAmount) {
+        const chartId = `ld-${kind}-chart`;
+        const breakdown = root.find(`#ld-${kind}-breakdown`);
+
+        const statuses = (rows || []).map((row, index) => {
+            const key = String(row.name).toLowerCase();
+            return {
+                ...row,
+                color: Object.prototype.hasOwnProperty.call(statusColors, key)
+                    ? statusColors[key]
+                    : statusPalette[index % statusPalette.length]
+            };
+        });
+
+        if (!statuses.length) {
+            root.find(`#${chartId}`).hide();
+            breakdown.html('<div class="ld-empty">No records for this selection and period.</div>');
+            return;
+        }
+
+        root.find(`#${chartId}`).show();
+
+        const totalCount = statuses.reduce((sum, row) => sum + Number(row.value || 0), 0);
+        const missing = statuses.reduce((sum, row) => sum + Number(row.missing_amounts || 0), 0);
+        const displayTotal = missing === totalCount ? null : totalAmount;
+
+        const amountCell = (amount, missingCount) => `
+            <span class="ld-status-amount">${money(amount)}</span>
+            ${missingCount
+                ? `<span class="ld-status-note">${number(missingCount)} without amount</span>`
+                : ""}
+        `;
+
+        breakdown.html(`
+            <table class="ld-table ld-status-table">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Count</th>
+                        <th>Value (USD)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${statuses.map(row => `
+                        <tr>
+                            <td>
+                                <span class="ld-status-dot" style="background:${row.color}"></span>
+                                ${esc(row.name)}
+                            </td>
+                            <td>${number(row.value)}</td>
+                            <td>${amountCell(row.amount_usd, row.missing_amounts)}</td>
+                        </tr>
+                    `).join("")}
+                </tbody>
+                <tfoot>
+                    <tr class="ld-status-total">
+                        <td>${missing ? "Known total" : "Total"}</td>
+                        <td>${number(totalCount)}</td>
+                        <td>${amountCell(displayTotal, missing)}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        `);
+
+        chart(chartId, {
+            tooltip: {
+                trigger: "item",
+                formatter: item => {
+                    const row = item.data;
+                    return `<strong>${esc(row.name)}</strong><br>
+                        Count: ${number(row.value)}<br>
+                        Value (USD): ${money(row.amount_usd)}
+                        ${row.missing_amounts
+                            ? `<br>${number(row.missing_amounts)} without amount`
+                            : ""}`;
+                }
+            },
+            title: {
+                text: number(totalCount),
+                subtext: "Records",
+                left: "center",
+                top: "center",
+                textStyle: {color: "#17243a", fontSize: 28, fontWeight: 700},
+                subtextStyle: {color: "#718096", fontSize: 11},
+                itemGap: 4
+            },
+            series: [{
+                type: "pie",
+                radius: ["49%", "75%"],
+                center: ["50%", "50%"],
+                itemStyle: {
+                    borderColor: "#fff",
+                    borderWidth: 3,
+                    borderRadius: 6
+                },
+                label: {show: false},
+                data: statuses.map(row => ({
+                    name: row.name,
+                    value: row.value,
+                    amount_usd: row.amount_usd,
+                    missing_amounts: row.missing_amounts,
+                    itemStyle: {color: row.color}
+                }))
+            }]
+        });
+    }
 
     function renderPipeline(data) {
 
         const pipeline = data.pipeline || {};
 
-        // KPI CARDS
+        const opportunityCount = Number(pipeline.opportunities || 0);
+        const missingOpportunityAmounts = (pipeline.opportunity_status || [])
+            .reduce((sum, row) => sum + Number(row.missing_amounts || 0), 0);
+        const pipelineValue = opportunityCount
+            && missingOpportunityAmounts === opportunityCount
+            ? null : pipeline.by_currency?.USD;
 
-        $("#ld-pipeline-kpis").html(
+        // Display the pipeline value beside the opportunity count.
+        root.find("#ld-pipeline-kpis").html(`
+            <div class="ld-kpi">
+                <div class="ld-kpi-label">Opportunities</div>
+                <div class="ld-kpi-metrics">
+                    <div class="ld-kpi-value">${number(opportunityCount)}</div>
+                    <div class="ld-kpi-amount">
+                        <div class="ld-kpi-amount-label">
+                            ${missingOpportunityAmounts ? "Known value (USD)" : "Total value (USD)"}
+                        </div>
+                        <div class="ld-kpi-amount-value">${money(pipelineValue)}</div>
+                    </div>
+                </div>
+                ${missingOpportunityAmounts
+                    ? `<span class="ld-status-note">${number(missingOpportunityAmounts)} opportunities without amount</span>`
+                    : ""}
+            </div>
 
-            [
-                ["Opportunities", pipeline.opportunities || 0],
+            ${[
                 ["Quotations", pipeline.quotations || 0],
                 ["Open Follow-ups", data.kpis?.followups_due || 0]
-
             ].map(([label, value]) => `
                 <div class="ld-kpi">
-
-                    <div class="ld-kpi-label">
-                        ${esc(label)}
-                    </div>
-
-                    <div class="ld-kpi-value">
-                        ${number(value)}
-                    </div>
-
+                    <div class="ld-kpi-label">${esc(label)}</div>
+                    <div class="ld-kpi-value">${number(value)}</div>
                 </div>
-            `).join("")
+            `).join("")}
+        `);
 
+
+        renderStatus(
+            "opportunity", pipeline.opportunity_status,
+            pipeline.by_currency?.USD
         );
 
-
-        // PIE CHART CONFIGURATION
-
-        const pieOption = rows => ({
-
-            tooltip: {
-                trigger: "item"
-            },
-
-            legend: {
-                orient: "vertical",
-                right: 10,
-                top: "middle",
-
-                textStyle: {
-                    color: "#536277",
-                    fontSize: 11
-                },
-
-                itemGap: 12
-            },
-
-            series: [
-                {
-                    type: "pie",
-                    radius: ["48%", "72%"],
-                    center: ["35%", "50%"],
-
-                    itemStyle: {
-                        borderColor: "#fff",
-                        borderWidth: 3,
-                        borderRadius: 6
-                    },
-
-                    label: {
-                        show: false
-                    },
-
-                    data: (rows || []).map(row => ({
-                        name: row.name,
-                        value: row.value
-                    }))
-                }
-            ]
-
-        });
-
-
-        // OPPORTUNITY STATUS
-
-        chart(
-            "ld-opportunity-chart",
-            pieOption(pipeline.opportunity_status)
-        );
-
-
-        // QUOTATION STATUS
-
-        chart(
-            "ld-quotation-chart",
-            pieOption(pipeline.quotation_status)
+        renderStatus(
+            "quotation", pipeline.quotation_status,
+            pipeline.quotation_total_usd
         );
 
 
         // RECENT QUOTATIONS
 
-        $("#ld-quotation-table").html(
+        root.find("#ld-quotation-table").html(
 
             table(
                 [
                     "Quotation",
                     "Customer",
-                    "Amount",
+                    "Amount (USD)",
                     "Created",
                     "Status"
                 ],
@@ -668,7 +814,7 @@ function init_lead_dashboard(wrapper, page) {
                     esc(row.party_name || "—"),
 
                     row.grand_total != null
-                        ? money(row.grand_total, row.currency)
+                        ? money(row.grand_total)
                         : "—",
 
                     esc(row.creation || "—"),
@@ -683,46 +829,39 @@ function init_lead_dashboard(wrapper, page) {
         );
 
 
-        // PIPELINE BY CURRENCY
-
-        $("#ld-currency-table").html(
-
-            table(
-                [
-                    "Currency",
-                    "Opportunity Pipeline"
-                ],
-
-                Object.entries(
-                    pipeline.by_currency || {}
-                ).map(([currency, amount]) => [
-
-                    esc(currency),
-                    money(amount, currency)
-
-                ])
-            )
-
-        );
 
     }
 
-
-    // --------------------------------------------------
     // MAIN RENDER
-    // --------------------------------------------------
+
 
     function render(data) {
+        if (data.employee_scope_version !== 1) {
+            throw new Error("Deploy the updated all-employee backend before loading this dashboard.");
+        }
+
+
+        if (data.reporting_currency !== "USD") {
+            throw new Error("The dashboard requires the USD-converting backend.");
+        }
+
+        if (data.pipeline?.status_amounts_currency !== "USD") {
+            throw new Error("Deploy the updated backend with USD status values.");
+        }
 
         state.data = data;
+        const scope = data.employee === "all"
+            ? `all ${number(data.employee_count)} eligible employees`
+            : (data.employee_name || "the selected employee");
+        root.find("#ld-subtitle").text(`Opportunities and quotations for ${scope}.`);
 
-        $("#ld-range").text(
+        root.find("#ld-range").text(
             `${data.from_date} – ${data.to_date}`
         );
 
         renderPipeline(data);
 
-        $("#ld-error").addClass("hidden").text("");
+        root.find("#ld-error").addClass("hidden").text("");
 
         setTimeout(() => {
 
@@ -738,14 +877,15 @@ function init_lead_dashboard(wrapper, page) {
 
     }
 
-
-    // --------------------------------------------------
     // LOAD SALES PIPELINE DATA
-    // --------------------------------------------------
+
 
     function load() {
 
-        $("#ld-error")
+        if (!state.employee) return Promise.resolve();
+        const requestId = ++state.requestId;
+
+        root.find("#ld-error")
             .addClass("hidden")
             .text("");
 
@@ -764,6 +904,7 @@ function init_lead_dashboard(wrapper, page) {
             freeze_message: __("Loading dashboard...")
 
         }).then(response => {
+            if (requestId !== state.requestId) return;
 
             if (response.message) {
 
@@ -771,18 +912,21 @@ function init_lead_dashboard(wrapper, page) {
 
             } else {
 
-                $("#ld-error")
+                root.find("#ld-error")
                     .removeClass("hidden")
                     .text("The dashboard API returned no data.");
 
             }
 
         }).catch(error => {
+            if (requestId !== state.requestId) return;
 
-            $("#ld-error")
+            root.find("#ld-error")
                 .removeClass("hidden")
                 .text(
-                    "Unable to load dashboard data. Check the server error log."
+                    error instanceof Error
+                        ? error.message
+                        : error instanceof Error ? error.message : "Unable to load dashboard data. Check the server error log."
                 );
 
             console.error(
@@ -794,10 +938,8 @@ function init_lead_dashboard(wrapper, page) {
 
     }
 
-
-    // --------------------------------------------------
     // LOAD EMPLOYEES
-    // --------------------------------------------------
+
 
     function loadEmployees() {
 
@@ -806,52 +948,34 @@ function init_lead_dashboard(wrapper, page) {
             method: "teceze.teceze.page.lead_dashboard.lead_dashboard.get_lead_dashboard_employees"
 
         }).then(response => {
+            const canViewAll = frappe.session.user === "Administrator"
+                || frappe.user.has_role("System Manager");
 
-            let employees = response.message || [];
+            // The server already filters by eligible roles, active Employee and enabled User.
+            const employees = (response.message || []).filter(employee =>
+                employee.name && employee.user_id
+                && (canViewAll || employee.user_id === frappe.session.user)
+            );
 
-            const isPrivileged = [
-                "System Manager",
-                "Administrator",
-                "Sales Manager"
-            ].some(role => frappe.user.has_role(role));
-
-
-            if (!isPrivileged) {
-
-                employees = employees.filter(
-                    employee => employee.user_id === frappe.session.user
-                );
-
-                $("#ld-employee-filter").hide();
-
+            const selector = root.find("#ld-employee-filter");
+            if (!canViewAll && !employees.length) {
+                selector.html('<option value="">No eligible employee</option>');
+                throw new Error("Your user needs an active Employee and a Sales or Presales role.");
             }
 
+            const options = canViewAll
+                ? ['<option value="all">All Employees</option>'] : [];
 
-            const options = [
+            options.push(...employees.map(employee => `
+                <option value="${esc(employee.name)}">
+                    ${esc(employee.employee_name || employee.name)}
+                    ${employee.department ? ` — ${esc(employee.department)}` : ""}
+                </option>
+            `));
 
-                '<option value="all">All Employees</option>'
-
-            ].concat(
-
-                employees.map(employee => `
-                    <option value="${esc(employee.name)}">
-                        ${esc(employee.employee_name)}
-                        ${employee.department
-                            ? ` — ${esc(employee.department)}`
-                            : ""}
-                    </option>
-                `)
-
-            );
-
-
-            $("#ld-employee-filter").html(
-                options.join("")
-            );
-
-            $("#ld-employee-filter").val("all");
-
-            state.employee = "all";
+            state.employee = canViewAll ? "all" : employees[0].name;
+            selector.html(options.join("")).val(state.employee).prop("disabled", false);
+            if (!canViewAll) selector.hide();
 
         }).catch(error => {
 
@@ -860,9 +984,9 @@ function init_lead_dashboard(wrapper, page) {
                 error
             );
 
-            $("#ld-error")
+            root.find("#ld-error")
                 .removeClass("hidden")
-                .text("Unable to load employees for the selector.");
+                .text(error.message || "Unable to load employees for the selector.");
 
             throw error;
 
@@ -870,15 +994,15 @@ function init_lead_dashboard(wrapper, page) {
 
     }
 
-
-    // --------------------------------------------------
     // FILTER EVENTS
-    // --------------------------------------------------
+
 
     root.on("change", "#ld-employee-filter", function () {
 
-        state.employee = $(this).val() || "all";
+        const employee = $(this).val();
+        if (!employee) return;
 
+        state.employee = employee;
         load();
 
     });
@@ -888,7 +1012,7 @@ function init_lead_dashboard(wrapper, page) {
 
         state.period = $(this).data("period");
 
-        $(".ld-periods button").removeClass("active");
+        root.find(".ld-periods button").removeClass("active");
 
         $(this).addClass("active");
 
@@ -896,10 +1020,8 @@ function init_lead_dashboard(wrapper, page) {
 
     });
 
-
-    // --------------------------------------------------
     // INITIALIZE
-    // --------------------------------------------------
+
 
     loadEmployees()
         .then(load)

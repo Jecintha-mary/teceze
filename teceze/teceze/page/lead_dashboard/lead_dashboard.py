@@ -1,9 +1,17 @@
 import calendar
+import re
 from collections import defaultdict
 from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 import frappe
 from frappe.utils import add_days, getdate, nowdate
+
+from teceze.teceze.overrides.opportunity import get_currency_exchange_rate
+
+REPORTING_CURRENCY = "USD"
+EMPLOYEE_ROLES = ("Sales User", "Sales Manager", "Presales User", "Presales Manager")
+LEAD_BATCH_SIZE = 1000
 
 
 ACTIVITY_TYPES = (
@@ -17,9 +25,7 @@ ACTIVITY_TYPES = (
 )
 
 
-# ---------------------------------------------------------
 # DATE RANGE
-# ---------------------------------------------------------
 
 def _date_window(period):
     today = getdate(nowdate())
@@ -37,129 +43,205 @@ def _date_window(period):
     frappe.throw("Invalid period")
 
 
+def _decimal(value):
+    try:
+        amount = Decimal(str(value))
+        if amount.is_finite():
+            return amount
+    except (InvalidOperation, TypeError, ValueError):
+        pass
+    frappe.throw("Invalid monetary amount in the sales pipeline.")
+
+
+def _to_usd(amount, currency, rates):
+    """Convert source currency to USD; reuse each rate throughout the request."""
+    if amount is None or amount == "":
+        return None
+
+    amount = _decimal(amount)
+    if not amount:
+        return Decimal(0)
+
+    currency = (currency or "").strip().upper()
+    if not re.fullmatch(r"[A-Z]{3}", currency):
+        frappe.throw("A monetary record is missing a valid currency.")
+
+    if currency not in rates:
+        if currency == REPORTING_CURRENCY:
+            rates[currency] = Decimal(1)
+        else:
+            rate = _decimal(get_currency_exchange_rate(currency, REPORTING_CURRENCY))
+            if rate <= 0:
+                frappe.throw(f"Exchange rate unavailable for {currency} to USD.")
+            rates[currency] = rate
+
+    return amount * rates[currency]
+
+
+def _money(value):
+    if value is None:
+        return None
+    return float(_decimal(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def _status_breakdown(records, amount_field, rates):
+    """Summarise counts and USD values from all records in the chosen scope."""
+    groups = {}
+    converted = {}
+    total = Decimal(0)
+
+    for row in records:
+        status = row.get("status") or "Unspecified"
+        group = groups.setdefault(status, {
+            "count": 0, "amount": Decimal(0), "missing": 0,
+        })
+        group["count"] += 1
+
+        amount = _to_usd(row.get(amount_field), row.get("currency"), rates)
+        converted[row.name] = amount
+        if amount is None:
+            group["missing"] += 1
+        else:
+            group["amount"] += amount
+            total += amount
+
+    breakdown = [
+        {
+            "name": status,
+            "value": group["count"],
+            "amount_usd": _money(group["amount"])
+                if group["missing"] < group["count"] else None,
+            "missing_amounts": group["missing"],
+        }
+        for status, group in sorted(
+            groups.items(), key=lambda item: (-item[1]["count"], item[0])
+        )
+    ]
+
+    return breakdown, total, converted
+
+
 def _has_field(doctype, fieldname):
     return frappe.get_meta(doctype).has_field(fieldname)
 
 
-# ---------------------------------------------------------
 # EMPLOYEE LIST
-# ---------------------------------------------------------
 
-def _get_employees():
-    fields = ["name", "employee_name", "user_id"]
+def _can_view_employee_performance():
+    user = frappe.session.user
+    return user == "Administrator" or "System Manager" in frappe.get_roles(user)
 
-    if _has_field("Employee", "department"):
-        fields.append("department")
 
-    filters = {}
-    if _has_field("Employee", "status"):
-        filters["status"] = "Active"
+def _get_employees(user=None):
+    """Only active employees linked to enabled users with ANY eligible role."""
+    role_filters = {
+        "parenttype": "User",
+        "parentfield": "roles",
+        "role": ["in", list(EMPLOYEE_ROLES)],
+    }
+    if user:
+        role_filters["parent"] = user
+
+    user_ids = sorted(set(frappe.get_all(
+        "Has Role", filters=role_filters, pluck="parent", limit_page_length=0
+    )))
+    if not user_ids:
+        return []
+
+    user_ids = frappe.get_all(
+        "User", filters={"name": ["in", user_ids], "enabled": 1},
+        pluck="name", limit_page_length=0
+    )
+    if not user_ids:
+        return []
 
     return frappe.get_all(
         "Employee",
-        filters=filters,
-        fields=fields,
-        order_by="employee_name asc",
+        filters={"status": "Active", "user_id": ["in", user_ids]},
+        fields=["name", "employee_name", "user_id", "department"],
+        order_by="employee_name asc, name asc",
         limit_page_length=0,
     )
 
 
-def _get_selected_employee(employee):
-    if not employee or employee == "all":
-        return None
+def _resolve_employee_scope(employee):
+    can_view_all = _can_view_employee_performance()
+    employees = _get_employees(None if can_view_all else frappe.session.user)
 
-    rows = frappe.get_all(
-        "Employee",
-        filters={
-            "name": employee,
-            "status": "Active",
-        },
-        fields=["name", "employee_name", "user_id", "department"],
-        limit_page_length=1,
-    )
+    if can_view_all and (not employee or employee == "all"):
+        return employees, None, can_view_all
 
-    if not rows:
-        frappe.throw("Selected employee does not exist or is inactive.")
+    if not can_view_all and employee == "all":
+        frappe.throw("Only System Managers can select All Employees.", frappe.PermissionError)
 
-    selected = rows[0]
-
-    if not selected.get("user_id"):
+    if not employees:
         frappe.throw(
-            "This Employee has no User ID. Please set Employee.user_id "
-            "before loading this employee's Leads and Opportunities."
+            "No eligible active Employee linked to an enabled Sales or Presales user.",
+            frappe.PermissionError
         )
 
-    return selected
+    if not employee:
+        selected = employees[0]
+    else:
+        selected = next((row for row in employees if row.name == employee), None)
+        if not selected:
+            frappe.throw(
+                "You are not permitted to view this Employee, or the Employee is not eligible.",
+                frappe.PermissionError
+            )
+
+    return [selected], selected, can_view_all
 
 
-# ---------------------------------------------------------
-# LEADS
-# ---------------------------------------------------------
-def _get_leads(user_id=None):
-
-    # Never return all Leads when user_id is empty.
-    if not user_id:
+def _get_leads(user_ids):
+    if not user_ids:
         return []
 
+    # Preserve existing Lead attribution by document creator (owner).
     return frappe.get_all(
         "Lead",
-        filters={
-            "owner": user_id
-        },
-        fields=[
-            "name",
-            "lead_owner",
-            "creation",
-            "status"
-        ],
+        filters={"owner": ["in", user_ids]},
+        fields=["name", "owner", "lead_owner", "creation", "status"],
         order_by="creation desc",
-        limit_page_length=0
-    )
-
-# ---------------------------------------------------------
-# LEAD ACTIVITIES
-# ---------------------------------------------------------
-
-def _get_lead_activities(lead_names):
-    if not lead_names:
-        return []
-
-    return frappe.get_all(
-        "Lead Activity",
-        filters={
-            "parent": ["in", lead_names],
-            "parenttype": "Lead",
-            "parentfield": "custom_activity_table",
-        },
-        fields=[
-            "name",
-            "parent",
-            "activity_type",
-            "activity_date",
-            "follow_up_date",
-            "is_followup",
-            "is_follow_completed",
-        ],
-        order_by="activity_date asc",
         limit_page_length=0,
     )
 
 
-# ---------------------------------------------------------
+# LEAD ACTIVITIES
+
+def _get_lead_activities(lead_names):
+    activities = []
+    for offset in range(0, len(lead_names), LEAD_BATCH_SIZE):
+        activities.extend(frappe.get_all(
+            "Lead Activity",
+            filters={
+                "parent": ["in", lead_names[offset:offset + LEAD_BATCH_SIZE]],
+                "parenttype": "Lead",
+                "parentfield": "custom_activity_table",
+            },
+            fields=[
+                "name", "parent", "activity_type", "activity_date",
+                "follow_up_date", "is_followup", "is_follow_completed",
+            ],
+            order_by="activity_date asc",
+            limit_page_length=0,
+        ))
+    return activities
+
+
 # OPPORTUNITIES
-# ---------------------------------------------------------
 
-def _get_opportunities(user_id, start, end):
+def _get_opportunities(user_ids, start, end):
+    if not user_ids:
+        return []
+
+    owner_field = (
+        "opportunity_owner" if _has_field("Opportunity", "opportunity_owner") else "owner"
+    )
     filters = {
-        "creation": ["between", [str(start), str(end)]]
+        "creation": ["between", [str(start), str(end)]],
+        owner_field: ["in", user_ids],
     }
-
-    # Opportunity Owner is a User field in the CRM setup.
-    if user_id and _has_field("Opportunity", "opportunity_owner"):
-        filters["opportunity_owner"] = user_id
-    elif user_id:
-        # Fallback only if this site's Opportunity has no opportunity_owner.
-        filters["owner"] = user_id
 
     fields = ["name", "owner", "creation"]
     for field in (
@@ -181,24 +263,19 @@ def _get_opportunities(user_id, start, end):
     )
 
 
-# ---------------------------------------------------------
 # QUOTATIONS
-# ---------------------------------------------------------
 
-def _get_quotations(employee, start, end):
-    filters = {
-        "creation": ["between", [str(start), str(end)]]
-    }
+def _get_quotations(employee_ids, user_ids, start, end):
+    if not employee_ids or not user_ids:
+        return []
 
-    if employee:
-        # Prefer an Employee link when the quotation has one.
-        if _has_field("Quotation", "custom_sales_person"):
-            filters["custom_sales_person"] = employee.name
-        elif _has_field("Quotation", "sales_person"):
-            filters["sales_person"] = employee.name
-        else:
-            # Standard document owner is the User who created the quotation.
-            filters["owner"] = employee.user_id
+    filters = {"creation": ["between", [str(start), str(end)]]}
+    if _has_field("Quotation", "custom_sales_person"):
+        filters["custom_sales_person"] = ["in", employee_ids]
+    elif _has_field("Quotation", "sales_person"):
+        filters["sales_person"] = ["in", employee_ids]
+    else:
+        filters["owner"] = ["in", user_ids]
 
     fields = ["name", "owner", "creation"]
     for field in (
@@ -222,9 +299,7 @@ def _get_quotations(employee, start, end):
     )
 
 
-# ---------------------------------------------------------
 # SALES TARGET ASSIGNMENT
-# ---------------------------------------------------------
 
 def _normalise_target_type(value):
     value = (value or "").strip().lower()
@@ -291,19 +366,15 @@ def _target_daily_value(target_value, period_type, day):
     return 0
 
 
-def _get_targets(employee_id, start, end):
-    """
-    Sales Target Assignment.sales_person is a Link to Employee.
-    Selected employee: filter by the Employee document name.
-    All Employees: fetch assignments for all active employees.
-    """
+def _get_targets(employee_ids, start, end, rates):
+    if not employee_ids:
+        return {}
+
     filters = {
         "start_date": ["<=", end],
         "to_date": [">=", start],
+        "sales_person": ["in", employee_ids],
     }
-
-    if employee_id:
-        filters["sales_person"] = employee_id
 
     assignments = frappe.get_all(
         "Sales Target Assignment",
@@ -334,6 +405,7 @@ def _get_targets(employee_id, start, end):
             "target_type",
             "period_type",
             "target_value",
+            "currency",
         ],
         limit_page_length=0,
     )
@@ -352,12 +424,17 @@ def _get_targets(employee_id, start, end):
             continue
 
         target_type = _normalise_target_type(detail.target_type)
-
+        target_value = detail.target_value
+        if target_type == "Sales Amount":
+            # Use the row currency. Blank currency defaults to USD as configured.
+            target_value = _to_usd(
+                target_value, detail.get("currency") or REPORTING_CURRENCY, rates
+            )
         day = active_start
         while day <= active_end:
             targets[(assignment.sales_person, target_type)] += (
                 _target_daily_value(
-                    detail.target_value,
+                    target_value,
                     detail.period_type,
                     day,
                 )
@@ -367,12 +444,11 @@ def _get_targets(employee_id, start, end):
     return dict(targets)
 
 
-# ---------------------------------------------------------
 # EMPLOYEE DROPDOWN API
-# ---------------------------------------------------------
 
 @frappe.whitelist()
 def get_lead_dashboard_employees():
+    user = None if _can_view_employee_performance() else frappe.session.user
     return [
         {
             "name": row.name,
@@ -380,75 +456,26 @@ def get_lead_dashboard_employees():
             "department": row.get("department"),
             "user_id": row.get("user_id"),
         }
-        for row in _get_employees()
+        for row in _get_employees(user)
     ]
 
 
-
-def _can_view_employee_performance():
-    """
-    Only Administrator and users with the System Manager role may see
-    the all-employee Employee Performance table.
-    Other dashboard data and employee selection remain unchanged.
-    """
-    user = frappe.session.user
-    return (
-        user == "Administrator"
-        or "System Manager" in frappe.get_roles(user)
-    )
-
-
-def _is_dashboard_admin():
-    user = frappe.session.user
-    roles = frappe.get_roles(user)
-
-    return (
-        user == "Administrator"
-        or "System Manager" in roles
-        or "Sales Manager" in roles
-         or "Presales Manager" in roles 
-        
-    )
-
-def _get_logged_in_employee():
-    user = frappe.session.user
-
-    employees = frappe.get_all(
-        "Employee",
-        filters={
-            "user_id": user,
-            "status": "Active"
-        },
-        fields=["name", "employee_name", "user_id", "department"],
-        limit_page_length=1
-    )
-
-    if not employees:
-        frappe.throw(
-            "Your user account is not linked to an active Employee. "
-            "Please contact your Administrator."
-        )
-
-    return employees[0]
 @frappe.whitelist()
-def get_lead_dashboard_data(period="daily", employee="all"):
+def get_lead_dashboard_data(period="daily", employee=None):
     if period not in ("daily", "weekly", "monthly", "quarterly"):
         frappe.throw("Invalid period")
 
     start, end = _date_window(period)
-    # Employee selection based on logged-in user's permission
-    if _is_dashboard_admin() and employee and employee != "all":
-        # Admin / System Manager / Sales Manager can select an employee
-        selected_employee = _get_selected_employee(employee)
-    else:
-        # Normal employees can ONLY see their own data
-        selected_employee = _get_logged_in_employee()
+    rates = {REPORTING_CURRENCY: Decimal(1)}
 
-    selected_user = selected_employee.user_id
-    selected_employee_id = selected_employee.name
+    employees, selected_employee, can_view_employee_performance = (
+        _resolve_employee_scope(employee)
+    )
+    employee_ids = [row.name for row in employees]
+    user_ids = sorted({row.user_id for row in employees})
+    selected_employee_id = selected_employee.name if selected_employee else None
 
-    # 1. Leads: selected employee's User ID -> Lead.lead_owner.
-    leads = _get_leads(user_id=selected_user)
+    leads = _get_leads(user_ids)
 
     lead_names = [row.name for row in leads]
 
@@ -491,10 +518,17 @@ def get_lead_dashboard_data(period="daily", employee="all"):
 
     # 4. Targets: Sales Target Assignment.sales_person -> Employee.name.
     target_map = _get_targets(
-        employee_id=selected_employee_id,
+        employee_ids=employee_ids,
         start=start,
         end=end,
+        rates=rates,
     )
+
+    combined_targets = defaultdict(float)
+    employee_targets = defaultdict(dict)
+    for (employee_id, target_type), value in target_map.items():
+        combined_targets[target_type] += value
+        employee_targets[employee_id][target_type] = value
 
     activity_summary = []
 
@@ -504,11 +538,7 @@ def get_lead_dashboard_data(period="daily", employee="all"):
         else:
             actual = activity_counts.get(activity_type, 0)
 
-        # Always get target for the selected employee only
-        target = target_map.get(
-            (selected_employee_id, activity_type),
-            0
-        )
+        target = combined_targets.get(activity_type, 0)
 
         activity_summary.append({
             "activity_type": activity_type,
@@ -522,37 +552,25 @@ def get_lead_dashboard_data(period="daily", employee="all"):
 
     # 5. Opportunities: selected employee's User ID -> opportunity_owner.
     opportunities = _get_opportunities(
-        user_id=selected_user,
+        user_ids=user_ids,
         start=start,
         end=end,
     )
 
     # 6. Quotations for the selected employee.
     quotations = _get_quotations(
-        employee=selected_employee,
+        employee_ids=employee_ids,
+        user_ids=user_ids,
         start=start,
         end=end,
     )
 
-    opportunity_status = defaultdict(int)
-    pipeline_by_currency = defaultdict(float)
-
-    for opportunity in opportunities:
-        opportunity_status[
-            opportunity.get("status") or "Unspecified"
-        ] += 1
-
-        currency = opportunity.get("currency") or "INR"
-        pipeline_by_currency[currency] += float(
-            opportunity.get("opportunity_amount") or 0
-        )
-
-    quotation_status = defaultdict(int)
-
-    for quotation in quotations:
-        quotation_status[
-            quotation.get("status") or "Unspecified"
-        ] += 1
+    opportunity_status, pipeline_total, _ = _status_breakdown(
+        opportunities, "opportunity_amount", rates
+    )
+    quotation_status, quotation_total, quotation_amounts = _status_breakdown(
+        quotations, "grand_total", rates
+    )
 
     # 7. Trend.
     trend_categories = []
@@ -583,30 +601,19 @@ def get_lead_dashboard_data(period="daily", employee="all"):
             trend_values.append(daily_counts.get(key, 0))
             cursor += timedelta(days=1)
 
-    # 8. Employee performance table: System Manager only.
-    can_view_employee_performance = _can_view_employee_performance()
     team_summary = []
 
     if can_view_employee_performance:
-        # 8. Employee performance table.
-        if selected_employee:
-            employees_for_summary = [selected_employee]
-        else:
-            employees_for_summary = _get_employees()
-
-        # Map Lead Owner User IDs back to Employee IDs for the All Employees table.
-        user_to_employee = {
-            str(row.user_id).strip().lower(): row
-            for row in employees_for_summary
-            if row.get("user_id")
-        }
+        # Count user-owned records only once if a User has multiple Employee links.
+        user_to_employee = {}
+        for row in employees:
+            user_to_employee.setdefault(str(row.user_id).strip().lower(), row)
 
         employee_activity_counts = defaultdict(lambda: defaultdict(int))
 
-        # We already have Leads/activities in All Employees mode. Attribute
-        # each parent Lead's activities using Lead.lead_owner.
+        # Match the same Lead.owner attribution used in the headline totals.
         lead_user_by_name = {
-            row.name: str(row.lead_owner or "").strip().lower()
+            row.name: str(row.owner or "").strip().lower()
             for row in leads
         }
 
@@ -626,7 +633,7 @@ def get_lead_dashboard_data(period="daily", employee="all"):
 
         # Add Lead Generation actuals to each employee's team summary.
         for lead in leads:
-            owner_user = str(lead.lead_owner or "").strip().lower()
+            owner_user = str(lead.owner or "").strip().lower()
             employee_row = user_to_employee.get(owner_user)
 
             if (
@@ -638,22 +645,10 @@ def get_lead_dashboard_data(period="daily", employee="all"):
 
         team_summary = []
 
-        for employee_row in employees_for_summary:
+        for employee_row in employees:
             counts = employee_activity_counts.get(employee_row.name, {})
             actual = sum(counts.values())
-
-            if selected_employee_id:
-                employee_target = {
-                    target_type: value
-                    for (target_employee, target_type), value in target_map.items()
-                    if target_employee == selected_employee_id
-                }
-            else:
-                employee_target = {
-                    target_type: value
-                    for (target_employee, target_type), value in target_map.items()
-                    if target_employee == employee_row.name
-                }
+            employee_target = employee_targets.get(employee_row.name, {})
 
             target_total = sum(
                 value
@@ -677,14 +672,13 @@ def get_lead_dashboard_data(period="daily", employee="all"):
                 },
             })
 
-    sales_amount_target = target_map.get(
-        (selected_employee_id, "Sales Amount"),
-        0
-    )
-    
+    sales_amount_target = combined_targets.get("Sales Amount", 0)
 
     return {
         "period": period,
+        "reporting_currency": REPORTING_CURRENCY,
+        "employee_scope_version": 1,
+        "employee_count": len(employees),
         "employee": selected_employee_id or "all",
         "employee_name": (
             selected_employee.employee_name
@@ -720,17 +714,12 @@ def get_lead_dashboard_data(period="daily", employee="all"):
             "opportunities": len(opportunities),
             "quotations": len(quotations),
 
-            "opportunity_status": [
-                {"name": key, "value": value}
-                for key, value in opportunity_status.items()
-            ],
+            "opportunity_status": opportunity_status,
+            "quotation_status": quotation_status,
+            "status_amounts_currency": REPORTING_CURRENCY,
 
-            "quotation_status": [
-                {"name": key, "value": value}
-                for key, value in quotation_status.items()
-            ],
-
-            "by_currency": dict(pipeline_by_currency),
+            "by_currency": {REPORTING_CURRENCY: _money(pipeline_total)},
+            "quotation_total_usd": _money(quotation_total),
 
             "recent_quotations": [
                 {
@@ -740,8 +729,8 @@ def get_lead_dashboard_data(period="daily", employee="all"):
                         row.get("party_name")
                         or row.get("customer_name")
                     ),
-                    "grand_total": row.get("grand_total"),
-                    "currency": row.get("currency"),
+                    "grand_total": _money(quotation_amounts[row.name]),
+                    "currency": REPORTING_CURRENCY,
                     "creation": (
                         str(row.creation)
                         if row.get("creation") else None
@@ -752,6 +741,7 @@ def get_lead_dashboard_data(period="daily", employee="all"):
         },
 
         "targets": {
-            "sales_amount": round(sales_amount_target, 2),
+            "sales_amount": _money(sales_amount_target),
+            "currency": REPORTING_CURRENCY,
         },
     }

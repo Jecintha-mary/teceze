@@ -820,3 +820,117 @@ def set_currency_conversion_rate(self):
 
     self.conversion_rate = rate
     self.custom_exchange_rates = rate
+
+
+
+    from frappe.model.mapper import get_mapped_doc
+from erpnext.setup.utils import (
+    get_exchange_rate as get_erpnext_exchange_rate
+)
+
+
+def get_quotation_exchange_rate(quotation):
+
+    currency = quotation.currency
+
+    company_currency = frappe.get_cached_value(
+        "Company",
+        quotation.company,
+        "default_currency"
+    )
+
+    if not currency or not company_currency:
+        frappe.throw(_("Currency or Company Currency is missing."))
+
+    if currency == company_currency:
+        return 1.0
+
+    transaction_date = getdate(
+        quotation.transaction_date or nowdate()
+    )
+
+    rate = get_erpnext_exchange_rate(
+        currency,
+        company_currency,
+        transaction_date,
+        args="for_selling"
+    )
+
+    if not is_valid_exchange_rate(rate):
+
+        # Our existing Frankfurter helper provides current rates.
+        if transaction_date != getdate(nowdate()):
+            frappe.throw(_(
+                "Exchange rate unavailable for the quotation date. "
+                "Please configure a dated Currency Exchange record."
+            ))
+
+        rate = get_currency_exchange_rate(
+            currency,
+            company_currency
+        )
+
+    if not is_valid_exchange_rate(rate):
+        frappe.throw(_(
+            "Exchange rate unavailable for {0} to {1}."
+        ).format(currency, company_currency))
+
+    return float(rate)
+from frappe.model.mapper import get_mapped_doc
+
+@frappe.whitelist()
+def make_quotation_with_exchange_rate(
+    source_name,
+    target_doc=None
+):
+
+    def set_missing_values(source, target):
+
+        from erpnext.controllers.accounts_controller import (
+            get_default_taxes_and_charges
+        )
+
+        quotation = frappe.get_doc(target)
+
+        quotation.conversion_rate = (
+            get_quotation_exchange_rate(quotation)
+        )
+
+        taxes = get_default_taxes_and_charges(
+            "Sales Taxes and Charges Template",
+            company=quotation.company
+        )
+
+        if taxes.get("taxes"):
+            quotation.update(taxes)
+
+        quotation.run_method("set_missing_values")
+        quotation.run_method("calculate_taxes_and_totals")
+
+        if not source.get("items", []):
+            quotation.opportunity = source.name
+
+    return get_mapped_doc(
+        "Opportunity",
+        source_name,
+        {
+            "Opportunity": {
+                "doctype": "Quotation",
+                "field_map": {
+                    "opportunity_from": "quotation_to",
+                    "name": "enq_no"
+                }
+            },
+            "Opportunity Item": {
+                "doctype": "Quotation Item",
+                "field_map": {
+                    "parent": "prevdoc_docname",
+                    "parenttype": "prevdoc_doctype",
+                    "uom": "stock_uom"
+                },
+                "add_if_empty": True
+            }
+        },
+        target_doc,
+        set_missing_values
+    )

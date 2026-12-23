@@ -10,8 +10,7 @@ from frappe.utils import (
 from frappe.utils import getdate, today
 from frappe import _
 from teceze.api.employee_attendance import (employee_checkin as desktop_employee_checkin,)
-from teceze.api.employee_attendance import validate_employee_location 
-
+from teceze.api.employee_attendance import  (validate_employee_location,get_checkin_address,)
 from teceze.api.attendance_regularization import get_existing_checkins
 from datetime import timedelta
 from frappe.utils import getdate, cint
@@ -83,7 +82,42 @@ class CRUD:
         "in": "in",
         "between": "between",
     }
+    # ATTACH CHILD TABLES (Table / Table MultiSelect) TO LIST RECORDS
+    @classmethod
+    def attach_child_tables(cls, doctype, records, permission):
 
+        if not records:
+            return records
+
+        table_fields = frappe.get_meta(doctype).get_table_fields()
+        parent_names = [row.name for row in records]
+
+        for field in table_fields:
+
+            # don't expose restricted (permlevel > 0) tables
+            if not permission and field.permlevel:
+                continue
+
+            rows = frappe.get_all(
+                field.options,
+                filters={
+                    "parent": ["in", parent_names],
+                    "parenttype": doctype,
+                    "parentfield": field.fieldname,
+                },
+                fields=["*"],
+                order_by="parent asc, idx asc",
+            )
+
+            rows_by_parent = {}
+
+            for row in rows:
+                rows_by_parent.setdefault(row.parent, []).append(row)
+
+            for record in records:
+                record[field.fieldname] = rows_by_parent.get(record.name, [])
+
+        return records
     @classmethod
     def handle(cls, doctype, permission=False,authentication_required=True):
 
@@ -263,7 +297,7 @@ class CRUD:
             order_by=order_by,
             ignore_permissions=permission
         )
-
+        cls.attach_child_tables(doctype, records, permission)
         # GET TOTAL COUNT WITH USER PERMISSIONS
         #
         # IMPORTANT:
@@ -2108,12 +2142,12 @@ HOW THE STATUS IS DECIDED (one rule set, used by every function)
      (overnight shift: the end is the next day).
   4. Latest is IN and older than 24 h (AUTO_CHECKOUT_AFTER)
                                               -> NOT_CHECKED_IN, timer 0,
-                                                 stale_session_detected = true.
+                                                 stale_session_detected = True.
      The session is closed with an automatic OUT (hourly job, or at the
      employee's next check-in, whichever comes first).
   5. Latest is IN, under 24 h, but its shift is already over
                                               -> still CHECKED_IN (timer runs),
-                                                 stale_session_detected = true
+                                                 stale_session_detected = True
                                                  (the app warns "not checked out").
   6. Latest is OUT and its shift is over      -> NOT_CHECKED_IN, timer 0 (new shift).
   7. Otherwise pair the shift's events IN -> OUT:
@@ -2123,8 +2157,8 @@ HOW THE STATUS IS DECIDED (one rule set, used by every function)
      Open IN left -> CHECKED_IN; else a session this shift -> CHECKED_OUT;
      else -> NOT_CHECKED_IN.
   8. is_resume = this shift already has closed sessions
-        true  -> the app continues the timer from total_worked_seconds
-        false -> the app starts from 0 (current_session_seconds)
+        True  -> the app continues the timer from total_worked_seconds
+        False -> the app starts from 0 (current_session_seconds)
  
 Setup (once):
   - hooks.py:
@@ -2149,8 +2183,8 @@ AUTO_CHECKOUT_AFTER = 24 * 3600
 #                 than 24 h - safer for payroll
 AUTO_CHECKOUT_AT = "after_24h"
  
-# True : the timer continues across a shift's sessions (is_resume can be true)
-# False: every session starts from 0 (is_resume is always false)
+# True : the timer continues across a shift's sessions (is_resume can be True)
+# False: every session starts from 0 (is_resume is always False)
 COUNT_PREVIOUS_SESSIONS = True
  
 # device_id on automatic check-outs, so HR / payroll can tell them apart.
@@ -2204,7 +2238,7 @@ def _rows(employee, start, end):
     )
  
  
-def _insert(emp, log_type, time, latitude=None, longitude=None, device_id=None,source_checkin=None):
+def _insert(emp, log_type, time, latitude=None, longitude=None, device_id=None,source_checkin=None,checkin_address=None,):
     doc = frappe.new_doc("Employee Checkin")
     doc.employee = emp.name
     doc.log_type = log_type
@@ -2224,6 +2258,8 @@ def _insert(emp, log_type, time, latitude=None, longitude=None, device_id=None,s
         # Normal mobile check-in / checkout
         doc.custom_desk = 0
         doc.custom_mobile = 1
+    if checkin_address and meta.has_field("custom_checkin_address"):
+        doc.custom_checkin_address = checkin_address
     doc.insert(ignore_permissions=True)
     return doc
  
@@ -2493,7 +2529,7 @@ def mark_checkin(log_type, latitude=None, longitude=None):
         )
 
     distance = location_validation["distance"]
-
+    checkin_address = get_checkin_address(latitude,longitude)
     now = now_datetime()
     auto_checkout = None
 
@@ -2522,7 +2558,8 @@ def mark_checkin(log_type, latitude=None, longitude=None):
         log_type,
         now,
         latitude,
-        longitude
+        longitude,
+        checkin_address=checkin_address
     )
 
     # Save distance
@@ -2550,7 +2587,8 @@ def mark_checkin(log_type, latitude=None, longitude=None):
             "time": str(now),
             "auto_checkout_name": auto_checkout,
             "distance": distance,
-            "work_location": location_validation["location"]
+            "work_location": location_validation["location"],
+            "checkin_address": checkin_address
         },
         "status": build_status(emp)["data"]
     }
@@ -2559,8 +2597,6 @@ def mark_checkin(log_type, latitude=None, longitude=None):
 def team_members():
 
     current_employee = get_logged_in_employee()
-
-
     # GET REPORTING MANAGER
     reports_to = frappe.db.get_value(
         "Employee",
@@ -2940,6 +2976,13 @@ def agree_details():
         "Teceze Settings",
         "is_show_policy"
     )
+    role=frappe.session.user_roles.intersection(["Engineer"])
+    if role:
+        return {
+            "success": True,
+            "message": "Policy details fetched successfully",
+            "data": []
+        }
 
     if not value:
         return {
@@ -4007,3 +4050,207 @@ def get_weather():
             "longitude": locaiton_details.longitude
         }
     }   
+@frappe.whitelist(allow_guest=False)
+def get_permitted_screens():
+    return {
+  "message": {
+    "version": "2.0",
+    "rules": {
+      "baseRole": "Employee",
+      "combine": "Every signed-in user gets the baseRole permissions, plus the permissions of each of their other roles (no duplicates).",
+      "restrict": "If the user has a role with restrictive = True, they get only that role's permissions.",
+      "unknownRoles": "Roles not listed under `roles` add nothing.",
+      "detailKeys": "A detail key (e.g. quick_actions.payslips) follows its broader key until it is listed in `keys`; once listed, only roles that include it show it.",
+      "noFallback": "The app has no built-in permission list: on sign-in it waits for this response and offers Retry if it fails.",
+      "keysAreFixed": "Never rename a key. Add a new one and remove the old one later.",
+      "apiCheck": "The cancel / approve / reject APIs must also check the key and return 'not permitted' without it."
+    },
+    "keys": {
+      "screen.home": "Home tab",
+      "tab.timesheets": "Tab bar: Timesheets tab",
+      "tab.attendance": "Tab bar: Attendance tab",
+      "tab.profile": "Tab bar: Profile tab",
+      "screen.attendance": "Attendance tab",
+      "screen.attendance_log": "Attendance Log screen",
+      "screen.leave": "Leave screen",
+      "screen.timesheets": "Timesheets tab",
+      "screen.my_requests": "My Requests screen (own requests)",
+      "screen.approvals_manager": "Approvals (Manager) screen; also 'Approvals' in Search",
+      "screen.payslips": "Payslips screen",
+      "screen.policy": "Policy screen",
+      "screen.team": "Team screen and Team Member Detail",
+      "screen.notifications": "Notifications (bell in the header; bell currently hidden in the app)",
+      "screen.announcements": "Announcements (no entry point in the app yet)",
+      "screen.profile": "Profile tab",
+      "screen.settings": "Appearance, Language, Privacy & Security, Data Sharing",
+      "screen.help_legal": "Raise Issue, About, Terms",
+      "screen.search": "Search screen",
+      "home.check_in_out": "Home: Check-in / Check-out card",
+      "home.quick_actions": "Home: Quick Actions section (each tile also needs its quick_actions.* key)",
+      "quick_actions.timesheets": "Home › Quick Actions: Timesheets tile",
+      "quick_actions.policy": "Home › Quick Actions: Policies tile",
+      "quick_actions.payslips": "Home › Quick Actions: Payslips tile",
+      "quick_actions.apply_leave": "Home › Quick Actions: Apply Leave tile",
+      "home.leave_balance": "Home: Leave Balance card",
+      "home.pending_requests": "Home: Pending Requests (to approve)",
+      "home.pending_approvals": "Home: My Requests (own pending requests; shown only when there are any)",
+      "home.work_schedule": "Home: Work Schedule (shown only when there is one)",
+      "home.reporting_manager": "Home: Reporting Manager card",
+      "home.team": "Home: Team (shown only when there are members)",
+      "nav.quick_add": "Tab bar + button (its menu items also need their quick_add.* key)",
+      "quick_add.apply_leave": "Tab bar + menu: Apply Leave",
+      "quick_add.add_timesheet": "Tab bar + menu: Add Timesheet",
+      "quick_add.apply_request": "Tab bar + menu: Apply Request",
+      "timesheets.reportees": "Timesheets: Reportees tab",
+      "action.attendance.request": "Attendance: tap a day (Apply Leave / Apply Request) and Regularize",
+      "action.leave.apply": "Apply Leave screen",
+      "action.timesheets.add": "Add Timesheet screen",
+      "action.leave.cancel": "Cancel own leave request (Leave Detail)",
+      "action.attendance.cancel": "Cancel own attendance request",
+      "action.permission.cancel": "Cancel own permission request",
+      "action.request.approve": "Approve a request",
+      "action.request.reject": "Reject a request",
+      "header.search": "Header: Search button",
+      "header.weather": "Home header: Weather button",
+      "home.leave_balance.open": "Home › Leave Balance: tap opens the Leave screen",
+      "home.team.view_all": "Home › Team: 'Team ›' opens the Team screen",
+      "home.team.open_member": "Home › Team: tap a member opens their details",
+      "home.pending_requests.view_all": "Home › Pending Approvals: '›' opens the Approvals screen",
+      "home.pending_approvals.view_all": "Home › My Requests: '›' opens My Requests",
+      "attendance.open_log": "Attendance: Attendance Log button",
+      "leave.apply_button": "Leave screen: + (Apply for leave) button",
+      "timesheets.submit": "Timesheets: Submit saved timesheets button",
+      "payslips.open": "Payslips: tap a payslip to view it",
+      "payslips.share": "Payslips: Download / share button",
+      "team.call": "Team / Team Member: Call button",
+      "team.email": "Team Member: Mail button",
+      "team.message": "Team Member: Message (SMS) button",
+      "profile.info": "Profile menu: Profile info",
+      "profile.settings": "Profile menu: System settings",
+      "profile.raise_issue": "Profile menu: Raise an issue",
+      "profile.about": "Profile menu: About"
+    },
+    "roles": {
+      "Employee": {
+        "restrictive": False,
+        "permissions": [
+          "screen.home",
+          "screen.attendance",
+          "screen.attendance_log",
+          "screen.leave",
+          "screen.timesheets",
+          "screen.my_requests",
+          "screen.payslips",
+          "screen.policy",
+          "screen.team",
+          "screen.notifications",
+          "screen.announcements",
+          "screen.profile",
+          "screen.settings",
+          "screen.help_legal",
+          "screen.search",
+          "home.check_in_out",
+          "home.quick_actions",
+          "home.leave_balance",
+          "home.pending_approvals",
+          "home.work_schedule",
+          "home.reporting_manager",
+          "home.team",
+          "nav.quick_add",
+          "action.attendance.request",
+          "action.leave.apply",
+          "action.timesheets.add",
+          "action.leave.cancel",
+          "action.attendance.cancel",
+          "action.permission.cancel",
+          "header.search",
+          "header.weather",
+          "home.leave_balance.open",
+          "home.team.view_all",
+          "home.team.open_member",
+          "home.pending_approvals.view_all",
+          "attendance.open_log",
+          "leave.apply_button",
+          "timesheets.submit",
+          "payslips.open",
+          "payslips.share",
+          "team.call",
+          "team.email",
+          "team.message",
+          "profile.info",
+          "profile.settings",
+          "profile.raise_issue",
+          "profile.about",
+          "quick_actions.timesheets",
+          "quick_actions.policy",
+          "quick_actions.payslips",
+          "quick_actions.apply_leave",
+          "tab.timesheets",
+          "tab.attendance",
+          "tab.profile",
+          "quick_add.apply_leave",
+          "quick_add.add_timesheet",
+          "quick_add.apply_request"
+        ]
+      },
+      "Leave Approver": {
+        "restrictive": False,
+        "permissions": [
+          "screen.approvals_manager",
+          "home.pending_requests",
+          "action.request.approve",
+          "action.request.reject",
+          "home.pending_requests.view_all"
+        ]
+      },
+      "ErpLeave_approver": {
+        "restrictive": False,
+        "permissions": [
+          "screen.approvals_manager",
+          "home.pending_requests",
+          "action.request.approve",
+          "action.request.reject",
+          "home.pending_requests.view_all"
+        ]
+      },
+      "Report Manager": {
+        "restrictive": False,
+        "permissions": [
+          "timesheets.reportees"
+        ]
+      },
+      "Engineer": {
+        "restrictive": True,
+        "permissions": [
+          "screen.home",
+          "screen.attendance",
+          "screen.attendance_log",
+          "screen.notifications",
+          "screen.announcements",
+          "screen.profile",
+          "screen.settings",
+          "screen.help_legal",
+          "screen.search",
+          "home.check_in_out",
+          "home.work_schedule",
+          "home.reporting_manager",
+          "screen.payslips",
+          "home.quick_actions",
+          "header.search",
+          "header.weather",
+          "attendance.open_log",
+          "payslips.open",
+          "payslips.share",
+          "profile.info",
+          "profile.settings",
+          "profile.raise_issue",
+          "profile.about",
+          "quick_actions.payslips",
+          "tab.attendance",
+          "tab.profile"
+        ]
+      }
+    }
+  }
+}
+ 

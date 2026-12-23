@@ -38,7 +38,7 @@
 
             frm.wrapper.classList.add("lead-lightning");
 
-            // set_lead_header_indicator(frm);
+            set_lead_header_indicator(frm);
 
             render_score_cards(frm);
 
@@ -57,7 +57,7 @@
             return render_activity(frm);
         },
         custom_lead_stage(frm) {
-            // set_lead_header_indicator(frm);
+            set_lead_header_indicator(frm);
         },
 
         after_save(frm) {

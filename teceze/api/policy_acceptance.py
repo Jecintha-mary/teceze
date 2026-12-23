@@ -31,6 +31,7 @@ EMPLOYEE_FIELDS = [
 
 EXEMPT_USERS = {"Administrator", "Guest"}
 EXEMPT_ROLES = {"Administrator", "System Manager"}
+EMPLOYEE_ROLE = "Employee"
 
 ALLOWED_METHODS_WHEN_LOCKED = {
 	"login",
@@ -205,6 +206,9 @@ def _evaluate(user):
 	"""Return (status for the browser, employee row or None). Reads only."""
 	off = {"show_gate": False, "locked": False, "can_defer": False, "policies": []}
 	if _is_exempt(user):
+		return off, None
+	#users without the Employee role never see the gate.
+	if not _has_employee_role():
 		return off, None
 
 	settings = frappe.get_cached_doc(SETTINGS_DOCTYPE)
@@ -426,6 +430,11 @@ def _is_exempt(user):
 	if frappe.get_cached_value("User", user, "user_type") != "System User":
 		return True
 	return bool(EXEMPT_ROLES and EXEMPT_ROLES.intersection(frappe.get_roles(user)))
+
+def _has_employee_role():
+	"""Does the logged-in user have the Employee role."""
+	user = frappe.session.user
+	return EMPLOYEE_ROLE in frappe.get_roles(user)
 
 
 def _lock_cache_key(user):

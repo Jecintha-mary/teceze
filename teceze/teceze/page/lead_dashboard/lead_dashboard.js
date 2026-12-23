@@ -32,7 +32,8 @@ function init_lead_dashboard(wrapper, page) {
 
     const state = {
         period: "daily",
-        employee: "all",
+        employee: null,
+        requestId: 0,
         tab: "activity",
         data: null,
         charts: [],
@@ -70,9 +71,9 @@ function init_lead_dashboard(wrapper, page) {
                     <select
                         id="ld-employee-filter"
                         class="form-control"
-                        style="min-width:220px;">
+                        style="min-width:220px;" disabled>
 
-                        <option value="all">All Employees</option>
+                        <option value="">Loading employees...</option>
 
                     </select>
 
@@ -344,9 +345,9 @@ function init_lead_dashboard(wrapper, page) {
 
                     <div class="ld-panel-heading">
                         <div>
-                            <h3>Pipeline by Currency</h3>
+                            <h3>Pipeline Value (USD)</h3>
                             <p>
-                                Opportunity values are kept separate by currency
+                                Selected opportunity values converted to USD
                             </p>
                         </div>
                     </div>
@@ -381,25 +382,14 @@ function init_lead_dashboard(wrapper, page) {
         });
 
 
-    const money = (value, currency) => {
-
-        const amount = Number(value || 0);
-
-        try {
-
-            return new Intl.NumberFormat(undefined, {
-                style: "currency",
-                currency: currency || "INR",
-                maximumFractionDigits: 0
-            }).format(amount);
-
-        } catch (e) {
-
-            return `${currency || ""} ${number(amount)}`;
-
-        }
-
-    };
+    const usdFormatter = new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+    const money = value => value == null || !Number.isFinite(Number(value))
+        ? "—" : usdFormatter.format(Number(value));
 
 
     // --------------------------------------------------
@@ -423,7 +413,7 @@ function init_lead_dashboard(wrapper, page) {
 
     function chart(id, option) {
 
-        const element = document.getElementById(id);
+        const element = root.find(`[id="${id}"]`)[0];
 
         if (!element || !window.echarts) return;
 
@@ -533,7 +523,7 @@ function init_lead_dashboard(wrapper, page) {
 
         ];
 
-        $("#ld-kpis").html(
+        root.find("#ld-kpis").html(
 
             cards.map(([label, value, icon], index) => `
 
@@ -768,7 +758,7 @@ function init_lead_dashboard(wrapper, page) {
 
         // ACTIVITY SUMMARY
 
-        $("#ld-activity-table").html(
+        root.find("#ld-activity-table").html(
 
             table(
 
@@ -822,11 +812,11 @@ function init_lead_dashboard(wrapper, page) {
 
         if (!canView) {
 
-            $("#ld-team-performance-panel").hide();
+            root.find("#ld-team-performance-panel").hide();
 
-            $("#ld-team-table").empty();
+            root.find("#ld-team-table").empty();
 
-            $("#ld-team-pagination").empty();
+            root.find("#ld-team-pagination").empty();
 
             state.teamRows = [];
 
@@ -835,7 +825,7 @@ function init_lead_dashboard(wrapper, page) {
         }
 
 
-        $("#ld-team-performance-panel").show();
+        root.find("#ld-team-performance-panel").show();
 
         state.teamRows = data.team_performance || [];
 
@@ -843,9 +833,9 @@ function init_lead_dashboard(wrapper, page) {
 
         state.teamPage = 1;
 
-        $("#ld-team-search").val("");
+        root.find("#ld-team-search").val("");
 
-        $("#ld-team-page-size").val(
+        root.find("#ld-team-page-size").val(
             String(state.teamPageSize)
         );
 
@@ -913,7 +903,7 @@ function init_lead_dashboard(wrapper, page) {
 
         // RENDER TABLE
 
-        $("#ld-team-table").html(
+        root.find("#ld-team-table").html(
 
             table(
 
@@ -966,7 +956,7 @@ function init_lead_dashboard(wrapper, page) {
         );
 
 
-        $("#ld-team-pagination").html(`
+        root.find("#ld-team-pagination").html(`
 
             <span style="
                 color:#718096;
@@ -1022,7 +1012,7 @@ function init_lead_dashboard(wrapper, page) {
         const pipeline = data.pipeline || {};
 
 
-        $("#ld-pipeline-kpis").html(
+        root.find("#ld-pipeline-kpis").html(
 
             [
 
@@ -1118,14 +1108,14 @@ function init_lead_dashboard(wrapper, page) {
 
         // RECENT QUOTATIONS
 
-        $("#ld-quotation-table").html(
+        root.find("#ld-quotation-table").html(
 
             table(
 
                 [
                     "Quotation",
                     "Customer",
-                    "Amount",
+                    "Amount (USD)",
                     "Created",
                     "Status"
                 ],
@@ -1157,7 +1147,7 @@ function init_lead_dashboard(wrapper, page) {
 
         // CURRENCY PIPELINE
 
-        $("#ld-currency-table").html(
+        root.find("#ld-currency-table").html(
 
             table(
 
@@ -1187,11 +1177,29 @@ function init_lead_dashboard(wrapper, page) {
     // MAIN RENDER FUNCTION
     // --------------------------------------------------
 
+    function updateSubtitle() {
+        const data = state.data;
+        const scope = data?.employee === "all"
+            ? `all ${number(data.employee_count)} eligible employees`
+            : (data?.employee_name || "the selected employee");
+        const subject = state.tab === "activity"
+            ? "Activity and target performance" : "Opportunities and quotations";
+        root.find("#ld-subtitle").text(`${subject} for ${scope}.`);
+    }
+
     function render(data) {
+        if (data.employee_scope_version !== 1) {
+            throw new Error("Deploy the updated all-employee backend before loading this dashboard.");
+        }
 
+
+        if (data.reporting_currency !== "USD") {
+            throw new Error("The dashboard requires the USD-converting backend.");
+        }
         state.data = data;
+        updateSubtitle();
 
-        $("#ld-range").text(
+        root.find("#ld-range").text(
             `${data.from_date} – ${data.to_date}`
         );
 
@@ -1201,7 +1209,7 @@ function init_lead_dashboard(wrapper, page) {
 
         renderPipeline(data);
 
-        $("#ld-error")
+        root.find("#ld-error")
             .addClass("hidden")
             .text("");
 
@@ -1227,7 +1235,10 @@ function init_lead_dashboard(wrapper, page) {
 
     function load() {
 
-        $("#ld-error")
+        if (!state.employee) return Promise.resolve();
+        const requestId = ++state.requestId;
+
+        root.find("#ld-error")
             .addClass("hidden")
             .text("");
 
@@ -1251,6 +1262,7 @@ function init_lead_dashboard(wrapper, page) {
             freeze_message: __("Loading dashboard...")
 
         }).then(response => {
+            if (requestId !== state.requestId) return;
 
             if (response.message) {
 
@@ -1258,18 +1270,19 @@ function init_lead_dashboard(wrapper, page) {
 
             } else {
 
-                $("#ld-error")
+                root.find("#ld-error")
                     .removeClass("hidden")
                     .text("The dashboard API returned no data.");
 
             }
 
         }).catch(error => {
+            if (requestId !== state.requestId) return;
 
-            $("#ld-error")
+            root.find("#ld-error")
                 .removeClass("hidden")
                 .text(
-                    "Unable to load dashboard data. Check the server error log."
+                    error instanceof Error ? error.message : "Unable to load dashboard data. Check the server error log."
                 );
 
             console.error(
@@ -1293,52 +1306,34 @@ function init_lead_dashboard(wrapper, page) {
             method: "teceze.teceze.page.lead_dashboard.lead_dashboard.get_lead_dashboard_employees"
 
         }).then(response => {
+            const canViewAll = frappe.session.user === "Administrator"
+                || frappe.user.has_role("System Manager");
 
-let employees = response.message || [];
-
-const isPrivileged = ["System Manager", "Administrator", "Sales Manager"]
-    .some(role => frappe.user.has_role(role));
-
-if (!isPrivileged) {
-    employees = employees.filter(e => e.user_id === frappe.session.user);
-        $("#ld-employee-filter").hide();
-
-}
-
-
-            const options = [
-
-                '<option value="all">All Employees</option>'
-
-            ].concat(
-
-                employees.map(employee => `
-
-                    <option value="${esc(employee.name)}">
-
-                        ${esc(employee.employee_name)}
-
-                        ${employee.department
-                            ? ` — ${esc(employee.department)}`
-                            : ""}
-
-                    </option>
-
-                `)
-
+            // The server already filters by eligible roles, active Employee and enabled User.
+            const employees = (response.message || []).filter(employee =>
+                employee.name && employee.user_id
+                && (canViewAll || employee.user_id === frappe.session.user)
             );
 
+            const selector = root.find("#ld-employee-filter");
+            if (!canViewAll && !employees.length) {
+                selector.html('<option value="">No eligible employee</option>');
+                throw new Error("Your user needs an active Employee and a Sales or Presales role.");
+            }
 
-            $("#ld-employee-filter").html(
-                options.join("")
-            );
+            const options = canViewAll
+                ? ['<option value="all">All Employees</option>'] : [];
 
+            options.push(...employees.map(employee => `
+                <option value="${esc(employee.name)}">
+                    ${esc(employee.employee_name || employee.name)}
+                    ${employee.department ? ` — ${esc(employee.department)}` : ""}
+                </option>
+            `));
 
-            // DEFAULT: ALL EMPLOYEES
-
-            $("#ld-employee-filter").val("all");
-
-            state.employee = "all";
+            state.employee = canViewAll ? "all" : employees[0].name;
+            selector.html(options.join("")).val(state.employee).prop("disabled", false);
+            if (!canViewAll) selector.hide();
 
         }).catch(error => {
 
@@ -1347,9 +1342,9 @@ if (!isPrivileged) {
                 error
             );
 
-            $("#ld-error")
+            root.find("#ld-error")
                 .removeClass("hidden")
-                .text("Unable to load employees for the selector.");
+                .text(error.message || "Unable to load employees for the selector.");
 
             throw error;
 
@@ -1432,7 +1427,9 @@ if (!isPrivileged) {
         "#ld-employee-filter",
         function () {
 
-            state.employee = $(this).val() || "all";
+            const employee = $(this).val();
+            if (!employee) return;
+            state.employee = employee;
 
             load();
 
@@ -1451,7 +1448,7 @@ if (!isPrivileged) {
 
             state.period = $(this).data("period");
 
-            $(".ld-periods button").removeClass("active");
+            root.find(".ld-periods button").removeClass("active");
 
             $(this).addClass("active");
 
@@ -1472,24 +1469,24 @@ if (!isPrivileged) {
 
             state.tab = $(this).data("tab");
 
-            $(".ld-tabs button").removeClass("active");
+            root.find(".ld-tabs button").removeClass("active");
 
             $(this).addClass("active");
 
 
-            $("#ld-activity-view").toggleClass(
+            root.find("#ld-activity-view").toggleClass(
                 "hidden",
                 state.tab !== "activity"
             );
 
 
-            $("#ld-pipeline-view").toggleClass(
+            root.find("#ld-pipeline-view").toggleClass(
                 "hidden",
                 state.tab !== "pipeline"
             );
 
 
-            $("#ld-title").text(
+            root.find("#ld-title").text(
 
                 state.tab === "activity"
                     ? "Activity"
@@ -1498,16 +1495,7 @@ if (!isPrivileged) {
             );
 
 
-            $("#ld-subtitle").text(
-
-                state.tab === "activity"
-
-                    ? "Activity and target performance for the selected employee."
-
-                    : "Opportunities and quotations for the selected employee."
-
-            );
-
+            updateSubtitle();
 
             setTimeout(() => {
 

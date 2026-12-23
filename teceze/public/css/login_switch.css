@@ -1,0 +1,48 @@
+/* Login page: Employee / Client switch (see js/login_switch.js) */
+body[data-path="login"] .pz-login-switch {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+	margin: 0 36px 16px;
+}
+body[data-path="login"] .pz-login-switch button {
+	height: 44px;
+	border-radius: 10px;
+	border: 1px solid #d5e3e8;
+	background: #f4f8fa;
+	color: #475569;
+	font-weight: 600;
+	font-size: 15px;
+	cursor: pointer;
+	transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+body[data-path="login"] .pz-login-switch button:hover {
+	border-color: #14a39a;
+	color: #14a39a;
+}
+body[data-path="login"] .pz-login-switch button.active {
+	background: linear-gradient(90deg, #14a39a 0%, #1d5f8a 55%, #2b3a8f 100%);
+	border-color: transparent;
+	color: #fff;
+	box-shadow: 0 4px 12px rgba(20, 163, 154, 0.25);
+}
+body[data-path="login"] .pz-login-switch button:focus-visible {
+	outline: 3px solid rgba(20, 163, 154, 0.3);
+	outline-offset: 2px;
+}
+
+/* Hide whatever does not belong to the selected tab */
+body.pz-mode-employee .pz-client-only,
+body.pz-mode-client .pz-employee-only {
+	display: none !important;
+}
+
+body[data-path="login"] .pz-employee-hint {
+	margin: 12px 0 0;
+	text-align: center;
+	font-size: 13px;
+	color: #64748b;
+}
+body[data-path="login"] .pz-employee-hint-warning {
+	color: #b45309;
+}

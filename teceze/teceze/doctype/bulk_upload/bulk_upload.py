@@ -35,6 +35,7 @@ reference_doctype     Data
 operation             Select   (Insert New Records / Update Existing Records)
 selected_fields       Code (JSON)
 update_match_field    Data
+campaign             Link (Campaign; job-level selection)
 uploaded_file         Attach
 status                Select   Draft, Validating, Ready, Queued, Processing,
                                Completed, Partially Completed, Failed, Cancelled   (default Draft)
@@ -153,6 +154,12 @@ DOCTYPE_CONFIG = {
 INSERT = "Insert New Records"
 UPDATE = "Update Existing Records"
 
+# One mandatory campaign per insert job, mapped to the target DocType.
+CAMPAIGN_FIELDS = {
+    "Lead": "custom_campaign",
+    "Marketing Lead": "campaign",
+}
+
 CHUNK = 500            # rows validated per chunk (also the DB IN() batch)
 IN_SIZE = 500          # max values per IN() query
 IMPORT_BATCH = 200     # rows per commit during import
@@ -257,17 +264,32 @@ def _config(doctype):
     return {**DEFAULT_CONFIG, **DOCTYPE_CONFIG[doctype]}
 
 
-def _campaign_required(doctype, operation):
-    return doctype == "Marketing Lead" and operation == INSERT
+def _campaign_field(doctype, operation):
+    return CAMPAIGN_FIELDS.get(doctype) if operation == INSERT else None
 
 
 def _validate_campaign(doctype, operation, campaign):
-    if not _campaign_required(doctype, operation):
+    fieldname = _campaign_field(doctype, operation)
+    if not fieldname:
         return None
+
+    meta = frappe.get_meta(doctype)
+    df = meta.get_field(fieldname)
+    if not df or df.fieldtype != "Link" or df.options != "Campaign" or df.is_virtual or df.fetch_from:
+        frappe.throw(_("Configure {0}.{1} as a Link to Campaign.").format(doctype, fieldname))
+
+    # This configured field is populated by the server, including when read-only in the form.
+    level = cint(df.permlevel)
+    if level and level not in set(meta.get_permlevel_access("write")):
+        frappe.throw(_("No permission to set the Campaign field."), frappe.PermissionError)
+
     if not isinstance(campaign, str) or not campaign.strip():
-        frappe.throw(_("Campaign is mandatory for Marketing Lead."))
+        frappe.throw(_("Campaign is mandatory for new {0} records.").format(doctype))
+
     doc = frappe.get_doc("Campaign", campaign.strip())
     doc.check_permission("read")
+    if cint(doc.docstatus) == 2:
+        frappe.throw(_("Select a non-cancelled Campaign."))
     return doc.name
 
 
@@ -431,12 +453,13 @@ def _specs(doctype, operation):
         pseudo.kind, pseudo.required = None, False
         specs["name"] = pseudo
 
+    campaign_field = _campaign_field(doctype, operation)
     for df in meta.fields:
         if not df.fieldname or df.fieldtype not in SUPPORTED_TYPES:
             continue
         if df.fieldname in SYSTEM_FIELDS or df.fieldname in config["exclude_fields"]:
             continue
-        if _campaign_required(doctype, operation) and df.fieldname == "campaign":
+        if df.fieldname == campaign_field:
             continue
         if df.hidden or df.is_virtual or df.fetch_from or cint(df.permlevel) not in levels:
             continue
@@ -760,6 +783,9 @@ class LinkCache:
 class Validator:
     def __init__(self, doctype, operation, cols, match_field, config, campaign=None):
         self.campaign = campaign
+        self.campaign_field = _campaign_field(doctype, operation)
+        if self.campaign_field and not self.campaign:
+            frappe.throw(_("Select a Campaign before validation."))
         self.doctype = doctype
         self.insert = operation == INSERT
         self.cols = cols
@@ -918,8 +944,8 @@ class Validator:
             elif key in self.seen[index]:
                 errors.append((label, "Duplicate (file)", _("This value appears more than once in the file.")))
 
-        if self.campaign:
-            clean["campaign"] = self.campaign
+        if self.campaign_field:
+            clean[self.campaign_field] = self.campaign
         data = clean
         if not self.insert:
             data = {k: v for k, v in clean.items() if k not in ("name", self.match_field)}
@@ -997,6 +1023,8 @@ def get_doctype_metadata(doctype, operation=INSERT):
 
     return {
         "doctype": doctype,
+        "operation": operation,
+        "campaign_field": _campaign_field(doctype, operation),
         "fields": fields,
         "default_fields": default_fields,
         "match_field": match_field,
@@ -1294,6 +1322,7 @@ def start_import(operation_name):
     frappe.has_permission(job.reference_doctype, _permission_type(job.operation), throw=True)
     if not cint(job.valid_records):
         frappe.throw(_("There are no valid records to import."))
+    _validate_campaign(job.reference_doctype, job.operation, job.campaign)
 
     moved = _transition(
         operation_name, "Ready", "Queued",
@@ -1393,9 +1422,17 @@ def _write_record(doctype, operation, item):
     )
 
     if operation == INSERT:
+        campaign_field = _campaign_field(doctype, operation)
+        expected_campaign = data.get(campaign_field) if campaign_field else None
+        if campaign_field and not expected_campaign:
+            frappe.throw(_("Campaign is missing from the validated row."))
+
         doc = frappe.new_doc(doctype)
         doc.update(data)
         doc.insert()
+
+        if campaign_field and doc.get(campaign_field) != expected_campaign:
+            frappe.throw(_("A {0} validation rule changed the selected Campaign.").format(doctype))
 
     else:
         doc = frappe.get_doc(doctype, item["n"])
@@ -1424,6 +1461,7 @@ def run_import(operation_name):
     try:
         frappe.has_permission(job.reference_doctype, _permission_type(job.operation), throw=True)
         campaign = _validate_campaign(job.reference_doctype, job.operation, job.campaign)
+        campaign_field = _campaign_field(job.reference_doctype, job.operation)
         user_role = _config(job.reference_doctype)["user_link_role"]
         selected_fields = set(_parse_json(job.selected_fields, []) or [])
         user_fields = {
@@ -1443,7 +1481,7 @@ def run_import(operation_name):
 
             frappe.db.savepoint("bulk_row")
             try:
-                if campaign and item["d"].get("campaign") != campaign:
+                if campaign_field and item["d"].get(campaign_field) != campaign:
                     frappe.throw(_("Campaign changed after validation. Create a new import job."))
                 for fieldname in user_fields:
                     user_id = item["d"].get(fieldname)
@@ -1530,6 +1568,7 @@ def get_job_status(operation_name):
         "status": job.status,
         "reference_doctype": job.reference_doctype,
         "operation": job.operation,
+        "campaign": job.campaign,
         "total_records": cint(job.total_records),
         "valid_records": cint(job.valid_records),
         "invalid_records": cint(job.invalid_records),

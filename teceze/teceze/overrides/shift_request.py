@@ -321,6 +321,9 @@ def before_submit(doc, method=None):
 # =========================================================
 
 class CustomShiftRequest(ShiftRequest):
+    def validate_default_shift(self):
+        # Allow employees to request their default shift
+        return
 
     def get_overlapping_dates(self):
 

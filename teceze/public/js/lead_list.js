@@ -56,24 +56,46 @@
         </svg>`;
 
 
+    const stage_colors = new Map(POTENTIAL.map(([key, color]) => [key.toLowerCase(), color]));
+    const stage_field = ["lead_stage", "lead_Stage", "custom_lead_stage"].find(name => {
+        const field = frappe.meta.get_docfield("Lead", name);
+        if (!field) return false;
+        if (field.fieldtype !== "Select" || !field.options) return true;
+        return field.options.split("\n").some(value => stage_colors.has(value.trim().toLowerCase()));
+    }) || "custom_lead_potential";
+
+    function highlight_leads(listview) {
+        const colors = new Map(listview.data.map(doc => [
+            doc.name, stage_colors.get(String(doc[stage_field] ?? "").trim().toLowerCase())
+        ]));
+
+        listview.$result.find(".list-row").each(function () {
+            const name = this.querySelector(".list-row-checkbox[data-name], .list-subject [data-name], [data-name]")?.dataset.name;
+            const color = colors.get(name);
+            this.classList.toggle("ld-stage-row", Boolean(color));
+            if (color) this.style.setProperty("--ld-stage-color", color);
+            else this.style.removeProperty("--ld-stage-color");
+        });
+    }
+
     // List Settings
 
     frappe.listview_settings["Lead"] = {
         add_fields: [
             "title", "status", "custom_region_name",
-            "custom_client_company", "lead_owner"
+            "custom_client_company", "lead_owner", stage_field
         ],
 
-        has_indicator_for_draft: 1,
+        refresh: highlight_leads,
+        has_indicator_for_draft: true,
 
         get_indicator(doc) {
-            const status = !doc.docstatus && doc.status === "Lead"
-                ? "Draft" : doc.status;
+            const status = doc.status;
 
             return [
-                __(status || "Draft"),
+                __(status || "Unknown"),
                 STATUS[status]?.[0] || "gray",
-                `status,=,${doc.status}`
+                status ? `status,=,${status}` : "status,is,not set"
             ];
         },
 
@@ -95,6 +117,15 @@
         $("<style>", {
             id: "ld-dashboard-styles",
             text: `
+                .list-row.ld-stage-row {
+                    --ld-tint: 15%;
+                    background-color:color-mix(in srgb, var(--ld-stage-color) var(--ld-tint), var(--card-bg, white)) !important;
+                    box-shadow:inset 4px 0 var(--ld-stage-color);
+                }
+
+                .list-row.ld-stage-row:hover { --ld-tint: 23%; }
+                .list-row.ld-stage-row:has(.list-row-checkbox:checked) { --ld-tint: 28%; }
+
                 .ld-dashboard { margin:14px 11px 22px; min-width:0; }
 
                 .ld-dashboard .ld-header {
