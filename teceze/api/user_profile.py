@@ -1,7 +1,75 @@
 import frappe
 from teceze.security import check_password_rate_limit, record_password_failure, clear_password_failures  # VAPT 6.7
 from frappe.utils.password import check_password, update_password
+from frappe import _
 
+@frappe.whitelist()
+def get_user_role_details():
+    if frappe.session.user == "Guest":
+        frappe.throw("Unauthorized", frappe.AuthenticationError)
+
+    roles = frappe.get_roles(frappe.session.user)
+
+    # Engineer has higher priority
+    if "Engineer" in roles:
+        return {
+            "role": "Engineer",
+            "is_engineer": True,
+            "is_employee": False
+        }
+
+    if "Employee" in roles:
+        return {
+            "role": "Employee",
+            "is_engineer": False,
+            "is_employee": True
+        }
+
+    return {
+        "role": None,
+        "is_engineer": False,
+        "is_employee": False
+    }
+
+def _is_exempt_admin():
+    return (
+        frappe.session.user == "Administrator"
+        or "System Manager" in frappe.get_roles()
+    )
+
+
+def enforce_engineer_scope(employee):
+    """An engineer may only act on their own Employee record."""
+
+    if _is_exempt_admin():
+        return
+
+    if get_user_role_details()["is_engineer"]:
+
+        own = frappe.db.get_value(
+            "Employee",
+            {"user_id": frappe.session.user},
+            "name"
+        )
+
+        if employee != own:
+            frappe.throw(
+                _("You can only access your own record."),
+                frappe.PermissionError
+            )
+
+
+def block_engineer():
+    """For endpoints that return other people's data."""
+
+    if _is_exempt_admin():
+        return
+
+    if get_user_role_details()["is_engineer"]:
+        frappe.throw(
+            _("This is not available for Engineer users."),
+            frappe.PermissionError
+        )
 
 @frappe.whitelist()
 def get_user_profile():
@@ -14,21 +82,22 @@ def get_user_profile():
                 "statusCode": 401,
                 "message": "Unauthorized"
             }
+        role_details = get_user_role_details()
 
         # Get logged-in user
         user = frappe.get_doc("User", frappe.session.user)
 
         # Get user's first role
-        role = None
-        if user.roles:
-            role = user.roles[0].role
+        # role = None
+        # if user.roles:
+        #     role = user.roles[0].role
 
         return {
             "success": True,
             "data": {
                 "id": user.name,
                 "name": user.full_name,
-                "role": role,
+                "role": role_details["role"],
                 "avatarUrl": user.user_image,
                 "activeWorkspace": None,
                 "email": user.email,

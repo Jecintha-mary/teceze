@@ -3,7 +3,7 @@ from frappe import _
 from teceze.security import resolve_employee  # VAPT 6.3
 from frappe.auth import LoginManager
 from frappe.utils import now_datetime, time_diff_in_seconds, add_to_date, cint
-
+from teceze.api.user_profile import enforce_engineer_scope
 # Import the 24-hour session timeout constant from employee_attendance.py
 # so both login and attendance modules use the same session expiry value.
 from teceze.api.employee_attendance import  get_attendance_session_settings
@@ -136,6 +136,7 @@ def get_logged_employee():
 def get_today_status(employee=None):
     if employee:
         employee = resolve_employee(employee)  # VAPT 6.3
+        enforce_engineer_scope(employee)
     session_settings = get_attendance_session_settings()
 
     if not employee:

@@ -3,6 +3,20 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
     let employee = null;
     let timerInterval = null;
 
+    // =========================================================
+    // ENGINEER MODE
+    //
+    // Set by initialize_user_context() BEFORE any data is loaded.
+    // Engineer takes priority over Employee: a user who has both
+    // roles is treated as an Engineer.
+    //
+    //   Engineer -> engineer_attendance.* endpoints (own data only),
+    //               Reporting Manager + Associate Members hidden.
+    //   Employee -> existing employee endpoints, unchanged.
+    // =========================================================
+
+    let is_engineer = false;
+
 
     let attendance_calendar = null;
     let attendance_calendar_filters = [];
@@ -320,9 +334,9 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
 
 
             <!-- ================= Leave balance ================= -->
-            <h3 class="section-title">Leave Balance</h3>
+            <h3 class="section-title leave-balance-title" style="display:none;">Leave Balance</h3>
 
-            <section class="leave-balance-section"></section>
+            <section class="leave-balance-section" style="display:none;"></section>
 
 
             <!-- ================= Dashboard ================= -->
@@ -424,7 +438,7 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
 
 
                     <!-- Attendance policies -->
-                    <article class="card attendance-policy-section">
+                    <article class="card attendance-policy-section" style="display:none;">
 
                         <h4 class="card-label">Policies</h4>
 
@@ -770,17 +784,87 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
 
 
     // =========================================================
-    // LOAD LOGGED EMPLOYEE
+    // DETECT USER ROLE BEFORE LOADING THE DASHBOARD
+    //
+    // Engineer takes priority over Employee. Nothing else on the
+    // page loads until the role is known, so an Engineer never
+    // triggers an employee-only endpoint.
     // =========================================================
 
-    load_employee();
+    initialize_user_context();
 
+    function set_engineer_title() {
+        page.set_title("Engineer Attendance");
+        page.main.find(".header-title-block h2").text("Engineer Attendance");
+    }
+    function initialize_user_context() {
+
+        frappe.call({
+
+            method: "teceze.api.user_profile.get_user_role_details",
+
+            callback: function (r) {
+
+                if (!r.message) {
+
+                    frappe.msgprint("Unable to identify user role.");
+
+                    return;
+
+                }
+
+                is_engineer = !!r.message.is_engineer;
+
+                // Engineers never see other employees' information
+
+                if (is_engineer) {
+                    set_engineer_title();
+                    $(".manager-card").hide();
+                    $(".members-card").hide();
+
+                    // fill the empty space under the Check In card
+                    page.main
+                        .find(".history-card")
+                        .appendTo(page.main.find(".attendance-left"));
+
+                }
+                else {
+                    // hidden by default, shown for Employees only
+                    page.main
+                        .find(".leave-balance-title, .leave-balance-section, .attendance-policy-section")
+                        .show();
+                }
+
+                load_employee();
+
+            },
+
+            error: function () {
+
+                frappe.msgprint(
+                    "Unable to verify user permissions. " +
+                    "Attendance dashboard was not loaded."
+                );
+
+            }
+
+        });
+
+    }
+
+
+    // =========================================================
+    // LOAD LOGGED EMPLOYEE
+    // =========================================================
 
     function load_employee() {
 
         frappe.call({
 
-            method: "teceze.api.employee_login.get_logged_employee",
+            method: is_engineer
+                ? "teceze.api.engineer_attendance.get_engineer_profile"
+                : "teceze.api.employee_login.get_logged_employee",
+                type: is_engineer ? "GET" : "POST",
 
             callback: function (r) {
 
@@ -790,7 +874,17 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
                 }
 
                 employee = r.message.name;
-                load_attendance_policy_urls();
+                frappe.call({
+                    method: "teceze.api.user_profile.get_user_role_details",
+                    callback: function (r) {
+                        if (r.message && r.message.is_engineer) {
+                            set_engineer_title();
+                        }
+                    }
+                });
+                if (!is_engineer) {
+                    load_attendance_policy_urls();
+                }
 
                 $("#Employee_name").text(r.message.employee_name);
 
@@ -807,7 +901,9 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
                 load_status();
                 load_recent_attendance();
                 load_reporting_manager();
-                load_leave_balance();
+                if (!is_engineer) {
+                    load_leave_balance();
+                }
                 load_associate_members();
 
                 // LOAD ATTENDANCE + HOLIDAYS THEN CREATE CALENDAR
@@ -829,9 +925,18 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
 
     // =========================================================
     // REPORTING MANAGER CARD
+    // (Engineer: card stays hidden, no request is made)
     // =========================================================
 
     function load_reporting_manager() {
+
+        if (is_engineer) {
+
+            $(".manager-card").hide();
+
+            return;
+
+        }
 
         if (!employee) {
             return;
@@ -975,7 +1080,17 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
     };
 
 
+    // (Engineer: card stays hidden, no request is made)
+
     function load_associate_members() {
+
+        if (is_engineer) {
+
+            $(".members-card").hide();
+
+            return;
+
+        }
 
         if (!employee) {
             return;
@@ -1094,6 +1209,11 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
         function (e) {
 
             e.preventDefault();
+
+            // the link is hidden for Engineers; this is a second guard
+            if (is_engineer) {
+                return;
+            }
 
             frappe.set_route(
                 "query-report",
@@ -1444,6 +1564,8 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
 
     // =========================================================
     // LOAD EMPLOYEE HOLIDAY DETAILS
+    // (own holidays only - allowed for Engineers; the backend
+    //  rejects any other employee id)
     // =========================================================
 
     function load_employee_holiday_details(month, callback) {
@@ -3139,6 +3261,8 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
 
     // =========================================================
     // LOAD TODAY'S STATUS
+    // (Engineer endpoint takes no employee argument - the server
+    //  resolves the logged-in engineer itself)
     // =========================================================
 
     function load_status() {
@@ -3149,9 +3273,11 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
 
         frappe.call({
 
-            method: "teceze.api.employee_login.get_today_status",
+            method: is_engineer
+                ? "teceze.api.engineer_attendance.get_engineer_today_status"
+                : "teceze.api.employee_login.get_today_status",
 
-            args: { employee: employee },
+            args: is_engineer ? {} : { employee: employee },
 
             callback: function (r) {
 
@@ -3403,9 +3529,11 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
 
         frappe.call({
 
-            method: "teceze.api.employee_attendance.get_recent_attendance",
+            method: is_engineer
+                ? "teceze.api.engineer_attendance.get_engineer_recent_attendance"
+                : "teceze.api.employee_attendance.get_recent_attendance",
 
-            args: { employee: employee },
+            args: is_engineer ? {} : { employee: employee },
 
             callback: function (r) {
 
@@ -3562,6 +3690,11 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
 
     // =========================================================
     // CHECK IN / CHECK OUT BUTTON
+    //
+    // Employee -> employee_attendance.employee_checkin
+    // Engineer -> engineer_attendance.engineer_check_in / _out
+    //             (no employee / log_type sent; the server uses
+    //              the logged-in engineer)
     // =========================================================
 
     $(document).off("click.employeeAttendance", "#attendance_btn");
@@ -3583,26 +3716,44 @@ frappe.pages["employee_attendance"].on_page_load = function (wrapper) {
 
             btn.prop("disabled", true);
 
-            const log_type =
-                btn.text().trim() === "Check In" ? "IN" : "OUT";
+            const is_check_in = btn.text().trim() === "Check In";
+
+            const log_type = is_check_in ? "IN" : "OUT";
 
             getCurrentLocation(function (location) {
 
+                let method =
+                    "teceze.api.employee_attendance.employee_checkin";
+
+                let args = {
+                    employee: employee,
+                    latitude: location.latitude,
+                    longitude: location.longitude,
+                    log_type: log_type
+                };
+
+                if (is_engineer) {
+
+                    method = is_check_in
+                        ? "teceze.api.engineer_attendance.engineer_check_in"
+                        : "teceze.api.engineer_attendance.engineer_check_out";
+
+                    args = {
+                        latitude: location.latitude,
+                        longitude: location.longitude
+                    };
+
+                }
+
                 frappe.call({
 
-                    method:
-                        "teceze.api.employee_attendance.employee_checkin",
+                    method: method,
 
                     freeze: true,
 
                     freeze_message: "Processing Attendance...",
 
-                    args: {
-                        employee: employee,
-                        latitude: location.latitude,
-                        longitude: location.longitude,
-                        log_type: log_type
-                    },
+                    args: args,
 
                     callback: function (r) {
 

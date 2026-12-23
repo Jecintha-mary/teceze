@@ -17,7 +17,7 @@ from frappe import _dict
 from hrms.hr.doctype.employee_checkin.employee_checkin import calculate_working_hours
 from hrms.hr.utils import get_distance_between_coordinates
 import uuid
-
+from teceze.api.user_profile import enforce_engineer_scope, block_engineer
 
 tf = TimezoneFinder()
 
@@ -124,21 +124,97 @@ def get_checkin_address(latitude, longitude):
 
     return "Address not available"
 
-
 # ==========================================================
 # Validate Employee Location
 # ==========================================================
 
-def validate_employee_location(
-    employee,
-    latitude,
-    longitude
-):
+def validate_employee_location(employee, latitude, longitude):
 
     employee_doc = frappe.get_doc(
         "Employee",
         employee
     )
+
+    user_lat = float(latitude)
+    user_lon = float(longitude)
+
+    # ==================================================
+    # ENGINEER: MULTIPLE WORK LOCATIONS
+    # FALLBACK TO SINGLE WORK LOCATION
+    # ==================================================
+
+    if employee_doc.employment_type == "Engineer":
+
+        assigned_locations = [
+            row.location
+            for row in (employee_doc.custom_engineer_work_locations or [])
+            if row.location
+        ]
+
+        # Fallback to Employee Work Location
+        if not assigned_locations and employee_doc.custom_work_location:
+
+            assigned_locations = [
+                employee_doc.custom_work_location
+            ]
+
+        if not assigned_locations:
+
+            frappe.throw(
+                _("Work Location is not assigned.")
+            )
+
+        # Validate against all assigned locations
+        for location_name in assigned_locations:
+
+            location = frappe.get_doc(
+                "Location",
+                location_name
+            )
+
+            # Skip locations without coordinates
+            if (
+                location.latitude is None
+                or location.longitude is None
+            ):
+                continue
+
+            office_lat = float(location.latitude)
+            office_lon = float(location.longitude)
+
+            distance = get_distance_between_coordinates(
+                office_lat,
+                office_lon,
+                user_lat,
+                user_lon
+            )
+
+            allowed_radius = float(
+                location.custom_attendance_radius or 500
+            )
+
+            if location.custom_attendance_radius_uom == "KM":
+                allowed_radius *= 1000
+
+            # At least one location must match
+            if distance <= allowed_radius:
+
+                return {
+                    "success": True,
+                    "location": location.name,
+                    "distance": round(distance, 2)
+                }
+
+        return {
+            "success": False,
+            "message": _(
+                "You are outside of the geolocation."
+            )
+        }
+
+    # ==================================================
+    # NON-ENGINEER: EXISTING SINGLE WORK LOCATION
+    # ==================================================
 
     if not employee_doc.custom_work_location:
 
@@ -151,7 +227,10 @@ def validate_employee_location(
         employee_doc.custom_work_location
     )
 
-    if not location.latitude or not location.longitude:
+    if (
+        location.latitude is None
+        or location.longitude is None
+    ):
 
         frappe.throw(
             _("Latitude and Longitude are not configured for this Work Location.")
@@ -160,21 +239,19 @@ def validate_employee_location(
     office_lat = float(location.latitude)
     office_lon = float(location.longitude)
 
-    user_lat = float(latitude)
-    user_lon = float(longitude)
-
     distance = get_distance_between_coordinates(
         office_lat,
         office_lon,
         user_lat,
         user_lon
     )
+
     allowed_radius = float(
         location.custom_attendance_radius or 500
     )
 
     if location.custom_attendance_radius_uom == "KM":
-        allowed_radius = allowed_radius * 1000
+        allowed_radius *= 1000
 
     if distance > allowed_radius:
 
@@ -188,13 +265,8 @@ def validate_employee_location(
     return {
         "success": True,
         "location": location.name,
-        "distance": round(
-            distance,
-            2
-        )
+        "distance": round(distance, 2)
     }
-
-
 # ==========================================================
 # Get Employee Shift for a Given Date
 # ==========================================================
@@ -1191,7 +1263,7 @@ def employee_checkin(
         # --------------------------------------------------
 
         checkin.custom_work_location = (
-            employee_doc.custom_work_location
+           location_validation["location"]
         )
 
         checkin.custom_checkin_address = (
@@ -1380,7 +1452,7 @@ def employee_checkin(
         # --------------------------------------------------
 
         checkout.custom_work_location = (
-            employee_doc.custom_work_location
+            location_validation["location"]
         )
 
         checkout.custom_checkin_address = (
@@ -1519,6 +1591,7 @@ def get_recent_attendance(
 
     # VAPT 6.3: never trust the client-supplied employee / never return everyone's logs
     employee = resolve_employee(employee, allow_all_for_admin=True)
+    enforce_engineer_scope(employee)
     filters = {"employee": employee} if employee else {}
 
     logs = frappe.get_all(
@@ -1886,7 +1959,7 @@ def get_reporting_manager_status(
 @frappe.whitelist()
 def get_associate_members(employee=None):
     employee = resolve_employee(employee)  # VAPT 6.3
-
+    block_engineer()
     if not employee:
         frappe.throw(
             _("Employee is required.")
@@ -1965,7 +2038,7 @@ def get_associate_members(employee=None):
 @frappe.whitelist()
 def get_employee_holiday_details(employee=None, month=None):
     employee = resolve_employee(employee)  # VAPT 6.3
-
+    enforce_engineer_scope(employee)
     if not employee:
         frappe.throw(_("Employee is required."))
 
