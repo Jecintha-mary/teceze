@@ -882,19 +882,17 @@ from frappe.model.mapper import get_mapped_doc
 def make_quotation_with_exchange_rate(
     source_name,
     target_doc=None
+    
 ):
 
     def set_missing_values(source, target):
-
         from erpnext.controllers.accounts_controller import (
             get_default_taxes_and_charges
         )
 
         quotation = frappe.get_doc(target)
 
-        quotation.conversion_rate = (
-            get_quotation_exchange_rate(quotation)
-        )
+        quotation.conversion_rate = get_quotation_exchange_rate(quotation)
 
         taxes = get_default_taxes_and_charges(
             "Sales Taxes and Charges Template",
@@ -905,6 +903,11 @@ def make_quotation_with_exchange_rate(
             quotation.update(taxes)
 
         quotation.run_method("set_missing_values")
+
+        for item in quotation.items:
+            if not item.item_name and item.custom_descriptions:
+                item.item_name = item.custom_descriptions
+
         quotation.run_method("calculate_taxes_and_totals")
 
         if not source.get("items", []):
