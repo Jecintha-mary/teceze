@@ -210,6 +210,8 @@ extend_doctype_class = {
     ],
      "Sales Order": [
          "teceze.teceze_crm.overrides.sales_order.SalesOrderDeliveryMixin"
+    ],"Lead": [
+        "teceze.teceze_crm.overrides.lead.lead_webform.LeadWebFormMixin"
     ]
 	
 }
@@ -374,9 +376,12 @@ scheduler_events = {
                
             "teceze.teceze.overrides.reminder.birthday_reminder.send_birthday_wishes",
 			"teceze.teceze.overrides.reminder.work_anniversary_reminder.send_work_anniversary_wishes",
-             "teceze.teceze.overrides.employee.allocate_eligible_leaves",
+            "teceze.teceze.overrides.employee.allocate_eligible_leaves",
    
-			],
+		],
+        #     "* * * * *": [
+        #     "teceze.dispatch_model.doctype.ticket.ticket.process_fso_sla"
+        # ]
            
        
     },
@@ -410,7 +415,10 @@ scheduler_events = {
 # }
 override_whitelisted_methods = {
     "hrms.api.roster.get_events":
-        "teceze.teceze.overrides.roaster.get_events"
+        "teceze.teceze.overrides.roaster.get_events",
+
+          "erpnext.crm.doctype.opportunity.opportunity.make_quotation":
+        "teceze.teceze.overrides.opportunity.make_quotation_with_exchange_rate"
 }
 #
 # each overriding function accepts a `data` argument;
@@ -487,10 +495,10 @@ before_request = [
 # ignore_translatable_strings_from = []
 
 fixtures = [
-	# {
-	# "doctype": "Notification",
-	# "filters": [{"is_standard":0}]
-	# },
+	{
+	"doctype": "Notification",
+	"filters": [{"is_standard":0}]
+	},
 	# {
 	# "doctype": "Dashboard",
 	# "filters": [{"is_standard":0}]
@@ -504,14 +512,15 @@ fixtures = [
 	"Workflow",
    	"Workflow Action Master",
    	"Workflow State",
-   	# "Role",
+   	"Role",
+    # "Email Template",
    	"Workspace",
 	"Print Format",
    	"Custom DocPerm",
-   	# "Report",
-	# "Number Card",
+   	"Report",
+	"Number Card",
 	"Web Form",
-    # "Web Page",
+    "Web Page",
 	"Desktop Icon",
 	"Workspace Sidebar",
 ]

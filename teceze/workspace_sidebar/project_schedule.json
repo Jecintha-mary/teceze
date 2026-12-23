@@ -1,0 +1,67 @@
+{
+ "app": "teceze",
+ "creation": "2026-12-18 16:49:21.693880",
+ "docstatus": 0,
+ "doctype": "Workspace Sidebar",
+ "for_user": "",
+ "header_icon": "project",
+ "idx": 0,
+ "items": [
+  {
+   "child": 0,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Health Report",
+   "link_to": "project-health-report",
+   "link_type": "Page",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Projects",
+   "link_to": "project-portfolio",
+   "link_type": "Page",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Project Schedule",
+   "link_to": "project-schedule-view",
+   "link_type": "Page",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Timesheet",
+   "link_to": "project-schedule-timesheet",
+   "link_type": "Page",
+   "show_arrow": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-12-21 16:29:00.625982",
+ "modified_by": "Administrator",
+ "module": "Projects",
+ "module_onboarding": "",
+ "name": "Project Schedule",
+ "owner": "Administrator",
+ "standard": 1,
+ "title": "Project Schedule"
+}

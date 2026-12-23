@@ -1,8 +1,8 @@
 {
  "app": "teceze",
  "charts": [],
- "content": "[{\"id\":\"3oXgIk_YDz\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Welcome to the Project Schedule workspace</span>\",\"col\":12}},{\"id\":\"GayjFV7Dv2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Project Health Report\",\"col\":3}},{\"id\":\"YnqAzlbNTx\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Projects\",\"col\":3}}]",
- "creation": "2026-12-14 15:35:59.137914",
+ "content": "[{\"id\":\"3oXgIk_YDz\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Welcome to the Project Schedule workspace</span>\" ,\"col\":12}},{\"id\":\"GayjFV7Dv2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Project Health Report\",\"col\":3}},{\"id\":\"YnqAzlbNTx\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Projects\",\"col\":3}},{\"id\":\"QYbI1YwKAn\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Project Phases\",\"col\":3}}]",
+ "creation": "2026-12-22 17:17:59.905596",
  "custom_blocks": [],
  "docstatus": 0,
  "doctype": "Workspace",
@@ -14,7 +14,7 @@
  "label": "Project schedule",
  "link_type": "DocType",
  "links": [],
- "modified": "2026-12-14 16:58:21.540964",
+ "modified": "2026-12-23 15:18:05.007476",
  "modified_by": "Administrator",
  "module": "Teceze CRM",
  "name": "Project schedule",
@@ -22,7 +22,11 @@
  "owner": "Administrator",
  "public": 1,
  "quick_lists": [],
- "roles": [],
+ "roles": [
+  {
+   "role": "System Manager"
+  }
+ ],
  "sequence_id": 0.0,
  "shortcuts": [
   {
@@ -37,6 +41,14 @@
    "doc_view": "List",
    "label": "Projects",
    "link_to": "Project",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Project Phases",
+   "link_to": "Project Phase",
    "stats_filter": "[]",
    "type": "DocType"
   }

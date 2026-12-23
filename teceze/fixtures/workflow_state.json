@@ -804,15 +804,6 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-10-05 17:28:33.009513",
-  "name": "Clarification Needed",
-  "style": "Warning",
-  "workflow_state_name": "Clarification Needed"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-10-12 12:26:34.465612",
   "name": "Sent Revision Request",
   "style": "Warning",
@@ -871,15 +862,6 @@
   "name": "Quotation Submitted",
   "style": "Primary",
   "workflow_state_name": "Quotation Submitted"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
-  "modified": "2026-09-22 14:39:15.196554",
-  "name": "Presales Assessment",
-  "style": "Primary",
-  "workflow_state_name": "Presales Assessment"
  },
  {
   "docstatus": 0,
@@ -1182,15 +1164,6 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "",
-  "modified": "2026-11-26 15:41:14.768965",
-  "name": "In Progress",
-  "style": "Info",
-  "workflow_state_name": "In Progress"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": "",
   "modified": "2026-12-04 18:22:37.686145",
   "name": "Offer Rejected",
   "style": "Danger",
@@ -1384,5 +1357,32 @@
   "name": "Rejected",
   "style": "Danger",
   "workflow_state_name": "Rejected"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-10-05 17:28:33.009513",
+  "name": "Clarification Needed",
+  "style": "Warning",
+  "workflow_state_name": "Clarification Needed"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-09-22 14:39:15.196554",
+  "name": "Presales Assessment",
+  "style": "Primary",
+  "workflow_state_name": "Presales Assessment"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-11-26 15:41:14.768965",
+  "name": "In Progress",
+  "style": "Info",
+  "workflow_state_name": "In Progress"
  }
 ]

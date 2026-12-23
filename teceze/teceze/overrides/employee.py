@@ -244,6 +244,15 @@ def create_leave_allocations(doc):
             calculated_leaves * 2
         ) / 2
 
+        # December joiners get a flat 1 Sick Leave (other months: prorated above)
+        if leave_type == "Sick Leave" and joining_date.month == 12:
+            allocated_leaves = 1
+
+        # Nothing to allocate (late joiner, rounds to 0): skip instead of
+        # failing, since HRMS rejects a 0 allocation and the Employee save fails
+        if allocated_leaves <= 0:
+            continue
+
         # ---------------------------------------
         # Create Leave Allocation
         # ---------------------------------------

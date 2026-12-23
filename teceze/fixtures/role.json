@@ -1,6 +1,32 @@
 [
  {
   "desk_access": 1,
+  "disabled": 1,
+  "docstatus": 0,
+  "doctype": "Role",
+  "home_page": null,
+  "is_custom": 0,
+  "modified": "2026-12-18 15:37:38.913383",
+  "name": "HR Manager Head",
+  "restrict_to_domain": null,
+  "role_name": "HR Manager Head",
+  "two_factor_auth": 0
+ },
+ {
+  "desk_access": 1,
+  "disabled": 0,
+  "docstatus": 0,
+  "doctype": "Role",
+  "home_page": null,
+  "is_custom": 0,
+  "modified": "2026-12-21 14:57:10.667244",
+  "name": "Marketing User",
+  "restrict_to_domain": null,
+  "role_name": "Marketing User",
+  "two_factor_auth": 0
+ },
+ {
+  "desk_access": 1,
   "disabled": 0,
   "docstatus": 0,
   "doctype": "Role",

@@ -1841,12 +1841,12 @@ before_workflow_action(frm) {
 
                 frappe.model.with_doctype("Salary Approval", () => {
                     const doc = frappe.model.get_new_doc("Salary Approval");
-                    doc.applicant = frm.doc.applicant;   // direct-a set pannurom
+                    doc.applicant = frm.doc.name;   
                     frappe.set_route("Form", "Salary Approval", doc.name);
                 });
             });
 
-        // click pannum pothu status change aaga koodathu
+        // Prevent status change 
         return Promise.reject();
     }
     
