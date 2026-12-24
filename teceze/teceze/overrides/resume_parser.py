@@ -8,70 +8,71 @@ from frappe import _
 from frappe.model import no_value_fields
 
 from teceze.teceze.overrides.job_applicant_ats_utils import (
-	ATSResumeError,
-	get_resume_text,
+    ATSResumeError,
+    get_resume_text,
 )
+
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 
 # 10-15 digit numbers with optional +, spaces, dots, dashes, brackets
 PHONE_RE = re.compile(r"(?<![\w/])(\+?\d[\d\s().\-]{8,18}\d)(?!\w)")
 
 LINKEDIN_RE = re.compile(
-	r"(?:https?://)?(?:[\w\-]+\.)?linkedin\.com/(?:in|pub)/[\w\-%./]+", re.IGNORECASE
+    r"(?:https?://)?(?:[\w\-]+\.)?linkedin\.com/(?:in|pub)/[\w\-%./]+", re.IGNORECASE
 )
 GITHUB_RE = re.compile(r"(?:https?://)?(?:www\.)?github\.com/[\w\-]+", re.IGNORECASE)
 
 NAME_SKIP_RE = re.compile(
-	r"resume|curriculum|vitae|\bcv\b|profile|summary|objective|contact|address|e-?mail|phone|"
-	r"mobile|linkedin|github|http|www|@|\d|education|experience|skills|projects?|career|"
-	r"declaration|personal|details",
-	re.IGNORECASE,
+    r"resume|curriculum|vitae|\bcv\b|profile|summary|objective|contact|address|e-?mail|phone|"
+    r"mobile|linkedin|github|http|www|@|\d|education|experience|skills|projects?|career|"
+    r"declaration|personal|details",
+    re.IGNORECASE,
 )
 NAME_WORD_RE = re.compile(r"[^\W\d_]+(?:[.'’\-][^\W\d_]+)*\.?")
 
 SKILL_HEAD_RE = re.compile(
-	r"^\s*(?:(?:core\s+)?technical\s+skills?|key\s+skills?|core\s+(?:competenc\w+|skills?)|"
-	r"skills?(?:\s+set)?|skills?\s*&\s*tools|(?:tools\s*(?:&|and)\s*)?technologies)"
-	r"\s*:?\s*(.*)$",
-	re.IGNORECASE,
+    r"^\s*(?:(?:core\s+)?technical\s+skills?|key\s+skills?|core\s+(?:competenc\w+|skills?)|"
+    r"skills?(?:\s+set)?|skills?\s*&\s*tools|(?:tools\s*(?:&|and)\s*)?technologies)"
+    r"\s*:?\s*(.*)$",
+    re.IGNORECASE,
 )
 
 STOP_HEAD_RE = re.compile(
-	r"^\s*(?:(?:[a-z&]+\s+){0,3}experience|employment|education|"
-	r"academic\w*|(?:[a-z&]+\s+){0,2}projects?|certifications?|achievements?|summary|objective|profile|"
-	r"languages?|interests|hobbies|declaration|personal\s+details|references)\s*:?\s*$",
-	re.IGNORECASE,
+    r"^\s*(?:(?:[a-z&]+\s+){0,3}experience|employment|education|"
+    r"academic\w*|(?:[a-z&]+\s+){0,2}projects?|certifications?|achievements?|summary|objective|profile|"
+    r"languages?|interests|hobbies|declaration|personal\s+details|references)\s*:?\s*$",
+    re.IGNORECASE,
 )
 EXP_STATED_RE = re.compile(
-	r"(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:years?|yrs?)"
-	r"(?:\s*(?:and|&)?\s*(\d{1,2})\s*(?:months?|mos?))?"
-	r"\s*(?:of\s+)?(?:(?:total|relevant|professional|overall|work|industry|it|hands-on)\s+)*experience",
-	re.IGNORECASE,
+    r"(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:years?|yrs?)"
+    r"(?:\s*(?:and|&)?\s*(\d{1,2})\s*(?:months?|mos?))?"
+    r"\s*(?:of\s+)?(?:(?:total|relevant|professional|overall|work|industry|it|hands-on)\s+)*experience",
+    re.IGNORECASE,
 )
 EXP_LABEL_RE = re.compile(
-	r"experience\s*[:\-]\s*(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:years?|yrs?)",
-	re.IGNORECASE,
+    r"experience\s*[:\-]\s*(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:years?|yrs?)",
+    re.IGNORECASE,
 )
 
 EXP_HEAD_RE = re.compile(
-	r"^\s*(?:(?:work|professional|employment|relevant|industry|career)\s+)?(?:experience|history)\s*:?\s*$"
-	r"|^\s*employment\s*:?\s*$",
-	re.IGNORECASE,
+    r"^\s*(?:(?:work|professional|employment|relevant|industry|career)\s+)?(?:experience|history)\s*:?\s*$"
+    r"|^\s*employment\s*:?\s*$",
+    re.IGNORECASE,
 )
 EXP_END_RE = re.compile(
-	r"^\s*(?:education\w*|academic\w*|(?:[a-z&]+\s+){0,2}skills?|certifications?|achievements?|"
-	r"(?:[a-z&]+\s+){0,2}projects?|languages?|interests|hobbies|declaration|"
-	r"personal\s+details|references|objective|profile)\s*:?\s*$",
-	re.IGNORECASE,
+    r"^\s*(?:education\w*|academic\w*|(?:[a-z&]+\s+){0,2}skills?|certifications?|achievements?|"
+    r"(?:[a-z&]+\s+){0,2}projects?|languages?|interests|hobbies|declaration|"
+    r"personal\s+details|references|objective|profile)\s*:?\s*$",
+    re.IGNORECASE,
 )
 
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 _DATE = (
-	r"(?:(?:" + "|".join(_MONTHS) + r")[a-z]*\.?,?\s*['’]?\s*|\d{1,2}\s*[/.\-]\s*)?(?:19|20)\d{2}"
+    r"(?:(?:" + "|".join(_MONTHS) + r")[a-z]*\.?,?\s*['’]?\s*|\d{1,2}\s*[/.\-]\s*)?(?:19|20)\d{2}"
 )
 DATE_RANGE_RE = re.compile(
-	rf"({_DATE})\s*(?:-|–|—|to|till|until)\s*({_DATE}|present|current|till\s+date|date|now|ongoing)",
-	re.IGNORECASE,
+    rf"({_DATE})\s*(?:-|–|—|to|till|until)\s*({_DATE}|present|current|till\s+date|date|now|ongoing)",
+    re.IGNORECASE,
 )
 EDU_HEAD_RE = re.compile(
     r"^\s*(?:education\w*|academic\w*|qualifications?)"
@@ -282,7 +283,7 @@ def _extract_education(lines):
     for n, (i, label) in enumerate(hits[:6]):
         stop = hits[n + 1][0] if n + 1 < len(hits) else len(section)
         prev_hit = hits[n - 1][0] if n else -1
-        lo = i - 1 if i - 1 > prev_hit else i          # institution may sit above the degree
+        lo = i - 1 if i - 1 > prev_hit else i  # institution may sit above the degree
         window = section[lo:min(stop, i + 4)]
         text = " ".join(window)
         low = re.sub(r"\s+(?:and|&)\s+", " & ", text.lower())
@@ -311,7 +312,7 @@ def _extract_education(lines):
         else:
             gpa = re.search(r"(?:cgpa|gpa|cpi)\s*[:\-]?\s*(\d(?:\.\d{1,2})?)", text, re.IGNORECASE)
             if gpa:
-                grade = round(float(gpa.group(1)) * 10, 1)   # CGPA/10 -> percentage
+                grade = round(float(gpa.group(1)) * 10, 1)  # CGPA/10 -> percentage
         if grade != "" and not 0 < grade <= 100:
             grade = ""
 
@@ -358,177 +359,158 @@ def _clean_rows(rows, child_doctype):
             out.append(clean)
     return out
 
+
 MAX_SKILLS = 40
+
 
 @frappe.whitelist()
 def parse_resume(file_url, country=None):
-	if not file_url:
-		return {"fields": {}, "error": _("No resume attached.")}
+    if not file_url:
+        return {"fields": {}, "error": _("No resume attached.")}
 
-	if not (
-		frappe.has_permission("Job Applicant", "create")
-		or frappe.has_permission("Job Applicant", "write")
-	):
-		frappe.throw(_("Not permitted to parse resumes."), frappe.PermissionError)
+    if not (
+        frappe.has_permission("Job Applicant", "create")
+        or frappe.has_permission("Job Applicant", "write")
+    ):
+        frappe.throw(_("Not permitted to parse resumes."), frappe.PermissionError)
 
-	try:
-		text = _get_resume_text(file_url)
-	except ATSResumeError as e:
-		return {"fields": {}, "error": str(e)}
-	except Exception:
-		frappe.log_error(title="Resume parse failed", message=frappe.get_traceback())
-		return {"fields": {}, "error": _("Could not read the resume.")}
+    try:
+        text = _get_resume_text(file_url)
+    except ATSResumeError as e:
+        return {"fields": {}, "error": str(e)}
+    except Exception:
+        frappe.log_error(title="Resume parse failed", message=frappe.get_traceback())
+        return {"fields": {}, "error": _("Could not read the resume.")}
 
-	lines = [ln.strip() for ln in text.splitlines()]
-	non_empty = [l for l in lines if l][:10]
+    lines = [ln.strip() for ln in text.splitlines()]
+    non_empty = [ln for ln in lines if ln][:10]
 
-	fields = {}
-	extractors = {
-		"applicant_name": lambda: _extract_name(non_empty),
-		"email_id": lambda: _extract_email(text),
-		"skills": lambda: _extract_skills(lines),
-		"link": lambda: _extract_link(text),
-		"work_experience": lambda: _extract_work_experience(text, lines),
-		"work_history": lambda: _extract_work_history(lines),          # NEW
-        "education_details": lambda: _extract_education(lines), 
-	}
-	for field, extractor in extractors.items():
-		if value := extractor():
-			fields[field] = value
+    fields = {}
+    extractors = {
+        "applicant_name": lambda: _extract_name(non_empty),
+        "email_id": lambda: _extract_email(text),
+        "skills": lambda: _extract_skills(lines),
+        "link": lambda: _extract_link(text),
+        "work_experience": lambda: _extract_work_experience(text, lines),
+        "work_history": lambda: _extract_work_history(lines),
+        "education_details": lambda: _extract_education(lines),
+    }
+    for field, extractor in extractors.items():
+        if value := extractor():
+            fields[field] = value
 
-	phone_country, phone = _extract_phone(text, country)
-	if phone:
-		fields["mobile_number"] = phone
-	if phone_country:
-		fields["country"] = phone_country
+    phone_country, phone = _extract_phone(text, country)
+    if phone:
+        fields["mobile_number"] = phone
+    if phone_country:
+        fields["country"] = phone_country
 
-	return {"fields": fields}
+    return {"fields": fields}
+
 
 MAX_DOCX_XML_BYTES = 30 * 1024 * 1024
 
 W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
+
 def _month_index(token, is_end):
-	"""'Jan 2019' / '03/2019' / '2019' / 'Present' -> absolute month number."""
-	token = token.strip().lower()
-	today = datetime.date.today()
-	if re.match(r"(present|current|till|date|now|ongoing)", token):
-		return today.year * 12 + today.month - 1
+    """'Jan 2019' / '03/2019' / '2019' / 'Present' -> absolute month number."""
+    token = token.strip().lower()
+    today = datetime.date.today()
+    if re.match(r"(present|current|till|date|now|ongoing)", token):
+        return today.year * 12 + today.month - 1
 
-	year = int(re.search(r"(?:19|20)\d{2}", token).group(0))
-	month = None
+    year = int(re.search(r"(?:19|20)\d{2}", token).group(0))
+    month = None
 
-	word = re.search(r"(" + "|".join(_MONTHS) + r")[a-z]*", token)
-	if word:
-		month = _MONTHS.index(word.group(1)) + 1
-	else:
-		num = re.match(r"(\d{1,2})\s*[/.\-]", token)
-		if num and 1 <= int(num.group(1)) <= 12:
-			month = int(num.group(1))
+    word = re.search(r"(" + "|".join(_MONTHS) + r")[a-z]*", token)
+    if word:
+        month = _MONTHS.index(word.group(1)) + 1
+    else:
+        num = re.match(r"(\d{1,2})\s*[/.\-]", token)
+        if num and 1 <= int(num.group(1)) <= 12:
+            month = int(num.group(1))
 
-	if month is None:  # year only
-		month = 12 if is_end else 1
-	return year * 12 + month - 1
+    if month is None:  # year only
+        month = 12 if is_end else 1
+    return year * 12 + month - 1
 
 
 def _extract_experience(text, lines):
-	"""Total work experience in years (float) or ''."""
-	# 1) Resume itself says "5 years of experience"
-	for pattern in (EXP_STATED_RE, EXP_LABEL_RE):
-		match = pattern.search(text)
-		if match:
-			years = float(match.group(1))
-			if pattern.groups > 1 and match.group(2):
-				years += int(match.group(2)) / 12
-			if 0 < years <= 50:
-				return round(years, 1)
+    """Total work experience in years (float) or ''."""
+    # 1) Resume itself says "5 years of experience"
+    for pattern in (EXP_STATED_RE, EXP_LABEL_RE):
+        match = pattern.search(text)
+        if match:
+            years = float(match.group(1))
+            if pattern.groups > 1 and match.group(2):
+                years += int(match.group(2)) / 12
+            if 0 < years <= 50:
+                return round(years, 1)
 
-	# 2) Calculate from date ranges inside the Experience section
-	section, inside = [], False
-	for line in lines:
-		if not inside:
-			inside = bool(EXP_HEAD_RE.match(line))
-			continue
-		if EXP_END_RE.match(line):
-			break
-		section.append(line)
+    # 2) Calculate from date ranges inside the Experience section
+    section, inside = [], False
+    for line in lines:
+        if not inside:
+            inside = bool(EXP_HEAD_RE.match(line))
+            continue
+        if EXP_END_RE.match(line):
+            break
+        section.append(line)
 
-	spans = []
-	for match in DATE_RANGE_RE.finditer("\n".join(section)):
-		try:
-			start = _month_index(match.group(1), False)
-			end = _month_index(match.group(2), True)
-		except Exception:
-			continue
-		if end >= start:
-			spans.append((start, end))
+    spans = []
+    for match in DATE_RANGE_RE.finditer("\n".join(section)):
+        try:
+            start = _month_index(match.group(1), False)
+            end = _month_index(match.group(2), True)
+        except Exception:
+            continue
+        if end >= start:
+            spans.append((start, end))
 
-	if not spans:
-		return ""
+    if not spans:
+        return ""
 
-	# merge overlapping jobs so the same months are not counted twice
-	spans.sort()
-	merged = [list(spans[0])]
-	for start, end in spans[1:]:
-		if start <= merged[-1][1] + 1:
-			merged[-1][1] = max(merged[-1][1], end)
-		else:
-			merged.append([start, end])
+    # merge overlapping jobs so the same months are not counted twice
+    spans.sort()
+    merged = [list(spans[0])]
+    for start, end in spans[1:]:
+        if start <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
 
-	months = sum(end - start + 1 for start, end in merged)
-	years = round(months / 12, 1)
-	return years if 0 < years <= 50 else ""
+    months = sum(end - start + 1 for start, end in merged)
+    years = round(months / 12, 1)
+    return years if 0 < years <= 50 else ""
+
+
 def _experience_bucket(years):
-	"""Years (float) -> option of the Work Experience select field."""
-	if years >= 10:
-		return "10+ years"
-	if years >= 5:
-		return "5+ years"
-	if years >= 4:
-		return "4-5 years"
-	if years >= 2:
-		return "2-4 years"
-	return "0-2 years"
+    """Years (float) -> option of the Work Experience select field."""
+    if years >= 10:
+        return "10+ years"
+    if years >= 5:
+        return "5+ years"
+    if years >= 4:
+        return "4-5 years"
+    if years >= 2:
+        return "2-4 years"
+    return "0-2 years"
 
 
 def _extract_work_experience(text, lines):
-	years = _extract_experience(text, lines)
-	if years != "":
-		return _experience_bucket(years)
-	if re.search(r"\bfresher\b", text, re.IGNORECASE):
-		return "Fresher"
-	return ""
+    years = _extract_experience(text, lines)
+    if years != "":
+        return _experience_bucket(years)
+    if re.search(r"\bfresher\b", text, re.IGNORECASE):
+        return "Fresher"
+    return ""
+
 
 def _get_resume_text(file_url):
-    extension = os.path.splitext(file_url.split("?", 1)[0])[1].lower()
-
-    if extension != ".docx":
-        return get_resume_text(file_url)
-
-    file_name = frappe.db.get_value("File", {"file_url": file_url}, "name")
-    if not file_name:
-        raise ATSResumeError(_("Resume file not found."))
-
-    path = frappe.get_doc("File", file_name).get_full_path()
-
-    if not os.path.isfile(path):
-        raise ATSResumeError(_("Resume file not found."))
-
-    try:
-        text = _read_docx_in_order(path)
-    except Exception as e:
-        frappe.log_error(title="Resume DOCX read failed",
-                         message=frappe.get_traceback())
-        raise ATSResumeError(
-            _("Could not read the resume. Check that it is a valid, unprotected DOCX.")
-        ) from e
-
-    if not text.strip():
-        raise ATSResumeError(_("No text found in the resume."))
-
-    return text
-
-
+    # File lookup, S3 download and errors are handled in job_applicant_ats_utils.
+    # DOCX files are read with _read_docx_in_order below.
+    return get_resume_text(file_url, docx_reader=_read_docx_in_order)
 
 
 def _xml_parse(data):
@@ -540,155 +522,156 @@ def _xml_parse(data):
         )
     try:
         return ET.fromstring(
-            data,forbid_dtd=True,forbid_entities=True,forbid_external=True,
+            data, forbid_dtd=True, forbid_entities=True, forbid_external=True,
         )
     except ET.ParseError:
         frappe.throw(_("Invalid XML content found in the DOCX file."))
     except Exception:
         frappe.log_error(
-            frappe.get_traceback(),
-            "DOCX XML Parsing Error",
+            title="DOCX XML Parsing Error",
+            message=frappe.get_traceback(),
         )
         frappe.throw(_("Unable to read XML content from the DOCX file."))
 
 
-
 def _para_text(p):
-	"""Text of one <w:p>: runs, tabs and line breaks."""
-	out = []
-	for el in p.iter():
-		if el.tag == W_NS + "t":
-			out.append(el.text or "")
-		elif el.tag == W_NS + "tab":
-			out.append(" ")
-		elif el.tag in (W_NS + "br", W_NS + "cr"):
-			out.append("\n")
-	return "".join(out)
+    """Text of one <w:p>: runs, tabs and line breaks."""
+    out = []
+    for el in p.iter():
+        if el.tag == W_NS + "t":
+            out.append(el.text or "")
+        elif el.tag == W_NS + "tab":
+            out.append(" ")
+        elif el.tag in (W_NS + "br", W_NS + "cr"):
+            out.append("\n")
+    return "".join(out)
 
 
 def _walk_body(parent, lines):
-	for child in parent:
-		if child.tag == W_NS + "p":
-			lines.append(_para_text(child))
+    for child in parent:
+        if child.tag == W_NS + "p":
+            lines.append(_para_text(child))
 
-		elif child.tag == W_NS + "tbl":
-			for row in child.findall(W_NS + "tr"):
-				cells = []
-				for cell in row.findall(W_NS + "tc"):
-					value = " ".join(
-						" ".join(_para_text(p) for p in cell.iter(W_NS + "p")).split()
-					)
-					if value and (not cells or cells[-1] != value):
-						cells.append(value)
-				if len(cells) >= 2:
-					lines.append(f"{cells[0]}: {', '.join(cells[1:])}")
-				elif cells:
-					lines.append(cells[0])
+        elif child.tag == W_NS + "tbl":
+            for row in child.findall(W_NS + "tr"):
+                cells = []
+                for cell in row.findall(W_NS + "tc"):
+                    value = " ".join(
+                        " ".join(_para_text(p) for p in cell.iter(W_NS + "p")).split()
+                    )
+                    if value and (not cells or cells[-1] != value):
+                        cells.append(value)
+                if len(cells) >= 2:
+                    lines.append(f"{cells[0]}: {', '.join(cells[1:])}")
+                elif cells:
+                    lines.append(cells[0])
 
-		elif child.tag == W_NS + "sdt":  # content controls wrap real content
-			for content in child.findall(W_NS + "sdtContent"):
-				_walk_body(content, lines)
+        elif child.tag == W_NS + "sdt":  # content controls wrap real content
+            for content in child.findall(W_NS + "sdtContent"):
+                _walk_body(content, lines)
 
 
 def _read_docx_in_order(path):
-	import zipfile
+    import zipfile
 
-	lines = []
-	with zipfile.ZipFile(path) as z:
-		names = z.namelist()
-		document = "word/document.xml"
-		if document not in names:
-			raise ValueError("Not a valid DOCX file")
+    lines = []
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        document = "word/document.xml"
+        if document not in names:
+            raise ValueError("Not a valid DOCX file")
 
-		def read(name):
-			if z.getinfo(name).file_size > MAX_DOCX_XML_BYTES:
-				raise ValueError("DOCX part is too large")
-			return z.read(name)
+        def read(name):
+            if z.getinfo(name).file_size > MAX_DOCX_XML_BYTES:
+                raise ValueError("DOCX part is too large")
+            return z.read(name)
 
-		body = _xml_parse(read("word/document.xml")).find(W_NS + "body")
-		if body is not None:
-			_walk_body(body, lines)
+        body = _xml_parse(read(document)).find(W_NS + "body")
+        if body is not None:
+            _walk_body(body, lines)
 
-		for name in sorted(names):
-			if name.startswith(("word/header", "word/footer")) and name.endswith(".xml"):
-				_walk_body(_xml_parse(read(name)), lines)
+        for name in sorted(names):
+            if name.startswith(("word/header", "word/footer")) and name.endswith(".xml"):
+                _walk_body(_xml_parse(read(name)), lines)
 
-	return "\n".join(lines)
+    return "\n".join(lines)
+
 
 def _extract_email(text):
-	match = EMAIL_RE.search(text)
-	return match.group(0).lower().rstrip(".") if match else ""
+    match = EMAIL_RE.search(text)
+    return match.group(0).lower().rstrip(".") if match else ""
 
 
 def _extract_name(lines):
-	for line in lines[:10]:
-		line = line.strip(" \t|•-–—:,")
-		if not line or NAME_SKIP_RE.search(line):
-			continue
-		words = line.split()
-		if 2 <= len(words) <= 4 and all(NAME_WORD_RE.fullmatch(w) for w in words):
-			return " ".join(w.capitalize() if w.isupper() else w for w in words)
-	return ""
+    for line in lines[:10]:
+        line = line.strip(" \t|•-–—:,")
+        if not line or NAME_SKIP_RE.search(line):
+            continue
+        words = line.split()
+        if 2 <= len(words) <= 4 and all(NAME_WORD_RE.fullmatch(w) for w in words):
+            return " ".join(w.capitalize() if w.isupper() else w for w in words)
+    return ""
 
 
 def _extract_link(text):
-	for pattern in (LINKEDIN_RE, GITHUB_RE):
-		match = pattern.search(text)
-		if match:
-			url = match.group(0).rstrip(".,);/")
-			return url if url.lower().startswith("http") else "https://" + url
-	return ""
+    for pattern in (LINKEDIN_RE, GITHUB_RE):
+        match = pattern.search(text)
+        if match:
+            url = match.group(0).rstrip(".,);/")
+            return url if url.lower().startswith("http") else "https://" + url
+    return ""
 
 
 def _extract_skills(lines):
-	items = []
-	collecting = False
-	taken = 0
+    items = []
+    collecting = False
+    taken = 0
 
-	for line in lines:
-		line = line.strip()
-		if not collecting:
-			match = SKILL_HEAD_RE.match(line)
-			if not match:
-				continue
-			collecting = True
-			rest = match.group(1).strip()
-			if rest:
-				items.append(rest)
-			continue
-		if STOP_HEAD_RE.match(line) or taken >=20:
-			break
-		if line:
-			items.append(line)
-			taken += 1
-	skills, seen = [], set()
-	seen=set()
-	for chunk in items:
-		if ":" in chunk:
-			chunk = chunk.split(":", 1)[1]
-		chunk = re.sub(r"\([^)]*\)", "", chunk)
-		parts = re.split(r"[,;|•·●▪◦]+", chunk)
-		for part in parts:
-			skill = part.strip(" \t-–—*")
-			if not (2 <= len(skill) <= 40) or len(skill.split()) > 5:
-				continue
-			key = skill.casefold()
-			if key in seen:
-				continue
-			seen.add(key)
-			skills.append(skill)
-			if len(skills) >= MAX_SKILLS:
-				return ", ".join(skills)
-	return ", ".join(skills)
+    for line in lines:
+        line = line.strip()
+        if not collecting:
+            match = SKILL_HEAD_RE.match(line)
+            if not match:
+                continue
+            collecting = True
+            rest = match.group(1).strip()
+            if rest:
+                items.append(rest)
+            continue
+        if STOP_HEAD_RE.match(line) or taken >= 20:
+            break
+        if line:
+            items.append(line)
+            taken += 1
+
+    skills, seen = [], set()
+    for chunk in items:
+        if ":" in chunk:
+            chunk = chunk.split(":", 1)[1]
+        chunk = re.sub(r"\([^)]*\)", "", chunk)
+        parts = re.split(r"[,;|•·●▪◦]+", chunk)
+        for part in parts:
+            skill = part.strip(" \t-–—*")
+            if not (2 <= len(skill) <= 40) or len(skill.split()) > 5:
+                continue
+            key = skill.casefold()
+            if key in seen:
+                continue
+            seen.add(key)
+            skills.append(skill)
+            if len(skills) >= MAX_SKILLS:
+                return ", ".join(skills)
+    return ", ".join(skills)
+
 
 def _country_rules():
-	rows = frappe.get_all(
-		"Country",
-		fields=["name", "custom_phone_code", "custom_max_length"],
-		filters={"custom_phone_code": ["is", "set"]},
-	)
-	return [
-        {"name": row.name,"code": code,"length": length,}
+    rows = frappe.get_all(
+        "Country",
+        fields=["name", "custom_phone_code", "custom_max_length"],
+        filters={"custom_phone_code": ["is", "set"]},
+    )
+    return [
+        {"name": row.name, "code": code, "length": length}
         for row in rows
         if (code := re.sub(r"\D", "", row.custom_phone_code or ""))
         and (length := int(row.custom_max_length or 0))
@@ -696,213 +679,215 @@ def _country_rules():
 
 
 def _fit_to_country(digits, rule):
-	code, length = rule["code"], rule["length"]
-	if digits.startswith(code) and len(digits) == len(code) + length:
-		return digits[len(code):]
-	if len(digits) == length:
-		return digits
-	if digits.startswith("0") and len(digits) - 1 == length:
-		return digits[1:]
-	return None
+    code, length = rule["code"], rule["length"]
+    if digits.startswith(code) and len(digits) == len(code) + length:
+        return digits[len(code):]
+    if len(digits) == length:
+        return digits
+    if digits.startswith("0") and len(digits) - 1 == length:
+        return digits[1:]
+    return None
 
 
 def _extract_phone(text, country=None):
-	rules = _country_rules()
-	by_name = {rule["name"]: rule for rule in rules}
+    rules = _country_rules()
+    by_name = {rule["name"]: rule for rule in rules}
 
-	default_country = country or frappe.db.get_single_value(
+    default_country = country or frappe.db.get_single_value(
         "System Settings", "country"
     )
 
-	for match in PHONE_RE.finditer(text):
-		raw = match.group(1).strip()
-		digits = re.sub(r"\D", "", raw)
+    for match in PHONE_RE.finditer(text):
+        raw = match.group(1).strip()
+        digits = re.sub(r"\D", "", raw)
 
-		if not 10 <= len(digits) <= 15:
-			continue
+        if not 10 <= len(digits) <= 15:
+            continue
 
-		rule = by_name.get(default_country)
-		if rule and not raw.startswith("+"):
-			local = _fit_to_country(digits, rule)
-			if local:
-				return ("" if country else rule["name"]), f"+{rule['code']}-{local}"
-		sorted_rules = sorted(rules,key=lambda x: len(x["code"]),reverse=True)
-		if raw.startswith("+"):
-			for r in sorted_rules:
-				if digits.startswith(r["code"]) and len(digits) == len(r["code"]) + r["length"]:
-					if country and country != r["name"]:
-						chosen = by_name.get(country)
-						if not chosen or chosen["code"] != r["code"]:
-							break
-						r = chosen
-					return ("" if country else r["name"]), f"+{r['code']}-{digits[len(r['code']):]}"
+        rule = by_name.get(default_country)
+        if rule and not raw.startswith("+"):
+            local = _fit_to_country(digits, rule)
+            if local:
+                return ("" if country else rule["name"]), f"+{rule['code']}-{local}"
+        sorted_rules = sorted(rules, key=lambda x: len(x["code"]), reverse=True)
+        if raw.startswith("+"):
+            for r in sorted_rules:
+                if digits.startswith(r["code"]) and len(digits) == len(r["code"]) + r["length"]:
+                    if country and country != r["name"]:
+                        chosen = by_name.get(country)
+                        if not chosen or chosen["code"] != r["code"]:
+                            break
+                        r = chosen
+                    return ("" if country else r["name"]), f"+{r['code']}-{digits[len(r['code']):]}"
 
-	return "", ""
+    return "", ""
+
+
 FIELD_MAP = {
-	"skills": "custom_required_skils",   # <-- VERIFY spelling in Customize Form (Skill Set field)
-	"link": "resume_link",               # <-- VERIFY (LinkedIn / Portfolio Link). NOT resume_attachment!
+    "skills": "custom_required_skils",  # <-- VERIFY spelling in Customize Form (Skill Set field)
+    "link": "resume_link",  # <-- VERIFY (LinkedIn / Portfolio Link). NOT resume_attachment!
 }
 
 DIRECT_FIELDS = (
-	"job_title",
-	"custom_work_type",
-	"applicant_name",
-	"email_id",
-	"custom_mobile_number",
-	"country",
-	"resume_attachment",
-	"custom_work_experience",
+    "job_title",
+    "custom_work_type",
+    "applicant_name",
+    "email_id",
+    "custom_mobile_number",
+    "country",
+    "resume_attachment",
+    "custom_work_experience",
 )
-
 
 
 @frappe.whitelist()
 def create_applicant_from_resume(data):
-	"""Create a Job Applicant from the values confirmed in the dialog.
+    """Create a Job Applicant from the values confirmed in the dialog.
 
-	All normal validations in job_applicant.py (phone, resume extension, ATS score,
-	workflow) still run, because this uses doc.insert() with the user's permissions.
-	"""
-	frappe.has_permission("Job Applicant", "create", throw=True)
+    All normal validations in job_applicant.py (phone, resume extension, ATS score,
+    workflow) still run, because this uses doc.insert() with the user's permissions.
+    """
+    frappe.has_permission("Job Applicant", "create", throw=True)
 
-	data = frappe.parse_json(data) or {}
-	meta = frappe.get_meta("Job Applicant")
+    data = frappe.parse_json(data) or {}
+    meta = frappe.get_meta("Job Applicant")
 
-	values = {key: data[key] for key in DIRECT_FIELDS if data.get(key)}
+    values = {key: data[key] for key in DIRECT_FIELDS if data.get(key)}
 
-	for key, fieldname in FIELD_MAP.items():
-		if not data.get(key) or not meta.has_field(fieldname):
-			continue
+    for key, fieldname in FIELD_MAP.items():
+        if not data.get(key) or not meta.has_field(fieldname):
+            continue
 
-		df = meta.get_field(fieldname)
-		if df.fieldtype == "Table MultiSelect":
-			skills = [
-				skill.strip()
-				for skill in data[key].split(",")
-				if skill.strip()
-			]
-			skill_rows = []
-			seen = set()
-			for skill in skills:
-				normalized = skill.casefold()
-				if normalized in seen:
-					continue
-				seen.add(normalized)
+        df = meta.get_field(fieldname)
+        if df.fieldtype == "Table MultiSelect":
+            skills = [
+                skill.strip()
+                for skill in data[key].split(",")
+                if skill.strip()
+            ]
+            skill_rows = []
+            seen = set()
+            for skill in skills:
+                normalized = skill.casefold()
+                if normalized in seen:
+                    continue
+                seen.add(normalized)
 
-				existing = frappe.db.get_value(
-					"Required Skills",
-					{"skills": skill},
-					"name",
-				)
-				if not existing:
-					skill_doc = frappe.get_doc({
-						"doctype": "Required Skills",
-						"skills": skill,
-					})
-					skill_doc.insert(ignore_permissions=True)
-					existing = skill_doc.name
+                existing = frappe.db.get_value(
+                    "Required Skills",
+                    {"skills": skill},
+                    "name",
+                )
+                if not existing:
+                    skill_doc = frappe.get_doc({
+                        "doctype": "Required Skills",
+                        "skills": skill,
+                    })
+                    skill_doc.insert(ignore_permissions=True)
+                    existing = skill_doc.name
 
-				skill_rows.append({"required_skills": existing})
-			values[fieldname] = skill_rows
-		else:
-			values[fieldname] = data[key]
+                skill_rows.append({"required_skills": existing})
+            values[fieldname] = skill_rows
+        else:
+            values[fieldname] = data[key]
 
+    # Same Job Opening mapping that the form JS (fetch_job_opening_details) does
+    if values.get("job_title"):
+        opening = frappe.db.get_value(
+            "Job Opening",
+            values["job_title"],
+            [
+                "custom_work_type",
+                "department",
+                "custom_department_external",
+                "custom_project",
+                "custom_client",
+                "custom_end_clients",
+            ],
+            as_dict=True,
+        )
+        if opening:
+            work_type = opening.custom_work_type or values.get("custom_work_type")
+            if work_type:
+                values["custom_work_type"] = work_type
+            if work_type == "Internal":
+                values["custom_department"] = opening.department or ""
+            elif work_type == "External":
+                values["custom_department_external"] = opening.custom_department_external or ""
+            values["custom_project"] = opening.custom_project or ""
+            values["custom_client"] = opening.custom_client or ""
+            values["custom_end_client"] = opening.custom_end_clients or ""
 
-	# Same Job Opening mapping that the form JS (fetch_job_opening_details) does
-	if values.get("job_title"):
-		opening = frappe.db.get_value(
-			"Job Opening",
-			values["job_title"],
-			[
-				"custom_work_type",
-				"department",
-				"custom_department_external",
-				"custom_project",
-				"custom_client",
-				"custom_end_clients",
-			],
-			as_dict=True,
-		)
-		if opening:
-			work_type = opening.custom_work_type or values.get("custom_work_type")
-			if work_type:
-				values["custom_work_type"] = work_type
-			if work_type == "Internal":
-				values["custom_department"] = opening.department or ""
-			elif work_type == "External":
-				values["custom_department_external"] = opening.custom_department_external or ""
-			values["custom_project"] = opening.custom_project or ""
-			values["custom_client"] = opening.custom_client or ""
-			values["custom_end_client"] = opening.custom_end_clients or ""
+    # Drop anything that is not a real field (protects against typos in custom names)
+    values = {k: v for k, v in values.items() if meta.has_field(k)}
 
-	# Drop anything that is not a real field (protects against typos in custom names)
-	values = {k: v for k, v in values.items() if meta.has_field(k)}
+    doc = frappe.get_doc({"doctype": "Job Applicant", **values})
+    doc.insert()
 
-	doc = frappe.get_doc({"doctype": "Job Applicant", **values})
-	doc.insert()
+    # Status / Workflow State rules:
+    #   Job Opening selected     -> Associated / Associated
+    #   no Job Opening           -> Open / Open   (set by validate_job_applicant)
+    _apply_open_or_associated(doc)
 
-	# Status / Workflow State rules:
-	#   Job Opening selected     -> Associated / Associated
-	#   no Job Opening           -> Open / Open   (set by validate_job_applicant)
-	_apply_open_or_associated(doc)
-
-	doc.reload()
-	return {
-		"name": doc.name,
-		"status": doc.status,
-		"workflow_state": doc.workflow_state,
-	}
+    doc.reload()
+    return {
+        "name": doc.name,
+        "status": doc.status,
+        "workflow_state": doc.workflow_state,
+    }
 
 
 def _apply_open_or_associated(doc):
-	"""Make sure status and workflow_state follow the Job Opening rule."""
-	doc.reload()  # an after_insert hook may already have associated it
+    """Make sure status and workflow_state follow the Job Opening rule."""
+    doc.reload()  # an after_insert hook may already have associated it
 
-	if not doc.job_title:
-		# No Job Opening -> must stay Open / Open
-		if doc.status != "Open" or doc.workflow_state != "Open":
-			frappe.db.set_value(
-				"Job Applicant",
-				doc.name,
-				{"status": "Open", "workflow_state": "Open"},
-				update_modified=False,
-			)
-		return
+    if not doc.job_title:
+        # No Job Opening -> must stay Open / Open
+        if doc.status != "Open" or doc.workflow_state != "Open":
+            frappe.db.set_value(
+                "Job Applicant",
+                doc.name,
+                {"status": "Open", "workflow_state": "Open"},
+                update_modified=False,
+            )
+        return
 
-	# Job Opening selected -> Associated. Reuse the existing logic in job_applicant.py
-	# (tries the workflow "Associate" action, falls back to setting the fields).
-	if doc.workflow_state in (None, "", "Open"):
-		from teceze.teceze.overrides.job_applicant import auto_associate_job_applicant
+    # Job Opening selected -> Associated. Reuse the existing logic in job_applicant.py
+    # (tries the workflow "Associate" action, falls back to setting the fields).
+    if doc.workflow_state in (None, "", "Open"):
+        from teceze.teceze.overrides.job_applicant import auto_associate_job_applicant
 
-		auto_associate_job_applicant(doc)
-		doc.reload()
+        auto_associate_job_applicant(doc)
+        doc.reload()
 
-	# The workflow can move workflow_state without touching status: keep both equal
-	if doc.workflow_state == "Associated" and doc.status != "Associated":
-		frappe.db.set_value(
-			"Job Applicant", doc.name, "status", "Associated", update_modified=False
-		)
+    # The workflow can move workflow_state without touching status: keep both equal
+    if doc.workflow_state == "Associated" and doc.status != "Associated":
+        frappe.db.set_value(
+            "Job Applicant", doc.name, "status", "Associated", update_modified=False
+        )
+
+
 @frappe.whitelist()
 def get_skill_rows(skills):
-	if not (
-		frappe.has_permission("Job Applicant", "create")
-		or frappe.has_permission("Job Applicant", "write")
-	):
-		frappe.throw(_("Not permitted."), frappe.PermissionError)
+    if not (
+        frappe.has_permission("Job Applicant", "create")
+        or frappe.has_permission("Job Applicant", "write")
+    ):
+        frappe.throw(_("Not permitted."), frappe.PermissionError)
 
-	names = []
-	for skill in skills.split(","):
-		skill = skill.strip()
-		if not skill:
-			continue
+    names = []
+    for skill in skills.split(","):
+        skill = skill.strip()
+        if not skill:
+            continue
 
-		name = frappe.db.get_value("Required Skills", {"skills": skill}, "name")
-		if not name:
-			doc = frappe.get_doc({"doctype": "Required Skills", "skills": skill})
-			doc.insert(ignore_permissions=True)
-			name = doc.name
+        name = frappe.db.get_value("Required Skills", {"skills": skill}, "name")
+        if not name:
+            doc = frappe.get_doc({"doctype": "Required Skills", "skills": skill})
+            doc.insert(ignore_permissions=True)
+            name = doc.name
 
-		if name not in names:
-			names.append(name)
+        if name not in names:
+            names.append(name)
 
-	return names
+    return names

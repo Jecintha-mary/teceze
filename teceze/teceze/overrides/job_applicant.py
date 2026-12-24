@@ -162,26 +162,22 @@ def validate_onboarding_checklist_before_joined(doc):
             title=_("Onboarding Checklist Incomplete"),
         )
 
+
 def auto_associate_job_applicant(doc, method=None):
-    """Imported/created applicants with a Job Opening become Associated."""
+    """Automatically associate an applicant through the configured workflow."""
+
     if not doc.job_title or doc.workflow_state != "Open":
         return
 
     try:
-        applicant = frappe.get_doc("Job Applicant", doc.name)
-        apply_workflow(applicant, "Associate")
+        apply_workflow(doc, "Associate")
+
     except Exception:
-        # Fallback: user may not have the workflow transition permission
         frappe.log_error(
             title=f"Auto associate failed: {doc.name}",
             message=traceback.format_exc(),
         )
-        frappe.db.set_value(
-            "Job Applicant",
-            doc.name,
-            {"workflow_state": "Associated", "status": "Associated"},
-            update_modified=False,
-        )
+        raise
 
 
 # ---------------------------------------------------------

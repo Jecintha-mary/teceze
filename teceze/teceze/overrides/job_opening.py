@@ -3,7 +3,33 @@ import frappe
 from frappe import _
 from hrms.hr.doctype.job_opening.job_opening import JobOpening
 
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def get_recruitment_users(doctype, txt, searchfield, start, page_len, filters):
+    allowed_roles = (
+        "Recruiter Lead",
+        "Recruiter",
+        "HR Manager",
+        "HR User"
+    )
 
+    return frappe.db.sql("""
+        SELECT DISTINCT u.name
+        FROM `tabUser` u
+        INNER JOIN `tabHas Role` r ON r.parent = u.name
+        WHERE
+            u.enabled = 1
+            AND u.name NOT IN ('Administrator', 'Guest')
+            AND r.role IN %(roles)s
+            AND u.name LIKE %(txt)s
+        ORDER BY u.name
+        LIMIT %(start)s, %(page_len)s
+    """, {
+        "roles": allowed_roles,
+        "txt": f"%{txt}%",
+        "start": start,
+        "page_len": page_len
+    })
 # --------------------------------------------------
 # Job Opening KPI Dashboard API
 # --------------------------------------------------
@@ -199,9 +225,7 @@ class CustomJobOpening(JobOpening):
             self.route = (
                 f"{self.route}-{frappe.scrub(self.name)}"
             )
-    def on_update(self):
-        super().on_update()
-
+            
     def validate_current_vacancies(self):
 
         if not self.designation:

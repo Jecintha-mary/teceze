@@ -120,7 +120,7 @@ def get_job_opening_details(job_opening: str) -> dict | None:
 	return {key: values.get(field) for key, field in fields.items()} if values else None
 
 
-def get_resume_text(file_url: str) -> str:
+def get_resume_text(file_url: str, docx_reader=None) -> str:
 	"""Text of an uploaded PDF/DOCX resume (local or S3)."""
 	import tempfile
 	from urllib.parse import parse_qs, urlparse
@@ -133,26 +133,31 @@ def get_resume_text(file_url: str) -> str:
 	extension = os.path.splitext(file.file_name or "")[1].lower()
 	if extension not in (".pdf", ".docx"):
 		raise ATSResumeError(_("Only PDF and DOCX resumes can be read."))
-	reader = _read_pdf if extension == ".pdf" else _read_docx
+	reader = _read_pdf if extension == ".pdf" else (docx_reader or _read_docx)
 
 	try:
-		key = parse_qs(urlparse(file_url).query).get("key")
-		if key:  # S3 file
+		# S3 private: key is in the URL
+		key = parse_qs(urlparse(file_url).query).get("key", [None])[0]
+		# S3 public (CloudFront): key is in content_hash
+		if not key and file_url.startswith(("http://", "https://")):
+			key = file.content_hash
+
+		if key:  # S3
 			from frappe_s3_attachment.controller import S3Operations
 
 			with tempfile.NamedTemporaryFile(suffix=extension) as tmp:
-				tmp.write(S3Operations().read_file_from_s3(key[0])["Body"].read())
+				tmp.write(S3Operations().read_file_from_s3(key)["Body"].read())
 				tmp.flush()
 				text = reader(tmp.name)
-		else:
+		else:  # local: /files/ or /private/files/
 			text = reader(file.get_full_path())
 	except Exception as e:
+		frappe.log_error(title="Resume read failed", message=frappe.get_traceback())
 		raise ATSResumeError(_("Could not read the resume.")) from e
 
 	if not text.strip():
 		raise ATSResumeError(_("No text found in the resume."))
 	return text
-
 
 @frappe.whitelist()
 def get_skill_rows(skills):

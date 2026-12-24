@@ -909,6 +909,18 @@ function open_applicant_dialog(frm) {
                     name: frm._country_currency || ["=", ""]
                 }
             }));
+            frm.set_query("custom_assigned_recruiter", function () {
+                return {
+                    query: "teceze.teceze.overrides.job_opening.get_recruitment_users"
+                };
+            });
+            frm.set_query("custom_hiring_manager", function () {
+                return {
+                    filters: {
+                        enabled: 1
+                    }
+                };
+            });
         },
 
         custom_client(frm) {

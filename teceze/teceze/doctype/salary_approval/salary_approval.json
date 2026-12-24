@@ -35,7 +35,12 @@
   "net_pay",
   "salary_details_section",
   "column_break_jfvo",
-  "salary_components"
+  "salary_components",
+  "annual_medical_insurance",
+  "custom_salary_calculation_type",
+  "custom_pf_employer_contribution",
+  "custom_mon_variable",
+  "custom_year_medical_insurance"
  ],
  "fields": [
   {
@@ -132,7 +137,7 @@
   {
    "fieldname": "yearly_variable",
    "fieldtype": "Currency",
-   "label": "Annual Variable Pay",
+   "label": "Annual Variable",
    "read_only": 1
   },
   {
@@ -144,7 +149,7 @@
   {
    "fieldname": "monthly_gross",
    "fieldtype": "Currency",
-   "label": "Monthly Gross Salary",
+   "label": "Base (Gross Salary)",
    "read_only": 1
   },
   {
@@ -187,6 +192,7 @@
   {
    "fieldname": "approval_remarks",
    "fieldtype": "Small Text",
+   "hidden": 1,
    "label": "Approval Remarks"
   },
   {
@@ -207,12 +213,39 @@
    "fieldtype": "Table",
    "label": "Salary Component Breakdown",
    "options": "Salary Approval Component"
+  },
+  {
+   "default": "Above 25K",
+   "fieldname": "custom_salary_calculation_type",
+   "fieldtype": "Select",
+   "label": "Salary Calculation Type",
+   "options": "\nBelow 25K\nAbove 25K"
+  },
+  {
+   "fieldname": "custom_pf_employer_contribution",
+   "fieldtype": "Currency",
+   "label": "Annual PF Employer Contribution"
+  },
+  {
+   "fieldname": "annual_medical_insurance",
+   "fieldtype": "Currency",
+   "label": "Annual Medical Insurance"
+  },
+  {
+   "fieldname": "custom_mon_variable",
+   "fieldtype": "Currency",
+   "label": "Monthly Variable"
+  },
+  {
+   "fieldname": "custom_year_medical_insurance",
+   "fieldtype": "Currency",
+   "label": "Monthly Medical Insurance"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-19 21:10:37.642330",
+ "modified": "2026-12-24 12:54:35.873452",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Salary Approval",

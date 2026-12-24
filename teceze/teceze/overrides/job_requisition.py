@@ -34,7 +34,7 @@ def create_job_opening(doc, method=None):
         "posted_on": now_datetime(),
         "status": "In Progress",
         "custom_hiring_manager": doc.custom_request_owner,
-        "custom_required_skils": doc.custom_required_skills,
+        "custom_required_skillss": doc.custom_required_skills,
         "job_requisition": doc.name,
     }
 

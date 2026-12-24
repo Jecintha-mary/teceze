@@ -1,6 +1,7 @@
 import frappe
 import pytz
 import requests
+import base64
 from frappe import _
 from frappe.utils import now_datetime,add_to_date, get_datetime
 
@@ -62,13 +63,21 @@ def _call(method, url, **kwargs):
     return r
 
 
-def get_organizer():
-    user ="HR Teceze"
-    # user = frappe.session.user
-    email ="erp.next@teceze.com"
-    # email = frappe.db.get_value("User", user, "email"
+# def get_organizer():
+#     user ="HR Teceze"
+#     # user = frappe.session.user
+#     email ="erp.next@teceze.com"
+#     # email = frappe.db.get_value("User", user, "email"
+#     return email
+def get_default_outgoing_email():
+    email = frappe.db.get_value(
+        "Email Account",
+        {"default_outgoing": 1, "enable_outgoing": 1},
+        "email_id",
+    )
+    if not email:
+        frappe.throw(_("Please set a Default Outgoing Email Account."))
     return email
-
 
 def _to_utc(dt, tz_name=None):
     tz_name = (tz_name
@@ -87,7 +96,7 @@ def _attendees(attendees):
     ]
 
 
-def create_teams_meeting(subject, start, end, attendees, organizer, body="", timezone=None,reminder_minutes=None):
+def create_teams_meeting(subject, start, end, attendees, organizer, body="", timezone=None,reminder_minutes=None,attachment=None):
     payload = {
         "subject": subject,
         "body": {"contentType": "HTML", "content": body},
@@ -98,6 +107,7 @@ def create_teams_meeting(subject, start, end, attendees, organizer, body="", tim
         "onlineMeetingProvider": "teamsForBusiness",
         "showAs": "busy",
         "reminderMinutesBeforeStart": reminder_minutes,
+        "attendees": [] if attachment else _attendees(attendees),
     }
     r = _call("POST", f"{GRAPH}/users/{organizer}/events", json=payload)
     if not r.ok:
@@ -113,6 +123,21 @@ def create_teams_meeting(subject, start, end, attendees, organizer, body="", tim
         _call("DELETE", f"{GRAPH}/users/{organizer}/events/{res['id']}")
         frappe.log_error(frappe.as_json(res), "Teams event created without join URL")
         frappe.throw(_("Teams meeting link could not be generated. Check the organizer's Teams license."))
+
+    if attachment:
+        url = f"{GRAPH}/users/{organizer}/events/{res['id']}"
+        file_name, content = attachment
+        r = _call("POST", f"{url}/attachments", json={
+            "@odata.type": "#microsoft.graph.fileAttachment",
+            "name": file_name,
+            "contentBytes": base64.b64encode(content).decode(),
+        })
+        if r.ok:
+            r = _call("PATCH", url, json={"attendees": _attendees(attendees)})
+        if not r.ok:
+            frappe.log_error(r.text, "Teams resume attach failed")
+            _call("DELETE", url)
+            frappe.throw(_("Could not attach the resume to the meeting."))
 
     return res["id"], join_url
 

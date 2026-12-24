@@ -325,8 +325,56 @@ frappe.ui.form.on("Interview", {
             },
         });
     },
+    
+    async job_applicant(frm) {
+        if (!frm.doc.job_applicant) return;
+    
+        const selected_applicant = frm.doc.job_applicant;
+    
+        const mapping = {
+            designation: "designation",
+            custom_department: "custom_department",
+            resume_link: "resume_link",
+            custom_resume: "resume_attachment",
+            custom_cover_letter: "cover_letter",
+            custom_work_type: "custom_work_type",
+            custom_project: "custom_project",
+            custom_client: "custom_client",
+            custom_end_client: "custom_end_client"
+        };
+    
+        try {
+            const r = await frappe.db.get_value(
+                "Job Applicant",
+                selected_applicant,
+                Object.values(mapping)
+            );
+    
+            if (frm.doc.job_applicant !== selected_applicant) return;
+            if (!r.message) return;
+    
+            for (const [target, source] of Object.entries(mapping)) {
+                if (frm.fields_dict[target]) {
+                    await frm.set_value(
+                        target,
+                        r.message[source] || ""
+                    );
+                }
+            }
+    
+        } catch (error) {
+            console.error("Applicant mapping failed:", error);
+            frappe.msgprint(
+                __("Unable to fetch Job Applicant details.")
+            );
+        }
+    },
+
 
     refresh(frm) {
+        frm.set_query("interviewer", "interview_details", () => ({
+            query: "teceze.teceze.overrides.interview.get_interviewers"
+        }));
         const date_field = frm.fields_dict.scheduled_on;
         if (!date_field || !date_field.datepicker) return;
 

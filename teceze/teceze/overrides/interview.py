@@ -5,7 +5,7 @@ from frappe.model.workflow import apply_workflow
 from frappe.utils import getdate, today, get_time, now_datetime, get_datetime
 from teceze.teceze.overrides.teams import (
     create_teams_meeting, update_teams_meeting,
-    cancel_teams_meeting, get_organizer,
+    cancel_teams_meeting, get_default_outgoing_email,
 )
 
 LOG_INTERVIEW = "Log an Interview"
@@ -52,6 +52,24 @@ def is_log_interview(doc):
 
 
 # ---------------- Job Applicant status sync ----------------
+def get_resume(doc):
+    file_url = doc.get("custom_resume") or frappe.db.get_value(
+        "Job Applicant", doc.job_applicant, "resume_attachment")
+    if not file_url:
+        return None
+
+    file = frappe.get_doc("File", {"file_url": file_url})
+    if "frappe_s3_attachment" in file_url or file_url.startswith("http"):
+        from frappe_s3_attachment.controller import S3Operations
+        content = S3Operations().read_file_from_s3(file.content_hash)["Body"].read()
+    else:
+        content = file.get_content()
+        if isinstance(content, str):
+            content = content.encode()
+
+    if len(content) >= 3 * 1024 * 1024:
+        frappe.throw(_("Resume must be smaller than 3 MB."))
+    return file.file_name, content
 
 def _skip(doc, reason):
     frappe.log_error(
@@ -180,6 +198,9 @@ def validate_interview(doc, method=None):
     # status-only updates ku validation venaam
     if not schedule_changed:
         return
+    for user in selected_interviewers:
+        if "Interviewer" not in frappe.get_roles(user):
+            frappe.throw(_("{0} does not have the Interviewer role.").format(user))
 
     if doc.scheduled_on and getdate(doc.scheduled_on) < getdate(today()):
         frappe.throw("Scheduled On cannot be a past date.")
@@ -194,37 +215,34 @@ def validate_interview(doc, method=None):
                 frappe.throw("From Time must be later than the current time.")
 
     # Overlapping interviews for the same interviewer
-    if doc.scheduled_on and doc.from_time and doc.to_time:
-        for interviewer in selected_interviewers:
-            existing_interviews = frappe.db.sql(
-                """
-                SELECT i.name
-                FROM `tabInterview` i
-                INNER JOIN `tabInterview Detail` ii
-                    ON ii.parent = i.name
-                WHERE
-                    ii.interviewer = %s
-                    AND i.scheduled_on = %s
-                    AND i.name != %s
-                    AND i.docstatus < 2
-                    AND i.from_time < %s
-                    AND i.to_time > %s
-                """,
-                (
-                    interviewer,
-                    doc.scheduled_on,
-                    doc.name or "",
-                    doc.to_time,
-                    doc.from_time,
-                ),
-                as_dict=True,
+    if doc.scheduled_on and doc.from_time and doc.to_time and selected_interviewers:
+        busy = frappe.db.sql(
+            """
+            SELECT ii.interviewer
+            FROM `tabInterview` i
+            INNER JOIN `tabInterview Detail` ii ON ii.parent = i.name
+            WHERE ii.interviewer IN %(users)s
+                AND i.scheduled_on = %(date)s
+                AND i.name != %(name)s
+                AND i.docstatus < 2
+                AND IFNULL(i.workflow_state, '') != %(cancelled)s
+                AND i.from_time < %(to_time)s
+                AND i.to_time > %(from_time)s
+                LIMIT 1
+            """,
+            {
+                "users": tuple(selected_interviewers),
+                "date": doc.scheduled_on,
+                "name": doc.name or "",
+                "cancelled": CANCELLED,
+                "to_time": doc.to_time,
+                "from_time": doc.from_time,
+            },
+        )
+        if busy:
+            frappe.throw(
+                _("Interviewer {0} already has an interview during this time slot.").format(busy[0][0])
             )
-
-            if existing_interviews:
-                frappe.throw(
-                    f"Interviewer {interviewer} already has an interview "
-                    f"during this time slot."
-                )
 
 
 # ---------------- Create interview ----------------
@@ -295,6 +313,28 @@ def _teams_times(doc):
     end = get_datetime(f"{doc.scheduled_on} {doc.to_time}")
     return start, end
 
+def get_invite_content(doc):
+    name = frappe.db.get_value("Job Applicant", doc.job_applicant, "applicant_name") or ""
+    position = doc.designation or doc.interview_type or ""
+    date = getdate(doc.scheduled_on).strftime("%d/%m/%Y")
+    time = get_time(doc.from_time).strftime("%I.%M %p")
+    sender = frappe.utils.get_fullname(frappe.session.user)
+    esc = frappe.utils.escape_html
+
+    subject = f"L{get_level(doc)} Discussion_{name}_{position}"
+    body = f"""
+        <p>Hi {esc(name)},</p>
+        <p>Greetings from TECEZE!</p>
+        <p>We are pleased to invite you for an interview for the
+        <b>{esc(position)}</b> position. Kindly find the details below:</p>
+        <p><b>Date:</b> {date}</p>
+        <p><b>Time:</b> {time}</p>
+        <p>Request you to join a few minutes early and ensure good network connectivity.</p>
+        <p>Please confirm your availability.</p>
+        <p>Regards,<br>{esc(sender)}</p>
+    """
+    return subject, body
+
 
 def create_teams_for_interview(doc, method=None):
     if not _is_video_interview(doc) or doc.get("custom_teams_event_id"):
@@ -303,16 +343,19 @@ def create_teams_for_interview(doc, method=None):
     if not interviewers:
         frappe.throw(_("Add at least one interviewer."))
 
-    organizer = get_organizer()
+    organizer = get_default_outgoing_email()
     start, end = _teams_times(doc)
+    subject, body = get_invite_content(doc)
+    resume = get_resume(doc)
 
     event_id, join_url = create_teams_meeting(
-        subject=f"Interview - {doc.designation or doc.interview_type}",
+        subject=subject,
         start=start, end=end,
         attendees=_teams_attendees(doc, organizer),
         organizer=organizer,
-        body="Interview scheduled through Teceze Recruitment.",
+        body= body,
         reminder_minutes=_reminder_minutes(doc),
+        attachment=resume,
     )
     try:
         doc.db_set({
@@ -323,6 +366,18 @@ def create_teams_for_interview(doc, method=None):
     except Exception:
         cancel_teams_meeting(event_id, organizer)
         raise
+    if resume:
+        file_name, content = resume
+        frappe.sendmail(
+            recipients=interviewers,
+            subject=f"Resume: {subject}",
+            message=(
+                f"<p>Please find the candidate's resume attached for the interview "
+                f"on {getdate(doc.scheduled_on).strftime('%d/%m/%Y')} at "
+                f"{get_time(doc.from_time).strftime('%I:%M %p')}.</p>"
+            ),
+            attachments=[{"fname": file_name, "fcontent": content}],
+        )
 
 
 def update_teams_for_interview(doc, method=None):
@@ -342,13 +397,18 @@ def update_teams_for_interview(doc, method=None):
             doc.db_set("custom_teams_cancelled", 1)
         return
 
-    # Complete Reschedule: Rescheduled -> Scheduled la Teams update
-    if old_state == RESCHEDULED and new_state == SCHEDULED:
-        if doc.get("custom_teams_event_id"):
+    # Complete Reschedule or Unhold: update Teams meeting
+    if (
+        old_state in (RESCHEDULED, "On Hold")
+        and new_state == SCHEDULED
+    ):
+        if doc.get("custom_teams_event_id") and not doc.get("custom_teams_cancelled"):
             start, end = _teams_times(doc)
             update_teams_meeting(
-                doc.custom_teams_event_id, doc.custom_teams_organizer,
-                start=start, end=end,
+                doc.custom_teams_event_id,
+                doc.custom_teams_organizer,
+                start=start,
+                end=end,
                 attendees=_teams_attendees(doc, doc.custom_teams_organizer),
                 reminder_minutes=_reminder_minutes(doc),
             )
@@ -486,4 +546,25 @@ def cancel_interview(interview, custom_reason_for_cancelled):
         "message": _("Interview cancelled successfully."),
         "interview": doc.name
     }
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def get_interviewers(doctype, txt, searchfield, start, page_len, filters):
+    frappe.has_permission("Interview", "read", throw=True)
+    return frappe.db.sql(
+        """
+        SELECT u.name, u.full_name
+        FROM `tabUser` u
+        WHERE u.enabled = 1
+            AND (u.name LIKE %(txt)s OR u.full_name LIKE %(txt)s)
+            AND EXISTS (
+                SELECT 1 FROM `tabHas Role` r
+                WHERE r.parent = u.name
+                    AND r.parenttype = 'User'
+                    AND r.role = 'Interviewer'
+            )
+        ORDER BY u.full_name
+        LIMIT %(start)s, %(page_len)s
+        """,
+        {"txt": f"%{txt}%", "start": start, "page_len": page_len},
+    )
 
