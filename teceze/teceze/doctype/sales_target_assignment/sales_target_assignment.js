@@ -225,7 +225,7 @@ function add_target_row(
     target_type,
     period_type,
     target_value,
-    uom = "",
+    measurement_type = "",
     currency = ""
 ) {
     const row = frm.add_child("target_details");
@@ -233,8 +233,10 @@ function add_target_row(
     row.target_type = target_type;
     row.period_type = period_type;
     row.target_value = flt(target_value);
-    row.uom = uom;
-    row.currency = currency;
+    row.uom = "";
+    row.currency = measurement_type === "Amount"
+        ? currency || "USD"
+        : "";
 }
 
 

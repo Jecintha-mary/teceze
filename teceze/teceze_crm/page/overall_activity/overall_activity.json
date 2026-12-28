@@ -1,0 +1,23 @@
+{
+ "content": null,
+ "creation": "2026-12-23 19:29:21.057650",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-23 19:30:02.009199",
+ "modified_by": "Administrator",
+ "module": "Teceze CRM",
+ "name": "overall-activity",
+ "owner": "Administrator",
+ "page_name": "overall-activity",
+ "roles": [
+  {
+   "role": "System Manager"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Overall Activity"
+}

@@ -849,12 +849,19 @@ def get_quotation_exchange_rate(quotation):
         quotation.transaction_date or nowdate()
     )
 
-    rate = get_erpnext_exchange_rate(
-        currency,
-        company_currency,
-        transaction_date,
-        args="for_selling"
-    )
+    previous_mute = frappe.flags.get("mute_messages")
+
+    try:
+        frappe.flags.mute_messages = True
+
+        rate = get_erpnext_exchange_rate(
+            currency,
+            company_currency,
+            transaction_date,
+            args="for_selling"
+        )
+    finally:
+        frappe.flags.mute_messages = previous_mute
 
     if not is_valid_exchange_rate(rate):
 

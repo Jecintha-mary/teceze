@@ -4,20 +4,13 @@
  "docstatus": 0,
  "doctype": "Page",
  "idx": 0,
- "modified": "2026-12-22 15:07:08.680197",
+ "modified": "2026-12-24 14:42:15.792540",
  "modified_by": "Administrator",
  "module": "Teceze CRM",
  "name": "marketing-dashboard",
  "owner": "Administrator",
  "page_name": "marketing-dashboard",
- "roles": [
-  {
-   "role": "System Manager"
-  },
-  {
-   "role": "Marketing Manager"
-  }
- ],
+ "roles": [],
  "script": null,
  "standard": "Yes",
  "style": null,

@@ -53,17 +53,7 @@ function init_lead_dashboard(wrapper, page) {
 
             <div class="ld-topbar">
 
-                <div class="ld-tabs">
-
-                    <button class="ld-tab active" data-tab="activity">
-                        Activity
-                    </button>
-
-                    <button class="ld-tab" data-tab="pipeline">
-                        Sales Pipeline
-                    </button>
-
-                </div>
+        
 
                 <div class="ld-filters"
                     style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
