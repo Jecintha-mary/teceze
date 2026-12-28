@@ -166,6 +166,11 @@ class FSOEngineerAlignment(Document):
 					)
 	def on_update(self):
 		sync_ticket(self, self.workflow_state)
+		if self.workflow_state == "Pending SDC Validation" and self.ticket:
+			ticket = frappe.get_doc("Ticket", self.ticket)
+
+			if ticket.fso_sla_started_on and not ticket.fso_sla_completed_on:
+				ticket.complete_fso_sla()
 	
 	def get_sdc_recipients(self):
 			if not self.ticket:
@@ -837,7 +842,7 @@ class FSOEngineerAlignment(Document):
 		payment.recruiter_name = self.recruiter_name
 		payment.region = self.region
 		payment.country = self.country
-		#payment.currency = self.currency
+		payment.currency = self.currency
 		payment.account_name = self.name_on_account
 		payment.acc_no = self.account_number
 		payment.bank_name  = self.bank_name
@@ -847,7 +852,7 @@ class FSOEngineerAlignment(Document):
 		payment.bank_address = self.bank_address
 		payment.ticket = self.ticket
 		payment.client_name = frappe.db.get_value("Ticket", self.ticket, "client_name")
-		payment.project_name = frappe.db.get_value("Ticket", self.ticket, "project_name")
+		payment.project_name =self.project
 		payment.engineer = self.name
 		payment.sign_off = self.sign_off
 		payment.engineer_cost = self.eng_cost
@@ -867,8 +872,9 @@ class FSOEngineerAlignment(Document):
 		payment.engineer_remarks = self.engineer_remarks
 		payment.sign_off_sheet= self.sign_off_sheet
 		payment.outcome = self.outcome
+		payment.rate_currency=self.rate_currency
 		payment.rescheduled_date=self.rescheduled_date
-		payment.billing_currency=self.currency
+		payment.billing_currency=self.rate_currency
 		ticket = frappe.get_doc("Ticket", self.ticket)
 		project = frappe.get_doc("Project", ticket.project_name)
 
@@ -940,6 +946,7 @@ class FSOEngineerAlignment(Document):
 		sign_off = frappe.new_doc("Activity And Sign-Off")
 		#Details
 		sign_off.ticket = self.ticket
+		sign_off.project=self.project
 		sign_off.category = self.category
 		sign_off.activity = self.activity
 		sign_off.activity_time = self.activity_time
@@ -963,7 +970,7 @@ class FSOEngineerAlignment(Document):
 		sign_off.fso_owner = self.fso_owner
 		sign_off.fso_assign_owner = self.fso_assign_owner
 		sign_off.region = self.region
-		sign_off.rate_currency = self.currency
+		sign_off.rate_currency = self.rate_currency
 		sign_off.full_day_rate = self.full_day_rate
 		sign_off.hourly_rate = self.hourly_rate
 		sign_off.half_day_rate = self.half_day_rate
@@ -1012,7 +1019,7 @@ def get_engineer_permission_query(user):
         user = frappe.session.user
 
     # System Manager can view all tickets
-    if any(role in frappe.get_roles(user) for role in ["System Manager", "FSO Owner" ,"SDC","SDM"]):
+    if any(role in frappe.get_roles(user) for role in ["System Manager", "FSO Owner" ,"SDC","SDM","FSO Head"]):
         return ""
 
     # Other users can view tickets owned by them

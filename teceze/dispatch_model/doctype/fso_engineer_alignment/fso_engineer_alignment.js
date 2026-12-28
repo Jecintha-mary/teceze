@@ -165,50 +165,34 @@ function calculate_billing_total(frm) {
     frm.set_value("total_cost", total_cost);
 
 }
-
 async function fetch_engineer_budget(frm) {
     if (!frm.doc.engineer_name || !frm.doc.ticket) {
         return;
     }
 
     try {
-        // Step 1: Fetch Engineer Country and Currency
-        const engineer = await frappe.db.get_value(
-            "Engineer Onboarding",
-            frm.doc.engineer_name,
-            ["country", "currency"]
-        );
-
-        if (!engineer.message) {
-            frappe.msgprint("Unable to fetch Engineer details.");
-            return;
-        }
-
-        const country = engineer.message.country;
-        const currency = engineer.message.currency;
-
-        if (!country || !currency) {
-            frappe.msgprint("Engineer Country or Currency is missing.");
-            return;
-        }
-
-        // Step 2: Fetch Ticket document
+        // Step 1: Fetch Ticket
         const ticket = await frappe.db.get_doc(
             "Ticket",
             frm.doc.ticket
         );
 
         const project_name = ticket.project_name;
-
-        console.log("Selected Ticket:", frm.doc.ticket);
-        console.log("Project Name:", project_name);
+        const ticket_street = (ticket.street || "").trim();
 
         if (!project_name) {
             frappe.msgprint("No Project linked to this Ticket.");
+            clear_engineer_budget(frm);
             return;
         }
 
-        // Step 3: Fetch Project and Rate Card
+        if (!ticket_street) {
+            frappe.msgprint("Ticket Street is missing.");
+            clear_engineer_budget(frm);
+            return;
+        }
+
+        // Step 2: Fetch Project
         const project = await frappe.db.get_doc(
             "Project",
             project_name
@@ -216,19 +200,31 @@ async function fetch_engineer_budget(frm) {
 
         const margin = flt(project.custom_target_margin_);
 
+        // Step 3: Match Rate Card using Ticket Street = Rate Card Address
         const rate = (project.custom_rate_card || []).find(row =>
-            row.country === country &&
-            row.currency === currency
+            (row.address || "").trim() === ticket_street
         );
 
         if (!rate) {
             frappe.msgprint(
-                `No Rate Card found for Country: ${country} and Currency: ${currency}`
+                `No Rate Card found for Address: ${ticket_street}`
             );
+            clear_engineer_budget(frm);
             return;
         }
 
-        // Step 4: Calculate Budget using Target Margin
+        if (!rate.currency) {
+            frappe.msgprint(
+                `Currency is missing in the matched Rate Card for ${ticket_street}.`
+            );
+            clear_engineer_budget(frm);
+            return;
+        }
+
+        // Step 4: Set Project Rate Card Currency
+        await frm.set_value("rate_currency", rate.currency);
+
+        // Step 5: Calculate Budget using FSO Target Margin
         const factor = (100 - margin) / 100;
 
         const budget = {
@@ -239,14 +235,14 @@ async function fetch_engineer_budget(frm) {
             budget_travel_cost: flt(rate.travel) * factor
         };
 
-        // Step 5: Update Budget fields
+        // Step 6: Update Budget Fields
         await Promise.all(
             Object.entries(budget).map(([field, value]) =>
                 frm.set_value(field, value)
             )
         );
 
-        // Step 6: Update Engineer Margin
+        // Step 7: Update Engineer Margin
         update_engineer_margin(frm);
 
         frappe.show_alert({
@@ -259,7 +255,7 @@ async function fetch_engineer_budget(frm) {
 
         frappe.msgprint({
             title: "Budget Fetch Error",
-            message: error.message || "Unable to fetch Engineer Budget rates. Check Ticket and Project permissions.",
+            message: error.message || "Unable to fetch Engineer Budget rates.",
             indicator: "red"
         });
     }
@@ -268,6 +264,7 @@ async function fetch_engineer_budget(frm) {
 
 function clear_engineer_budget(frm) {
     const fields = [
+        "rate_currency",
         "budget_hourly_rate",
         "budget_fixedvisit_rate",
         "budget_halfday_rate",
@@ -276,8 +273,11 @@ function clear_engineer_budget(frm) {
     ];
 
     fields.forEach(field => {
-        frm.set_value(field, 0);
+        frm.set_value(field, field === "rate_currency" ? "" : 0);
     });
+
+    update_engineer_margin(frm);
+
 }
 function update_engineer_margin(frm) {
     const comparisons = [
@@ -351,7 +351,7 @@ function render_engineer_margin(frm) {
                 <b style="color:${color};">
                     ${arrow} ${format_currency(
                         difference,
-                        frm.doc.currency || frappe.boot.sysdefaults.currency
+                        frm.doc.rate_currency || frappe.boot.sysdefaults.currency
                     )}
                 </b>
                 &nbsp; ${item.label}

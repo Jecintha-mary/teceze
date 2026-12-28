@@ -12,6 +12,7 @@
   "section_break_pbfs",
   "amended_from",
   "ticket",
+  "project",
   "activity_date",
   "ticket_reschedule_date",
   "service_level",
@@ -46,15 +47,14 @@
   "engineer_email",
   "region",
   "engineer_budget_section",
+  "rate_currency",
   "budget_fullday_rate",
-  "budget_fixedvisit_rate",
   "column_break_rlcd",
   "budget_halfday_rate",
-  "budget_travel_cost",
+  "budget_fixedvisit_rate",
   "column_break_jfzp",
   "budget_hourly_rate",
-  "section_break_acnr",
-  "rate_currency",
+  "budget_travel_cost",
   "section_break_aabw",
   "full_day_rate",
   "hourly_rate",
@@ -216,13 +216,6 @@
    "label": "FSO Owner"
   },
   {
-   "depends_on": "eval:doc.workflow_state != \"FSO Assigned\"",
-   "fieldname": "section_break_acnr",
-   "fieldtype": "Section Break",
-   "hidden": 1,
-   "label": "<b style=\"color:#2490EF;font-size:15px\">Engineer Rates</b>"
-  },
-  {
    "fieldname": "visit_schedule_section",
    "fieldtype": "Section Break"
   },
@@ -382,32 +375,36 @@
   },
   {
    "fieldname": "hourly_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Hourly Rate",
+   "options": "rate_currency",
    "read_only_depends_on": "eval:![\"FSO Assigned\",\"In Progress\",\"Rework Required\"].includes(doc.workflow_state)"
   },
   {
    "fieldname": "half_day_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Half Day Rate",
+   "options": "rate_currency",
    "read_only_depends_on": "eval:![\"FSO Assigned\",\"In Progress\",\"Rework Required\"].includes(doc.workflow_state)"
   },
   {
    "fieldname": "full_day_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Full Day Rate",
+   "options": "rate_currency",
    "read_only_depends_on": "eval:![\"FSO Assigned\",\"In Progress\",\"Rework Required\"].includes(doc.workflow_state)"
   },
   {
    "fieldname": "fixed_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Fixed Visit Rate",
    "read_only_depends_on": "eval:![\"FSO Assigned\",\"In Progress\",\"Rework Required\"].includes(doc.workflow_state)"
   },
   {
    "fieldname": "travel_cost",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Travel Cost",
+   "options": "rate_currency",
    "read_only_depends_on": "eval:![\"FSO Assigned\",\"In Progress\",\"Rework Required\"].includes(doc.workflow_state)"
   },
   {
@@ -472,8 +469,9 @@
   {
    "fieldname": "rate_currency",
    "fieldtype": "Link",
-   "label": "Rate Currency",
-   "options": "Currency"
+   "label": "Currency",
+   "options": "Currency",
+   "read_only": 1
   },
   {
    "fieldname": "fso_assign_owner",
@@ -556,27 +554,31 @@
   },
   {
    "fieldname": "travel_cst",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Travel Cost",
+   "options": "rate_currency",
    "read_only_depends_on": "eval:doc.workflow_state!=\"Pending FSO Payment\""
   },
   {
    "fieldname": "eng_cost",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Engineer Cost",
    "mandatory_depends_on": "eval:doc.workflow_state==\"Pending FSO Payment\"",
+   "options": "rate_currency",
    "read_only_depends_on": "eval:doc.workflow_state!=\"Pending FSO Payment\""
   },
   {
    "fieldname": "other_cost",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Other Cost",
+   "options": "rate_currency",
    "read_only_depends_on": "eval:doc.workflow_state!=\"Pending FSO Payment\""
   },
   {
    "fieldname": "total_cost",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Total Cost",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
@@ -727,14 +729,16 @@
   },
   {
    "fieldname": "budget_hourly_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Hourly Rate",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
    "fieldname": "budget_fixedvisit_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Fixed Visit Rate",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
@@ -743,14 +747,16 @@
   },
   {
    "fieldname": "budget_halfday_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Half Day Rate",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
    "fieldname": "budget_travel_cost",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Travel Cost",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
@@ -759,8 +765,9 @@
   },
   {
    "fieldname": "budget_fullday_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Full Day Rate",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
@@ -824,13 +831,15 @@
   },
   {
    "fieldname": "engineer_margin",
-   "fieldtype": "HTML",
-   "label": "Engineer Margin"
+   "fieldtype": "Currency",
+   "label": "Engineer Margin",
+   "options": "rate_currency"
   },
   {
    "fieldname": "fullday_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Full Day Rate",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
@@ -844,26 +853,30 @@
   },
   {
    "fieldname": "halfday_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Half Day Rate",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
    "fieldname": "hourlyrate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Hourly Rate",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
    "fieldname": "fixedvisit_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Fixed Visit Rate",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
    "fieldname": "wh",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Working Hours",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
@@ -873,8 +886,9 @@
   },
   {
    "fieldname": "travelcost",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Travel Cost",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
@@ -892,16 +906,25 @@
   },
   {
    "fieldname": "ot_cost",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "OT Cost",
+   "options": "rate_currency",
    "read_only_depends_on": "eval:doc.workflow_state!=\"Pending FSO Payment\""
+  },
+  {
+   "fieldname": "project",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Project",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-22 13:38:44.684149",
+ "modified": "2026-12-25 22:30:55.035318",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "FSO Engineer Alignment",

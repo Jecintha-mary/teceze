@@ -51,7 +51,13 @@ frappe.query_reports["Employee Checkin Out Report"] = {
                     }
                 };
             }
-        }
+        },
+        {
+            fieldname: "location",
+            label: __("Location"),
+            fieldtype: "Link",
+            options: "Location"
+        },
     ],
 
     formatter: function (

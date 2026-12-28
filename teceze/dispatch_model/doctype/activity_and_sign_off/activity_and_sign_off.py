@@ -616,7 +616,7 @@ def get_sign_off_permission_query(user):
         user = frappe.session.user
 
     # System Manager can view all records
-    if "System Manager" in frappe.get_roles(user):
+    if any (role in frappe.get_roles(user) for role in ["System Manager","SDC","SDM","FSO Head"]):
         return ""
 
     user_email = frappe.db.escape(user)

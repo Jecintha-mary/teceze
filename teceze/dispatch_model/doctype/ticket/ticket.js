@@ -303,7 +303,6 @@ function render_activity_log(frm) {
 		}
 	});
 }
-
 function load_site_locations(frm) {
     if (!frm.doc.project_name) return;
 
@@ -313,37 +312,38 @@ function load_site_locations(frm) {
 
         frm.site_location_data = locations;
 
-        let input = frm.fields_dict.site_location.$input[0];
+        let $input = frm.fields_dict.site_location.$input;
 
-        if (!input) return;
+        if (!$input) return;
 
-        // Create datalist
-        let list_id = "site_location_options";
+        // NEW: create the dropdown only once (replaces datalist)
+        if (!frm.site_awesomplete) {
+            frm.site_awesomplete = new Awesomplete($input[0], {
+                minChars: 0,
+                sort: false
+            });
 
-        let datalist = document.getElementById(list_id);
+            // show list on click
+            $input.on("focus click", () => frm.site_awesomplete.evaluate());
 
-        if (!datalist) {
-            datalist = document.createElement("datalist");
-            datalist.id = list_id;
-            document.body.appendChild(datalist);
+            // save the selected value
+            $input.on("awesomplete-selectcomplete", () => {
+                frm.set_value("site_location", $input.val());
+            });
+
+            // scroll inside the list
+            $(frm.site_awesomplete.ul).css({
+                "max-height": "300px",
+                "overflow-y": "auto",
+                "width": "100%"
+            });
         }
 
-        datalist.innerHTML = "";
-
-        locations.forEach(row => {
-            let option = document.createElement("option");
-
-            option.value = get_site_label(row);
-
-            datalist.appendChild(option);
-        });
-
-        // Attach suggestions to Ticket field
-        input.setAttribute("list", list_id);
-        input.setAttribute("autocomplete", "off");
+        // load all locations into the dropdown
+        frm.site_awesomplete.maxItems = locations.length;
+        frm.site_awesomplete.list = locations.map(get_site_label);
     });
 }
-
 
 // Display complete site row
 function get_site_label(row) {

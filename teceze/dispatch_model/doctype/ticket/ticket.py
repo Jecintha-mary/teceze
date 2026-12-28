@@ -5,15 +5,152 @@ import frappe
 import json
 from frappe.model.document import Document
 from frappe.model.naming import getseries
-from frappe.utils import now_datetime
+from frappe.utils import now_datetime,get_datetime
+from datetime import timedelta
 
 class Ticket(Document):
 	def validate(self):
+		if (self.workflow_state == "FSO Assigned" and not self.fso_sla_started_on):
+			self.start_fso_sla()
+		
 		
 		if self.workflow_state == "FSO Assigned" and not self.fso_engineer:
 			self.create_fso()
 			self.send_fso_email()
+	def start_fso_sla(self):
+
+		sla_name = frappe.db.get_value(
+			"Dispatch Service Level Agreement",
+			{
+				"document_type": "Ticket",
+				"service_level": self.service_level,
+				"enabled": 1
+			},
+			"name"
+		)
+
+		if not sla_name:
+			frappe.throw(
+				f"No active SLA found for {self.service_level}"
+			)
+
+		sla = frappe.get_doc(
+			"Dispatch Service Level Agreement",
+			sla_name
+		)
+
+		priority = next(
+			(
+				row for row in sla.priorities
+				if row.service_level == self.service_level
+			),
+			None
+		)
+
+		if not priority or not priority.resolution_time:
+			frappe.throw(
+				f"Resolution Time is not configured for {self.service_level}"
+			)
+
+		start_time = now_datetime()
+
+		target_seconds = int(priority.resolution_time)
+
+		deadline = calculate_fso_sla_deadline(
+			start_time,
+			target_seconds
+		)
+
+		self.fso_sla_started_on = start_time
+		self.fso_sla_target = target_seconds
+		self.fso_sla_deadline = deadline
+		self.fso_sla_status = "In Progress"
+
 	
+	def complete_fso_sla(self):
+
+		if not self.fso_sla_started_on:
+			return
+
+		if not self.fso_sla_deadline:
+			frappe.log_error(
+				f"SLA deadline missing for Ticket {self.name}",
+				"FSO SLA Completion"
+			)
+			return
+
+		# Read the latest saved activity history
+		activity_history = frappe.db.get_value(
+			"Ticket",
+			self.name,
+			"activity_history"
+		)
+
+		try:
+			activities = json.loads(activity_history or "[]")
+		except (ValueError, TypeError):
+			activities = []
+
+		# Find the first SDC Validation transition
+		completed_time = None
+
+		for activity in activities:
+			if (
+				activity.get("new_state") == "Pending SDC Validation"
+				and activity.get("creation")
+			):
+				completed_time = get_datetime(activity["creation"])
+				break
+
+		if not completed_time:
+			frappe.log_error(
+				f"SDC Validation timestamp not found for Ticket {self.name}",
+				"FSO SLA Completion"
+			)
+			return
+
+		deadline = get_datetime(self.fso_sla_deadline)
+
+		# Read the current database status
+		current_status = frappe.db.get_value(
+			"Ticket",
+			self.name,
+			"fso_sla_status"
+		)
+
+		# Preserve permanent breach
+		if current_status == "SLA Breached":
+			sla_status = "SLA Breached"
+		elif completed_time <= deadline:
+			sla_status = "SLA Met"
+		else:
+			sla_status = "SLA Breached"
+
+		# Update completion details
+		frappe.db.set_value(
+			"Ticket",
+			self.name,
+			{
+				"fso_sla_completed_on": completed_time,
+				"fso_sla_status": sla_status
+			},
+			update_modified=False
+		)
+
+		self.fso_sla_completed_on = completed_time
+		self.fso_sla_status = sla_status
+
+		frappe.logger("ticket").info(
+			f"FSO SLA completed: Ticket={self.name}, "
+			f"Status={sla_status}, "
+			f"Completed On={completed_time}"
+		)
+
+
+	
+				
+
+
 	def after_insert(self):
 			frappe.msgprint(
 			"Ticket created successfully. Kindly assign this ticket to the FSO Team.",
@@ -28,7 +165,7 @@ class Ticket(Document):
 		old_state = prev.workflow_state if prev else None
 		if self.workflow_state and old_state != self.workflow_state:
 			self.add_activity(previous_state=old_state)
-		
+
     # to send email to FSO team when ticket is assigned to them
 	def send_fso_email(self):
 		# Get FSO Team email from Dispatch Settings
@@ -205,6 +342,7 @@ class Ticket(Document):
 		fso_assignment = frappe.new_doc("FSO Engineer Alignment")
 		# Map Ticket fields to FSO Assignment fields
 		fso_assignment.ticket = self.name
+		fso_assignment.project=self.project_name
 		fso_assignment.category = self.category
 		fso_assignment.activity = self.activity__details
 		fso_assignment.activity_date = self.activity_date
@@ -299,10 +437,124 @@ def get_ticket_permission_query(user):
 		user = frappe.session.user
 
 	# System Manager can view all tickets
-	if any(role in frappe.get_roles(user) for role in ["System Manager", "FSO Owner" ,"SDC","SDM"]):
+	if any(role in frappe.get_roles(user) for role in ["System Manager", "FSO Owner" ,"SDC","SDM","FSO Head"]):
 		return ""
 	else:
 		# Other users can view tickets owned by them
 		return "`tabTicket`.owner = {}".format(
 			frappe.db.escape(user)
 		)
+
+def calculate_fso_sla_deadline(start_time, target_seconds):
+
+    current = get_datetime(start_time)
+    remaining = int(target_seconds)
+
+    while remaining > 0:
+
+        # Skip Saturday and Sunday
+        if current.weekday() >= 5:
+            current = (current + timedelta(days=1)).replace(
+                hour=0,
+                minute=0,
+                second=0,
+                microsecond=0
+            )
+            continue
+
+        # Calculate remaining time in the current working day
+        next_day = (current + timedelta(days=1)).replace(
+            hour=0,
+            minute=0,
+            second=0,
+            microsecond=0
+        )
+
+        available_seconds = int(
+            (next_day - current).total_seconds()
+        )
+
+        if remaining <= available_seconds:
+            return current + timedelta(seconds=remaining)
+
+        remaining -= available_seconds
+        current = next_day
+
+    return current
+def process_fso_sla():
+	now = now_datetime()
+
+	tickets = frappe.get_all(
+		"Ticket",
+		filters={
+			"fso_sla_started_on": ["is", "set"],
+			"fso_sla_completed_on": ["is", "not set"],
+			"fso_sla_status": "In Progress"
+		},
+		fields=[
+			"name",
+			"activity_history",
+			"fso_sla_deadline",
+			"fso_sla_status"
+		],
+		limit_page_length=0
+	)
+
+	for ticket in tickets:
+
+		try:
+			activities = json.loads(ticket.activity_history or "[]")
+		except (ValueError, TypeError):
+			activities = []
+
+		# Find the first SDC Validation transition
+		completed_time = None
+
+		for activity in activities:
+			if (
+				activity.get("new_state") == "Pending SDC Validation"
+				and activity.get("creation")
+			):
+				completed_time = get_datetime(activity["creation"])
+				break
+
+		# Case 1: SDC Validation reached
+		if completed_time:
+
+			if not ticket.fso_sla_deadline:
+				frappe.log_error(
+					f"SLA deadline missing for Ticket {ticket.name}",
+					"FSO SLA Scheduler"
+				)
+				continue
+
+			deadline = get_datetime(ticket.fso_sla_deadline)
+			if completed_time <= deadline:
+				status = "SLA Met"
+			else:
+				status = "SLA Breached"
+
+			frappe.db.set_value(
+				"Ticket",
+				ticket.name,
+				{
+					"fso_sla_completed_on": completed_time,
+					"fso_sla_status": status
+				},
+				update_modified=False
+			)
+
+		# Case 2: Deadline passed without SDC Validation
+		elif (
+			ticket.fso_sla_status == "In Progress"
+			and ticket.fso_sla_deadline
+			and get_datetime(ticket.fso_sla_deadline) <= now
+		):
+
+			frappe.db.set_value(
+				"Ticket",
+				ticket.name,
+				"fso_sla_status",
+				"SLA Breached",
+				update_modified=False
+			)

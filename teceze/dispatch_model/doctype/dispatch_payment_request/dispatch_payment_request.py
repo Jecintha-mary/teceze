@@ -418,7 +418,7 @@ def get_payment_permission_query(user):
         user = frappe.session.user
 
     # System Manager can view all tickets
-    if any(role in frappe.get_roles(user) for role in ["System Manager","FSO Head","Accounts Manager"]):
+    if any(role in frappe.get_roles(user) for role in ["System Manager","FSO Head","Accounts Manager","SDM"]):
         return ""
 
     # Other users can view tickets owned by them

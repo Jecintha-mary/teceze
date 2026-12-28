@@ -46,6 +46,13 @@ def get_columns():
             "width": 160,
         },
         {
+            "label": _("Location"),
+            "fieldname": "location",
+            "fieldtype": "Link",
+            "options": "Location",
+            "width": 160,
+        },
+        {
             "label": _("Employment Type"),
             "fieldname": "employment_type",
             "fieldtype": "Link",
@@ -116,7 +123,12 @@ def get_data(filters):
             "e.department = %(department)s"
         )
         employee_values["department"] = filters["department"]
-
+    # Location
+    if filters.get("location"):
+        employee_conditions.append(
+            "e.custom_work_location = %(location)s"
+        )
+        employee_values["location"] = filters["location"]
     # Report Manager
     if filters.get("reports_to"):
         employee_conditions.append(
@@ -134,7 +146,8 @@ def get_data(filters):
             e.employee_name,
             e.reports_to,
             e.department,
-            e.employment_type
+            e.employment_type,
+            e.custom_work_location as location
 
         FROM `tabEmployee` e
 
@@ -275,6 +288,7 @@ def get_data(filters):
                 "employee_name": employee.employee_name,
                 "reports_to": employee.reports_to,
                 "department": employee.department,
+                "location": employee.location,
                 "employment_type": employee.employment_type,
 
                 "first_checkin": first_checkin,

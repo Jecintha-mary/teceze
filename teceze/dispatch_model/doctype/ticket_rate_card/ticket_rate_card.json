@@ -9,6 +9,7 @@
  "field_order": [
   "country",
   "currency",
+  "address",
   "annual_rate",
   "monthly_rate",
   "full_day",
@@ -41,9 +42,10 @@
   },
   {
    "fieldname": "half_day",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Half day"
+   "label": "Half day",
+   "options": "currency"
   },
   {
    "fieldname": "column_break_tgui",
@@ -51,69 +53,80 @@
   },
   {
    "fieldname": "full_day",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Full day"
+   "label": "Full day",
+   "options": "currency"
   },
   {
    "fieldname": "travel",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Travel"
+   "label": "Travel",
+   "options": "currency"
   },
   {
    "fieldname": "fixed_visit",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "Fixed visit"
+   "label": "Fixed visit",
+   "options": "currency"
   },
   {
    "fieldname": "hourly",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Hourly"
+   "label": "Hourly",
+   "options": "currency"
   },
   {
    "fieldname": "annual_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Annual Rate"
+   "label": "Annual Rate",
+   "options": "currency"
   },
   {
    "fieldname": "monthly_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Monthly Rate"
+   "label": "Monthly Rate",
+   "options": "currency"
   },
   {
    "fieldname": "sbd_hourly",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "SBD Hourly"
+   "label": "SBD Hourly",
+   "options": "currency"
   },
   {
    "fieldname": "nbd_hourly",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "NBD Hourly"
+   "label": "NBD Hourly",
+   "options": "currency"
   },
   {
    "fieldname": "2bd_hourly",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "2BD Hourly"
+   "label": "2BD Hourly",
+   "options": "currency"
   },
   {
    "fieldname": "additional_hour",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Additional Hour"
+   "label": "Additional Hour",
+   "options": "currency"
   },
   {
    "fieldname": "retainerstandby",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Retainer/Standby"
+   "label": "Retainer/Standby",
+   "options": "currency"
   },
   {
    "columns": 3,
@@ -122,13 +135,19 @@
    "in_list_view": 1,
    "label": "Notes",
    "sticky": 1
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Address"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-11 18:39:03.450745",
+ "modified": "2026-12-25 18:02:53.333878",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Ticket Rate Card",

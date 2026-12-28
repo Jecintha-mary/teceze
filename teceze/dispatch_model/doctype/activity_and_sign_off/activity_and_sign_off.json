@@ -8,21 +8,21 @@
  "engine": "InnoDB",
  "field_order": [
   "ticket_details_tab",
-  "ticket",
-  "column_break_rljs",
   "ticket_at_a_glance_section",
-  "category",
-  "activity",
-  "service_level",
-  "column_break_gjae",
+  "ticket",
   "activity_data_",
   "duration",
+  "ticket_reschedule_date",
+  "column_break_gjae",
+  "project",
+  "category",
+  "service_level",
   "column_break_ucle",
   "spoc",
-  "ticket_reschedule_date",
-  "column_break_bwbk",
-  "activity_time",
   "spoc_contact",
+  "column_break_bwbk",
+  "activity",
+  "activity_time",
   "section_break_fdtg",
   "column_break_hyvb",
   "column_break_icjl",
@@ -335,14 +335,16 @@
   },
   {
    "fieldname": "hourly_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Hourly Rate",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
    "fieldname": "half_day_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Half Day Rate",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
@@ -351,20 +353,23 @@
   },
   {
    "fieldname": "full_day_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Full Day Rate",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
    "fieldname": "fixed_visit_rate",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Fixed Visit Rate",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
    "fieldname": "travel_cost",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Travel Cost",
+   "options": "rate_currency",
    "read_only": 1
   },
   {
@@ -575,10 +580,6 @@
    "label": "Rescheduled Date"
   },
   {
-   "fieldname": "column_break_rljs",
-   "fieldtype": "Column Break"
-  },
-  {
    "fieldname": "column_break_hyvb",
    "fieldtype": "Column Break"
   },
@@ -592,7 +593,14 @@
   {
    "fieldname": "ticket_reschedule_date",
    "fieldtype": "Date",
+   "hidden": 1,
    "label": "Ticket Reschedule Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "project",
+   "fieldtype": "Data",
+   "label": "Project",
    "read_only": 1
   }
  ],
@@ -600,7 +608,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-22 12:07:31.518356",
+ "modified": "2026-12-25 22:56:34.758599",
  "modified_by": "Administrator",
  "module": "Dispatch Model",
  "name": "Activity And Sign-Off",
