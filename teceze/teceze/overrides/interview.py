@@ -116,22 +116,17 @@ def update_job_applicant_status(doc, method=None):
     )
 
 
-def get_level(doc):
-    text = (doc.get("custom_interview_level")
-            or doc.get("interview_round")
-            or doc.get("interview_type") or "")
-    match = re.search(r"(\d)", text)
-    if match:
-        return int(match.group(1))
 
-    # no number in the name (e.g. "HR Screening"): level = order of interviews
+def get_level(doc):
     filters = {
         "job_applicant": doc.job_applicant,
         "docstatus": ["<", 2],
         "name": ["!=", doc.name or ""],
     }
+
     if doc.creation:
         filters["creation"] = ["<", doc.creation]
+
     return frappe.db.count("Interview", filters) + 1
 
 
@@ -366,18 +361,18 @@ def create_teams_for_interview(doc, method=None):
     except Exception:
         cancel_teams_meeting(event_id, organizer)
         raise
-    if resume:
-        file_name, content = resume
-        frappe.sendmail(
-            recipients=interviewers,
-            subject=f"Resume: {subject}",
-            message=(
-                f"<p>Please find the candidate's resume attached for the interview "
-                f"on {getdate(doc.scheduled_on).strftime('%d/%m/%Y')} at "
-                f"{get_time(doc.from_time).strftime('%I:%M %p')}.</p>"
-            ),
-            attachments=[{"fname": file_name, "fcontent": content}],
-        )
+    # if resume:
+    #     file_name, content = resume
+    #     frappe.sendmail(
+    #         recipients=interviewers,
+    #         subject=f"Resume: {subject}",
+    #         message=(
+    #             f"<p>Please find the candidate's resume attached for the interview "
+    #             f"on {getdate(doc.scheduled_on).strftime('%d/%m/%Y')} at "
+    #             f"{get_time(doc.from_time).strftime('%I:%M %p')}.</p>"
+    #         ),
+    #         attachments=[{"fname": file_name, "fcontent": content}],
+    #     )
 
 
 def update_teams_for_interview(doc, method=None):

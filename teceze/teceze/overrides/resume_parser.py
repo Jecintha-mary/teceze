@@ -603,13 +603,16 @@ def _extract_email(text):
 
 
 def _extract_name(lines):
-    for line in lines[:10]:
-        line = line.strip(" \t|•-–—:,")
-        if not line or NAME_SKIP_RE.search(line):
-            continue
-        words = line.split()
-        if 2 <= len(words) <= 4 and all(NAME_WORD_RE.fullmatch(w) for w in words):
-            return " ".join(w.capitalize() if w.isupper() else w for w in words)
+    for i, line in enumerate(lines[:10]):
+        for part in re.split(r"\s*[|•·,–—]\s*|\s{2,}|\s+-\s+|\t", line):
+            part = re.sub(r"^\s*(?:full\s+)?name\s*[:\-]\s*", "", part,
+                          flags=re.IGNORECASE).strip(" :-")
+            if not part or NAME_SKIP_RE.search(part) or STRICT_TITLE_RE.search(part):
+                continue
+            words = part.split()
+            single = len(words) == 1 and i < 3 and len(part) >= 3
+            if (single or 2 <= len(words) <= 4) and all(NAME_WORD_RE.fullmatch(w) for w in words):
+                return " ".join(w.capitalize() if w.isupper() else w for w in words)
     return ""
 
 

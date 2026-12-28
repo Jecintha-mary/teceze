@@ -921,6 +921,17 @@ function open_applicant_dialog(frm) {
                     }
                 };
             });
+            // Filter Employment Type based on Work Type
+            frm.set_query("employment_type", function () {
+                return {
+                    filters: {
+                        custom_work_type: frm.doc.custom_work_type || ""
+                    }
+                };
+            });
+        },
+        async custom_work_type(frm) {
+            await frm.set_value("employment_type", "");
         },
 
         custom_client(frm) {

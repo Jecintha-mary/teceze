@@ -91,6 +91,7 @@ doctype_js = {
     "Job Offer": ["public/js/job_offer.js"],
     "Offer Request": ["public/js/offer_request.js"],
     "Employee Separation": ["public/js/employee_separation.js"],
+    "Salary Slip" : ["public/js/salary_slip.js"],
 
 }
 doctype_list_js = {
@@ -101,7 +102,7 @@ doctype_list_js = {
     "Job Requisition": ["public/js/job_requisition_list.js"],
     "Job Opening": ["public/js/job_opening_list.js"],
     "Shift Request":["public/js/shift_request_list.js"],
-    "Shift Request":["public/js/shift_request_list.js"],
+    "Salary Slip":["public/js/salary_slip_list.js"],
     #  "Sales Order":["public/js/sales_order.js"],
 
 }
@@ -372,6 +373,9 @@ scheduler_events = {
            "0 1 * * *": [
             "teceze.teceze.overrides.attendance.update_last_sync_of_checkin"
         ],
+            "*/10 * * * *": [
+            "teceze.teceze.overrides.salary_slip.sync_salary_slip_email_log_status"
+        ],
            "10 0 * * *": [
                
             "teceze.teceze.overrides.reminder.birthday_reminder.send_birthday_wishes",
@@ -379,9 +383,9 @@ scheduler_events = {
             "teceze.teceze.overrides.employee.allocate_eligible_leaves",
    
 		],
-        #     "* * * * *": [
-        #     "teceze.dispatch_model.doctype.ticket.ticket.process_fso_sla"
-        # ]
+            "0 * * * *": [
+            "teceze.dispatch_model.doctype.ticket.ticket.process_fso_sla"
+        ]
            
        
     },
@@ -517,10 +521,10 @@ fixtures = [
    	"Workspace",
 	"Print Format",
    	"Custom DocPerm",
-   	"Report",
-	"Number Card",
-	"Web Form",
-    "Web Page",
+   	# "Report",
+	# "Number Card",
+	# "Web Form",
+    # "Web Page",
 	"Desktop Icon",
 	"Workspace Sidebar",
 ]

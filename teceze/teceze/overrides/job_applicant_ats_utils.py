@@ -1,6 +1,5 @@
-# ==========================================================
+
 #  ATS RESUME SCORING
-# ==========================================================
 import html
 import os
 import re
@@ -46,12 +45,14 @@ EDUCATION = re.compile(
 	re.IGNORECASE,
 )
 EXPLICIT_YEARS = re.compile(
-	r"(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:years?|yrs?)(?:\s+of)?(?:\s+\w+){0,3}\s+experience"
+	r"(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:years?|yrs?)(?:\s+of)?(?:\s+[\w-]+){0,3}\s+(?:experience|exposure)"
 	r"|experience\s*(?:of|:|-)?\s*(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:years?|yrs?)",
 	re.IGNORECASE,
 )
 YEAR_RANGE = re.compile(
-	r"\b((?:19|20)\d{2})\s*(?:-|–|—|to|till|until)\s*((?:19|20)\d{2}|present|current|now|date)\b",
+	r"\b((?:19|20)\d{2})\s*(?:-|–|—|to|till|until)\s*"
+	r"(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s*|\d{1,2}\s*/\s*)?"
+	r"((?:19|20)\d{2}|present|current|now|date)\b",
 	re.IGNORECASE,
 )
 
@@ -60,8 +61,8 @@ class ATSResumeError(Exception):
 	"""Resume could not be read; the message is safe to show to the user."""
 
 
-def calculate_ats_score(applicant) -> float | None:
-	"""ATS Score (0-100) of the applicant's resume against the linked Job Opening.
+def calculate_ats_score(applicant) -> dict | None:
+	"""ATS Score of the applicant's resume against the linked Job Opening: {"score", "breakdown"}.
 
 	Returns None when there is no Job Opening or resume. Raises ATSResumeError for unreadable resumes.
 	"""
@@ -71,22 +72,15 @@ def calculate_ats_score(applicant) -> float | None:
 	opening = get_job_opening_details(applicant.job_title)
 	if opening is None:
 		return None
-	if not (opening.get("skills") or opening.get("description")):
-		return 0.0  # nothing to compare against, so skip reading the resume file
 
 	resume_text = "\n".join(
 		[applicant.cover_letter or "", get_resume_text(applicant.resume_attachment) if applicant.resume_attachment else ""]
 	)
-	return score_resume(resume_text, opening)["score"]
+	return score_resume(resume_text, opening)
 
 
 def score_resume(resume_text: str, opening: dict) -> dict:
-	"""Score out of 100, plus per-part details (useful for debugging a score).
-
-	Weights come from Ats Score Configuration.
-	With Required Skills: the parts the Job Opening has share the full 100 by their weights.
-	Without Required Skills: fixed weights, so the score can reach at most Description + Experience.
-	"""
+	"""Points = weight x match / 100. The score is the total points."""
 	weights = get_weights()
 	resume = _prepare(resume_text)
 	parts = {
@@ -94,17 +88,13 @@ def score_resume(resume_text: str, opening: dict) -> dict:
 		"description": _score_description(opening.get("description"), resume),
 		"experience": _score_experience(opening.get("experience"), resume),
 	}
+	parts = {key: part for key, part in parts.items() if part}
 
-	if not resume["text"] or not (parts["skills"] or parts["description"]):
-		return {"score": 0.0, "breakdown": parts}
+	for key, part in parts.items():
+		part["weight"] = weights[key]
+		part["points"] = flt(weights[key] * part["score"] / 100, 2)
 
-	given = {key: part for key, part in parts.items() if part}
-	if parts["skills"]:
-		total_weight = sum(weights[key] for key in given)
-		score = sum(weights[key] * part["score"] for key, part in given.items()) / total_weight if total_weight else 0
-	else:
-		score = sum(weights[key] * part["score"] / 100 for key, part in given.items())
-	return {"score": flt(score, 2), "breakdown": parts}
+	return {"score": flt(sum(p["points"] for p in parts.values()), 2), "breakdown": parts}
 
 
 def get_weights() -> dict:
@@ -114,10 +104,43 @@ def get_weights() -> dict:
 
 
 def get_job_opening_details(job_opening: str) -> dict | None:
-	meta = frappe.get_meta("Job Opening")
-	fields = {key: field for key, field in JOB_OPENING_FIELDS.items() if meta.has_field(field)}
-	values = frappe.db.get_value("Job Opening", job_opening, list(fields.values()), as_dict=True)
-	return {key: values.get(field) for key, field in fields.items()} if values else None
+	values = frappe.db.get_value(
+		"Job Opening",
+		job_opening,
+		[JOB_OPENING_FIELDS["description"], JOB_OPENING_FIELDS["experience"]],
+		as_dict=True,
+	)
+	if not values:
+		return None
+
+	return {
+		"skills": get_opening_skills(job_opening),
+		"description": values.get(JOB_OPENING_FIELDS["description"]),
+		"experience": values.get(JOB_OPENING_FIELDS["experience"]),
+	}
+
+
+def get_opening_skills(job_opening: str) -> str:
+	"""Skill names from any Job Opening table that links to Required Skills."""
+	doc = frappe.get_doc("Job Opening", job_opening)
+	names = []
+
+	for field in doc.meta.fields:
+		if field.fieldtype not in ("Table", "Table MultiSelect"):
+			continue
+		link = next(
+			(f for f in frappe.get_meta(field.options).fields
+			 if f.fieldtype == "Link" and f.options == "Required Skills"),
+			None,
+		)
+		if link:
+			names += [row.get(link.fieldname) for row in doc.get(field.fieldname) or []]
+
+	skills = [
+		frappe.db.get_value("Required Skills", n, "skills") or n
+		for n in dict.fromkeys(names) if n
+	]
+	return "\n".join(skills)
 
 
 def get_resume_text(file_url: str, docx_reader=None) -> str:
@@ -186,12 +209,23 @@ def _read_pdf(path: str) -> str:
 
 
 def _read_docx(path: str) -> str:
-	import docx
+	"""Read DOCX text using only the standard library."""
+	import zipfile
+	from xml.etree import ElementTree
 
-	document = docx.Document(path)
-	lines = [p.text for p in document.paragraphs]
-	lines += [" | ".join(cell.text for cell in row.cells) for table in document.tables for row in table.rows]
-	lines += [p.text for s in document.sections for part in (s.header, s.footer) for p in part.paragraphs]
+	ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+	lines = []
+
+	with zipfile.ZipFile(path) as docx_file:
+		parts = [
+			name for name in docx_file.namelist()
+			if re.fullmatch(r"word/(document|header\d*|footer\d*)\.xml", name)
+		]
+		for part in parts:
+			root = ElementTree.fromstring(docx_file.read(part))
+			for paragraph in root.iter(f"{ns}p"):
+				lines.append("".join(node.text or "" for node in paragraph.iter(f"{ns}t")))
+
 	return "\n".join(lines)
 
 
@@ -312,19 +346,15 @@ def _experience_years(resume_text: str) -> float:
 	return float(min(total, 40))
 
 
-# ==========================================================
 # SCREENING CONFIGURATION AND CALCULATIONS
-# ==========================================================
 
 SCREENING_CONFIG = "Ats Score Configuration"
 
 
-# ----------------------------------------------------------
 # COMMON HELPERS
-# ----------------------------------------------------------
 
 def _get_screening_value(doc, fieldname):
-    """Get a configured field value safely."""
+    """Get a field value safely as a trimmed string."""
 
     if not fieldname:
         return None
@@ -334,7 +364,9 @@ def _get_screening_value(doc, fieldname):
     if value is None:
         return None
 
-    return str(value).strip()
+    value = str(value).strip()
+
+    return value or None
 
 
 def _get_screening_skills(doc, fieldname):
@@ -353,7 +385,7 @@ def _get_screening_skills(doc, fieldname):
 
 
 def _get_screening_number(value):
-    """Return a valid numeric value or None."""
+    """Convert a valid numeric value to a float."""
 
     if value is None or str(value).strip() == "":
         return None
@@ -367,10 +399,12 @@ def _get_screening_number(value):
 
 
 def _validate_screening_field(doctype, fieldname):
-    """Validate that the configured field exists."""
+    """Check whether the configured field exists."""
 
     if not fieldname:
-        frappe.throw(_("A screening field is missing in the configuration."))
+        frappe.throw(
+            _("A screening field is missing in the configuration.")
+        )
 
     if not frappe.get_meta(doctype).has_field(fieldname):
         frappe.throw(
@@ -379,10 +413,62 @@ def _validate_screening_field(doctype, fieldname):
             )
         )
 
+# GET SCREENING CONFIGURATION FIELDS
 
-# ----------------------------------------------------------
-# 1. SKILLS MATCH
-# ----------------------------------------------------------
+@frappe.whitelist()
+def get_screening_fields(doctype):
+    """Return eligible fields for screening configuration."""
+
+    allowed_doctypes = (
+        "Job Opening",
+        "Job Applicant"
+    )
+
+    if doctype not in allowed_doctypes:
+        frappe.throw(_("Invalid DocType."))
+
+    meta = frappe.get_meta(doctype)
+
+    excluded_fieldtypes = {
+        "Section Break",
+        "Column Break",
+        "Tab Break",
+        "HTML",
+        "Button",
+        "Table",
+        "Table MultiSelect",
+        "Attach",
+        "Attach Image",
+        "Image",
+        "Password",
+        "Read Only",
+        "Fold",
+    }
+
+    fields = []
+
+    for df in meta.fields:
+
+        if not df.fieldname:
+            continue
+
+        if df.fieldtype in excluded_fieldtypes:
+            continue
+
+        if df.hidden:
+            continue
+
+        fields.append({
+            "fieldname": df.fieldname,
+            "label": df.label or df.fieldname,
+            "fieldtype": df.fieldtype,
+            "options": df.options
+        })
+
+    return fields
+
+
+# COMPARISON METHOD 1: SKILLS MATCH
 
 def calculate_skills_match(
     job_opening,
@@ -413,9 +499,7 @@ def calculate_skills_match(
     )
 
 
-# ----------------------------------------------------------
-# 2. EXACT MATCH
-# ----------------------------------------------------------
+# COMPARISON METHOD 2: EXACT MATCH
 
 def calculate_exact_match(
     job_opening,
@@ -433,7 +517,7 @@ def calculate_exact_match(
         job_applicant, applicant_field
     )
 
-    if not opening_value or not applicant_value:
+    if opening_value is None or applicant_value is None:
         return 0.0
 
     return (
@@ -443,9 +527,7 @@ def calculate_exact_match(
     )
 
 
-# ----------------------------------------------------------
-# 3. PARTIAL MATCH
-# ----------------------------------------------------------
+# COMPARISON METHOD 3: PARTIAL MATCH
 
 def calculate_partial_match(
     job_opening,
@@ -453,7 +535,7 @@ def calculate_partial_match(
     opening_field,
     applicant_field
 ):
-    """Return 100 when the required text appears in applicant value."""
+    """Return 100 when the opening value appears in applicant value."""
 
     opening_value = _get_screening_value(
         job_opening, opening_field
@@ -463,7 +545,7 @@ def calculate_partial_match(
         job_applicant, applicant_field
     )
 
-    if not opening_value or not applicant_value:
+    if opening_value is None or applicant_value is None:
         return 0.0
 
     return (
@@ -473,9 +555,7 @@ def calculate_partial_match(
     )
 
 
-# ----------------------------------------------------------
-# 4. MINIMUM REQUIREMENT
-# ----------------------------------------------------------
+# COMPARISON METHOD 4: MINIMUM REQUIREMENT
 
 def calculate_minimum_requirement(
     job_opening,
@@ -483,7 +563,7 @@ def calculate_minimum_requirement(
     opening_field,
     applicant_field
 ):
-    """Check whether applicant meets the minimum numeric requirement."""
+    """Check whether the applicant meets the minimum requirement."""
 
     minimum_value = _get_screening_number(
         job_opening.get(opening_field)
@@ -503,9 +583,8 @@ def calculate_minimum_requirement(
     )
 
 
-# ----------------------------------------------------------
-# 5. RANGE MATCH
-# ----------------------------------------------------------
+# COMPARISON METHOD 5: RANGE MATCH
+
 
 def calculate_range_match(
     job_opening,
@@ -513,7 +592,7 @@ def calculate_range_match(
     opening_field,
     applicant_field
 ):
-    """Check whether applicant value falls within the configured range."""
+    """Check whether the applicant value falls within a range."""
 
     range_value = _get_screening_value(
         job_opening, opening_field
@@ -523,7 +602,7 @@ def calculate_range_match(
         job_applicant.get(applicant_field)
     )
 
-    if not range_value or applicant_value is None:
+    if range_value is None or applicant_value is None:
         return 0.0
 
     number_pattern = r"-?\d+(?:\.\d+)?"
@@ -550,9 +629,7 @@ def calculate_range_match(
     )
 
 
-# ----------------------------------------------------------
 # COMPARISON METHOD MAPPING
-# ----------------------------------------------------------
 
 SCREENING_COMPARISON_METHODS = {
     "Skills Match": calculate_skills_match,
@@ -563,15 +640,14 @@ SCREENING_COMPARISON_METHODS = {
 }
 
 
-# ----------------------------------------------------------
-# WEIGHTED SCREENING CALCULATION
-# ----------------------------------------------------------
+
+# WEIGHTED SCREENING SCORE CALCULATION
 
 def calculate_configured_skills_score(
     job_opening,
     job_applicant
 ):
-    """Calculate weighted screening score using enabled criteria."""
+    """Calculate weighted screening score from enabled criteria."""
 
     config = frappe.get_cached_doc(SCREENING_CONFIG)
 
@@ -612,7 +688,7 @@ def calculate_configured_skills_score(
     if round(total_weight, 2) != 100:
         frappe.throw(
             _("Enabled screening criteria must total 100%. Current total: {0}%").format(
-                total_weight
+                round(total_weight, 2)
             )
         )
 
@@ -650,14 +726,21 @@ def calculate_configured_skills_score(
             applicant_field
         )
 
+        weight = flt(row.score_percentage)
+
+        if weight <= 0:
+            frappe.throw(
+                _("Screening weight must be greater than zero for {0}.").format(
+                    method
+                )
+            )
+
         match_percentage = comparison_function(
             opening,
             applicant,
             opening_field,
             applicant_field
         )
-
-        weight = flt(row.score_percentage)
 
         contribution = match_percentage * weight / 100
 
@@ -687,11 +770,7 @@ def calculate_configured_skills_score(
         "breakdown": breakdown
     }
 
-
-# ==========================================================
 # RESUME SCREENING API
-# ==========================================================
-
 @frappe.whitelist()
 def get_configured_screening_score(job_applicant):
     """Get configured screening score for a Job Applicant."""
@@ -724,16 +803,11 @@ def get_configured_screening_score(job_applicant):
     )
 
 
-
-# ==========================================================
 # SAVE RESUME SCREENING RESULTS
-# ==========================================================
-
-
 
 @frappe.whitelist()
 def save_resume_screening(job_applicant, action, remarks=None):
-    """Save screening results after validating the configured workflow permission."""
+    """Save screening score and decision for a Job Applicant."""
 
     if not job_applicant:
         frappe.throw(_("Job Applicant is required."))
@@ -746,19 +820,24 @@ def save_resume_screening(job_applicant, action, remarks=None):
     if not remarks:
         frappe.throw(_("Please enter screening remarks."))
 
-    applicant = frappe.get_doc("Job Applicant", job_applicant)
+    applicant = frappe.get_doc(
+        "Job Applicant",
+        job_applicant
+    )
 
     applicant.check_permission("write")
 
     if applicant.docstatus != 0:
-        frappe.throw(_("Only saved Job Applicants can be screened."))
+        frappe.throw(
+            _("Only saved Job Applicants can be screened.")
+        )
 
-    # if applicant.workflow_state != "Screening In Progress":
-    #     frappe.throw(
-    #         _("Applicant must be in Screening In Progress to complete screening.")
-    #     )
+    if applicant.workflow_state != "Associated":
+        frappe.throw(
+            _("Applicant must be in Associated to complete screening.")
+        )
 
-    # Validate access using the configured Workflow transition.
+    # Check whether the user has the configured workflow action.
     from frappe.model.workflow import get_transitions
 
     available_transitions = get_transitions(applicant)
@@ -774,12 +853,21 @@ def save_resume_screening(job_applicant, action, remarks=None):
         )
 
     if not applicant.job_title:
-        frappe.throw(_("Please select a Job Opening before screening."))
+        frappe.throw(
+            _("Please select a Job Opening before screening.")
+        )
 
-    opening = frappe.get_doc("Job Opening", applicant.job_title)
+    opening = frappe.get_doc(
+        "Job Opening",
+        applicant.job_title
+    )
+
     opening.check_permission("read")
 
-    result = calculate_configured_skills_score(opening, applicant)
+    result = calculate_configured_skills_score(
+        opening,
+        applicant
+    )
 
     if action == "Select":
         workflow_state = "Screening Finalized"
@@ -815,3 +903,46 @@ def save_resume_screening(job_applicant, action, remarks=None):
         "status": workflow_state,
         "message": _("Resume screening completed successfully.")
     }
+@frappe.whitelist()
+def preview_ats_score(job_title=None, resume_attachment=None, cover_letter=None):
+	"""Score for an applicant form that is not saved yet."""
+	frappe.has_permission("Job Applicant", "write", throw=True)
+
+	if resume_attachment:
+		file_name = frappe.db.get_value("File", {"file_url": resume_attachment}, "name")
+		if file_name:
+			frappe.get_doc("File", file_name).check_permission("read")
+
+	try:
+		result = calculate_ats_score(frappe._dict(
+			job_title=job_title,
+			resume_attachment=resume_attachment,
+			cover_letter=cover_letter,
+		))
+	except ATSResumeError as e:
+		frappe.throw(str(e))
+
+	return round(result["score"]) if result else 0
+@frappe.whitelist()
+def get_ats_breakdown(job_applicant):
+	"""Score details for the breakdown box."""
+	applicant = frappe.get_doc("Job Applicant", job_applicant)
+	applicant.check_permission("read")
+
+	result = calculate_ats_score(applicant)
+	if not result:
+		return {}
+
+	weights = get_weights()
+	parts = {key: part for key, part in result["breakdown"].items() if part}
+	for key, part in parts.items():
+		part["weight"] = weights[key]
+		part["points"] = flt(weights[key] * part["score"] / 100, 2)
+	return parts
+@frappe.whitelist()
+def get_resume_experience(resume_attachment):
+	frappe.has_permission("Job Applicant", "write", throw=True)
+	file_name = frappe.db.get_value("File", {"file_url": resume_attachment}, "name")
+	if file_name:
+		frappe.get_doc("File", file_name).check_permission("read")
+	return _experience_years(get_resume_text(resume_attachment))

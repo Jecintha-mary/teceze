@@ -16,7 +16,7 @@
   "link_to": null,
   "link_type": "DocType",
   "links": [],
-  "modified": "2026-12-23 15:18:05.007476",
+  "modified": "2026-12-24 14:52:06.268042",
   "module": "Teceze CRM",
   "name": "Project schedule",
   "number_cards": [],
@@ -15723,7 +15723,7 @@
   "link_to": null,
   "link_type": "DocType",
   "links": [],
-  "modified": "2026-12-22 11:19:13.972263",
+  "modified": "2026-12-28 11:34:31.426440",
   "module": "Dispatch Model",
   "name": "Client Portal",
   "number_cards": [],
@@ -15731,7 +15731,11 @@
   "public": 1,
   "quick_lists": [],
   "restrict_to_domain": null,
-  "roles": [],
+  "roles": [
+   {
+    "role": "Client"
+   }
+  ],
   "sequence_id": 0.0,
   "shortcuts": [],
   "title": "Client Portal",

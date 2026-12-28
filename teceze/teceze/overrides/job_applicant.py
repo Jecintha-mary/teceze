@@ -6,6 +6,7 @@ import re
 from frappe import _
 from frappe.model.workflow import apply_workflow
 from frappe.utils import now_datetime
+from frappe.utils import flt
 
 from teceze.teceze.overrides.job_applicant_ats_utils import (
     ATSResumeError,
@@ -26,9 +27,7 @@ def update_required_skills_display(doc, method=None):
     doc.custom_skills_ = ", ".join(skills)
 
 
-# ---------------------------------------------------------
 # Job Applicant Validation
-# ---------------------------------------------------------
 
 def validate_job_applicant(doc, method=None):
     set_ats_score(doc)
@@ -112,13 +111,12 @@ def validate_shortlist_requires_feedback(doc):
 def validate_onboarding_checklist_before_joined(doc):
     """Require onboarding checklist items based on work type before Onboarded."""
 
-    if doc.workflow_state != "Onboarding":
+    if doc.workflow_state !=  "Onboarded":
         return
 
-    previous = doc.get_doc_before_save()
 
-    # Allow normal edits after the applicant has already been onboarded.
-    if previous and previous.workflow_state == "Onboarding":
+    previous = doc.get_doc_before_save()
+    if previous and previous.workflow_state == "Onboarded":
         return
 
     work_type = (doc.get("custom_work_type") or "").strip().lower()
@@ -180,9 +178,7 @@ def auto_associate_job_applicant(doc, method=None):
         raise
 
 
-# ---------------------------------------------------------
 # Cover Letter Validation
-# ---------------------------------------------------------
 
 def validate_cover_letter(doc):
     letter = doc.cover_letter or ""
@@ -196,10 +192,7 @@ def validate_cover_letter(doc):
         )
 
 
-# ---------------------------------------------------------
 # Resume Validation
-# ---------------------------------------------------------
-
 def validate_resume_extension(doc):
     if not doc.resume_attachment:
         return
@@ -212,9 +205,7 @@ def validate_resume_extension(doc):
         )
 
 
-# ---------------------------------------------------------
 # ATS Score Calculation
-# ---------------------------------------------------------
 
 def set_ats_score(doc):
     """
@@ -237,7 +228,10 @@ def set_ats_score(doc):
     doc.custom_ats_score = 0
 
     try:
-        doc.custom_ats_score = calculate_ats_score(doc) or 0
+        result = calculate_ats_score(doc)
+
+        if result:
+            doc.custom_ats_score = round(result["score"])
 
     except Exception as e:
         resume_problem = isinstance(e, ATSResumeError)
@@ -269,9 +263,9 @@ def set_ats_score(doc):
             )
 
 
-# ---------------------------------------------------------
+
 # Mobile Number Validation
-# ---------------------------------------------------------
+
 def validate_mobile_number_format(mobile):
     try:
         frappe.utils.validate_phone_number_with_country_code(
@@ -357,9 +351,7 @@ def validate_phone_number(doc, method=None):
     validate_mobile_number_format(mobile)
 
 
-# ---------------------------------------------------------
 # Applicant Activity History
-# ---------------------------------------------------------
 
 # def on_update(doc, method=None):
 #     prev = doc.get_doc_before_save()
@@ -511,9 +503,8 @@ def get_applicant_activity_log(applicant):
     }
 
 
-# ---------------------------------------------------------
+
 # Applicant Dashboard Status Counts
-# ---------------------------------------------------------
 
 @frappe.whitelist()
 def get_applicant_status_counts():
@@ -554,3 +545,15 @@ def set_collected_document(doc):
 
     if name:
         doc.custom_collected_document = name
+@frappe.whitelist()
+def get_applicant_to_hire_percentage() -> dict:
+	frappe.has_permission("Job Applicant", throw=True)
+
+	total_applicants = frappe.db.count("Job Applicant")
+	total_hired = frappe.db.count("Job Applicant", filters={"status": "Accepted"})
+
+	return {
+		"value": flt(total_hired) / flt(total_applicants) * 100 if total_applicants else 0,
+		"fieldtype": "Percent",
+	}
+

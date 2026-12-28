@@ -17,12 +17,12 @@
   {
    "fieldname": "job_opening_field",
    "fieldtype": "Select",
-   "label": "Job Opening Field"
+   "label": "Job Opening "
   },
   {
    "fieldname": "job_applicant_field",
    "fieldtype": "Select",
-   "label": "Job Applicant Field"
+   "label": "Job Applicant "
   },
   {
    "fieldname": "comparison_method",
@@ -46,7 +46,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-08 13:28:23.381666",
+ "modified": "2026-12-24 18:55:31.945639",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Screening Configuration",

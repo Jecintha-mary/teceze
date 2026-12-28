@@ -1,9 +1,9 @@
 import frappe
-from hrms.payroll.doctype.salary_slip.salary_slip import SalarySlip
+from frappe import _
 from frappe.utils import flt
-from frappe.utils import flt, getdate
+from frappe.utils import flt, getdate, now_datetime
 from frappe.utils.background_jobs import enqueue
-import frappe
+from hrms.payroll.doctype.salary_slip.salary_slip import SalarySlip, generate_password_for_pdf
 
 
 def get_salary_slip_permission_query_conditions(user=None):
@@ -250,6 +250,52 @@ class CustomSalarySlip(SalarySlip):
         else:
             frappe.sendmail(**email_args)
 
+    def email_salary_slip_to_personal_email(self):
+        """Queue this salary slip (PDF) to the employee's Personal Email ID.
+
+        Returns (receiver, Email Queue name). Who may call this is enforced in
+        send_salary_slip_to_personal_email()."""
+        receiver = frappe.db.get_value("Employee", self.employee, "personal_email")
+        if not receiver:
+            frappe.throw(_("Personal Email is not set for employee {0}.").format(self.employee_name))
+
+        payroll_settings = frappe.get_single("Teceze Settings")
+
+        subject = f"Salary Slip - from {self.start_date} to {self.end_date}"
+        message = _("Please see attachment")
+
+        if payroll_settings.email_template:
+            email_template = frappe.get_doc("Email Template", payroll_settings.email_template)
+            context = self.as_dict()
+            subject = frappe.render_template(email_template.subject or subject, context)
+            body = (
+                email_template.response_html
+                if email_template.use_html and email_template.response_html
+                else email_template.response
+            )
+            message = frappe.render_template(body or message, context)
+
+        password = None
+        if payroll_settings.encrypt_salary_slips_in_emails:
+            password = generate_password_for_pdf(payroll_settings.password_policy, self.employee)
+            if not payroll_settings.email_template:
+                message += "<br>" + _(
+                    "Note: Your salary slip is password protected, the password to unlock the PDF is of the format {0}."
+                ).format(payroll_settings.password_policy)
+
+        email_queue = frappe.sendmail(
+            sender=payroll_settings.sender_email or None,
+            recipients=[receiver],
+            message=message,
+            subject=subject,
+            attachments=[frappe.attach_print(self.doctype, self.name, file_name=self.name, password=password)],
+            reference_doctype=self.doctype,
+            reference_name=self.name,
+        )
+
+        self.add_comment("Comment", _("Salary Slip emailed to Personal Email {0}").format(receiver))
+        return receiver, (email_queue.name if email_queue else None)
+
 
     def update_manual_income_tax(self):
 
@@ -301,112 +347,196 @@ class CustomSalarySlip(SalarySlip):
             self.standard_tax_exemption_amount = flt(tax.custom_standard_deduction)
             # self.deductions_before_tax_calculation = flt(tax.custom_pre_tax_deduction)
 
-            # self.total_income_tax = (
-            #     self.income_tax_deducted_till_date
-            #     + self.current_month_income_tax
-            #     # + self.future_income_tax
-            # )
+           
 
-        # current_tax = flt(tax[0].amount) if tax else 0
+def _log_personal_email_attempt(slip, status, personal_email=None, reason=None, email_queue=None, source="Web"):
+    frappe.get_doc(
+        {
+            "doctype": "Salary Slip Email Log",
+            "salary_slip": slip.name,
+            "employee": slip.employee,
+            "employee_name": slip.employee_name,
+            "start_date": slip.start_date,
+            "end_date": slip.end_date,
+            "status": status,
+            "personal_email": personal_email,
+            "sent_by": frappe.session.user,
+            "sent_on": now_datetime(),
+            "ip_address": getattr(frappe.local, "request_ip", None),
+            "reason": reason,
+            "email_queue": email_queue,
+            "source": source,
+        }
+    ).insert(ignore_permissions=True)
 
-        # self.current_month_income_tax = current_tax
 
-        # # --------------------------------------------------------
-        # # Income Tax Deducted Till Date
-        # # --------------------------------------------------------
+@frappe.whitelist()
+def get_personal_email_send_context(salary_slip):
+    """Tell the form whether to show the button: only to the slip's own employee."""
+    employee = frappe.db.get_value("Salary Slip", salary_slip, "employee")
+    if not employee:
+        return {"allowed": False}
 
-        # previous_tax = frappe.db.sql("""
-        #     SELECT SUM(sd.amount)
-        #     FROM `tabSalary Detail` sd
-        #     INNER JOIN `tabSalary Slip` ss
-        #         ON ss.name = sd.parent
-        #     WHERE
-        #         ss.employee=%s
-        #         AND ss.docstatus=1
-        #         AND ss.end_date < %s
-        #         AND sd.salary_component='Income Tax'
-        # """, (
-        #     self.employee,
-        #     self.start_date
-        # ))
+    employee_user, personal_email = frappe.db.get_value(
+        "Employee", employee, ["user_id", "personal_email"]
+    ) or (None, None)
 
-        # previous_tax = flt(previous_tax[0][0]) if previous_tax and previous_tax[0][0] else 0
+    if not employee_user or employee_user != frappe.session.user:
+        return {"allowed": False}
 
-        # self.income_tax_deducted_till_date = previous_tax
+    return {"allowed": True, "personal_email": personal_email}
 
-        # # --------------------------------------------------------
-        # # Salary Structure Assignment
-        # # --------------------------------------------------------
 
-        # assignment = frappe.db.get_value(
-        #     "Salary Structure Assignment",
-        #     {
-        #         "employee": self.employee,
-        #         "docstatus": 1
-        #     },
-        #     [
-        #         "ctc",
-        #         "annual_gross_earning",
-        #         "income_tax_slab"
-        #     ],
-        #     as_dict=True
-        # )
+MAX_SLIPS_PER_REQUEST = 24
 
-        # annual_gross = 0
 
-        # if assignment:
-        #     self.ctc = flt(assignment.ctc)
-        #     annual_gross = flt(assignment.annual_gross_earning)
+@frappe.whitelist()
+def get_my_personal_email_context():
+    """For the Salary Slip list view: the logged-in user's own Employee and Personal Email."""
+    employee = frappe.db.get_value(
+        "Employee", {"user_id": frappe.session.user}, ["name", "employee_name", "personal_email"], as_dict=True
+    )
+    return employee or {}
 
-        #     if assignment.income_tax_slab:
 
-        #         standard = frappe.db.get_value(
-        #             "Income Tax Slab",
-        #             assignment.income_tax_slab,
-        #             "standard_tax_exemption_amount"
-        #         ) or 0
+def _send_one_to_personal_email(salary_slip, source="Web"):
+    """Validate, send and log one slip. Never raises; returns
+    {"salary_slip", "status": Queued|Blocked|Failed, "message", "exc"}.
 
-        #         self.standard_tax_exemption_amount = flt(standard)
+    Only the employee the slip belongs to (Employee.user_id) may send it, and only
+    to their own Personal Email. Every attempt, allowed or not, is logged in
+    Salary Slip Email Log and committed."""
+    result = {"salary_slip": salary_slip, "status": None, "message": None, "exc": frappe.ValidationError}
 
-        # # --------------------------------------------------------
-        # # Total Earnings
-        # # --------------------------------------------------------
+    if not frappe.db.exists("Salary Slip", salary_slip):
+        result.update(status="Blocked", message=_("Salary Slip {0} not found.").format(salary_slip))
+        return result
 
-        # self.total_earnings = annual_gross
+    slip = frappe.get_doc("Salary Slip", salary_slip)
+    employee_user, personal_email = frappe.db.get_value(
+        "Employee", slip.employee, ["user_id", "personal_email"]
+    ) or (None, None)
 
-        # # --------------------------------------------------------
-        # # Annual Taxable Amount
-        # # --------------------------------------------------------
+    reason = None
+    if not employee_user or employee_user != frappe.session.user:
+        reason = _("Only the employee this Salary Slip belongs to can send it to their Personal Email.")
+        result["exc"] = frappe.PermissionError
+    elif not frappe.has_permission("Salary Slip", "read", slip):
+        reason = _("You do not have permission to read this Salary Slip.")
+        result["exc"] = frappe.PermissionError
+    elif slip.docstatus != 1:
+        reason = _("Only submitted Salary Slips can be emailed.")
+    elif not personal_email:
+        reason = _("Personal Email is not set on your Employee record. Please contact HR to update it.")
 
-        # self.annual_taxable_amount = max(
-        #     0,
-        #     annual_gross
-        #     - flt(self.standard_tax_exemption_amount)
-        #     - flt(self.non_taxable_earnings)
-        #     - flt(self.tax_exemption_declaration)
-        #     - flt(self.deductions_before_tax_calculation)
-        # )
+    if reason:
+        _log_personal_email_attempt(slip, "Blocked", personal_email, reason, source=source)
+        frappe.db.commit()  # keep the log even if the request fails afterwards
+        result.update(status="Blocked", message=reason)
+        return result
 
-        # # --------------------------------------------------------
-        # # Total Income Tax
-        # # --------------------------------------------------------
-        # #
-        # # Since tax is maintained manually,
-        # # use Current + Previous as Total till date.
-        # #
-        # # If you maintain annual expected tax,
-        # # replace this with that value.
-        # #
-        # # --------------------------------------------------------
+    try:
+        receiver, email_queue = slip.email_salary_slip_to_personal_email()
+        _log_personal_email_attempt(slip, "Queued", receiver, email_queue=email_queue, source=source)
+        frappe.db.commit()
+        result.update(status="Queued", message=receiver)
+    except Exception:
+        frappe.db.rollback()
+        frappe.log_error(title=f"Salary Slip personal email failed: {slip.name}")
+        _log_personal_email_attempt(slip, "Failed", personal_email, frappe.get_traceback()[-1000:], source=source)
+        frappe.db.commit()
+        result.update(status="Failed", message=_("Could not send the Salary Slip. Please contact HR."))
 
-        # self.total_income_tax = previous_tax + current_tax
+    return result
 
-        # # --------------------------------------------------------
-        # # Future Income Tax
-        # # --------------------------------------------------------
 
-        # # remaining_months = max(0, 12 - self.end_date.month)
-        # end_date = getdate(self.end_date)
-        # remaining_months = max(0, 12 - end_date.month)
+@frappe.whitelist()
+def send_salary_slip_to_personal_email(salary_slip):
+    """Called from the Salary Slip form button (one slip)."""
+    result = _send_one_to_personal_email(salary_slip)
+    if result["status"] != "Queued":
+        frappe.throw(result["message"], result["exc"], title=_("Not Allowed"))
+    return result["message"]
 
-        # self.future_income_tax = current_tax * remaining_months
+
+@frappe.whitelist()
+def send_salary_slips_to_personal_email(names):
+    """Called from the Salary Slip list view: the logged-in employee sends one or more of
+    their OWN salary slips to their Personal Email. Slips of other employees are blocked
+    and logged."""
+    return send_own_salary_slips(names, source="Web")
+
+
+def parse_salary_slip_names(names):
+    """Normalise salary slip IDs from web or mobile: a JSON list, a list, or one ID.
+    Returns a de-duplicated list (order kept)."""
+    if not names:
+        return []
+    if isinstance(names, str):
+        names = frappe.parse_json(names) if names.strip().startswith("[") else [names]
+    return [n for n in dict.fromkeys(names) if n]
+
+
+def send_own_salary_slips(names, source="Web"):
+    """Shared by the web list view and the mobile API
+    (proeze.api.mobile_app.salary_slip_mail). Raises frappe.ValidationError when no
+    slips, or more than MAX_SLIPS_PER_REQUEST, are given."""
+    names = parse_salary_slip_names(names)
+    if not names:
+        frappe.throw(_("Please select the Salary Slips to email."))
+    if len(names) > MAX_SLIPS_PER_REQUEST:
+        frappe.throw(
+            _("You can send at most {0} Salary Slips at a time.").format(MAX_SLIPS_PER_REQUEST)
+        )
+
+    results = [_send_one_to_personal_email(name, source=source) for name in names]
+    for r in results:
+        r.pop("exc", None)
+    return results
+
+
+def sync_salary_slip_email_log_status():
+    """Scheduled: copy the final Email Queue status onto queued Salary Slip Email Logs."""
+    logs = frappe.get_all(
+        "Salary Slip Email Log",
+        filters={"status": "Queued", "email_queue": ["is", "set"]},
+        fields=["name", "email_queue"],
+        limit=500,
+    )
+    for log in logs:
+        queue = frappe.db.get_value("Email Queue", log.email_queue, ["status", "error"], as_dict=True)
+        if not queue:
+            continue
+        if queue.status == "Sent":
+            frappe.db.set_value("Salary Slip Email Log", log.name, "status", "Sent")
+        elif queue.status in ("Error", "Expired", "Cancelled"):
+            frappe.db.set_value(
+                "Salary Slip Email Log",
+                log.name,
+                {"status": "Failed", "reason": (queue.error or queue.status)[-1000:]},
+            )
+    frappe.db.commit()
+
+
+@frappe.whitelist()
+def block_hrms_email_salary_slips(names=None, **kwargs):
+    """Replaces hrms...enqueue_email_salary_slips (list view "Email Salary Slips").
+
+    Salary slips may only be shared by the employee themselves, to their Personal Email,
+    so this bulk option is refused and every requested slip is logged as Blocked."""
+    names = frappe.parse_json(names) if isinstance(names, str) else (names or [])
+    reason = _(
+        "Bulk emailing of Salary Slips is disabled. Employees can send their own Salary Slip "
+        "to their Personal Email from the Salary Slip form."
+    )
+
+    for name in names:
+        if frappe.db.exists("Salary Slip", name):
+            slip = frappe.get_doc("Salary Slip", name)
+            personal_email = frappe.db.get_value("Employee", slip.employee, "personal_email")
+            _log_personal_email_attempt(
+                slip, "Blocked", personal_email, _("HRMS 'Email Salary Slips' option used. ") + reason
+            )
+
+    frappe.db.commit()  # keep the logs even though the request fails below
+    frappe.throw(reason, frappe.PermissionError, title=_("Not Allowed"))

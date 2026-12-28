@@ -29,6 +29,13 @@ def autoname(doc, method):
 
     if doc.employment_type == "Engineer":
         prefix = (settings.engineer_prefix or "").upper()
+        if doc.custom_engineer_type == "Contractor":
+            series = f"{prefix}-{country_code}-C.{settings.employee_series}"
+        else:
+            series = f"{prefix}-{country_code}-.{settings.employee_series}"
+
+        doc.name = make_autoname(series)
+        return 
     if doc.employment_type == "Intern":
         prefix = (settings.employee_prefix or "").upper()
         intern_prefix = (settings.intern_prefix or "").upper()

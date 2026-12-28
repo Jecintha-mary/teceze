@@ -46,13 +46,13 @@ class EmployeePermissionRequest(Document):
             
             holiday = holiday[0][0] if holiday else None
             # holiday = frappe.db.get_value("Shift Type", self.default_shift, "holiday_list")
-            if holiday:
-                weekoff_data = frappe.db.sql('''SELECT date(holiday_date) as holiday_date FROM `tabHoliday` where parent = "{0}"'''.format(holiday), as_dict=True)
-                if weekoff_data:
-                    for x in weekoff_data:
-                        if x.holiday_date:
-                            if str(x.holiday_date) == str(self.permission_on):
-                                frappe.throw("Permission Requests are not allowed for weekdays and holidays. Please contact your RM.")
+            # if holiday:
+            #     weekoff_data = frappe.db.sql('''SELECT date(holiday_date) as holiday_date FROM `tabHoliday` where parent = "{0}"'''.format(holiday), as_dict=True)
+            #     if weekoff_data:
+            #         for x in weekoff_data:
+            #             if x.holiday_date:
+            #                 if str(x.holiday_date) == str(self.permission_on):
+            #                     frappe.throw("Permission Requests are not allowed for weekdays and holidays. Please contact your RM.")
             ###If applied half day leave, permission cannot be availed for that day
             leave_application = frappe.db.sql("""select name from `tabLeave Application` where (half_day = %s or half_day = %s) and docstatus != %s and status in (%s, %s) and from_date = %s and to_date = %s and employee = %s""", (1, 0, 2, "Open", "Approved", self.permission_on, self.permission_on, self.employee), as_dict=True)
 

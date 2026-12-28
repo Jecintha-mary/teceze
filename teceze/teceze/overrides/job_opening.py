@@ -30,10 +30,7 @@ def get_recruitment_users(doctype, txt, searchfield, start, page_len, filters):
         "start": start,
         "page_len": page_len
     })
-# --------------------------------------------------
 # Job Opening KPI Dashboard API
-# --------------------------------------------------
-
 @frappe.whitelist()
 def get_job_opening_kpi_data():
 
@@ -75,9 +72,7 @@ def get_job_opening_kpi_data():
     }
 
 
-# --------------------------------------------------
 # Associated Applicants API
-# --------------------------------------------------
 
 @frappe.whitelist()
 def get_job_opening_details(job_opening):
@@ -115,9 +110,7 @@ def get_job_opening_details(job_opening):
     }
 
 
-# --------------------------------------------------
 # Job Opening Workflow Activity API
-# --------------------------------------------------
 
 @frappe.whitelist()
 def get_job_opening_activity_log(job_opening):
@@ -203,10 +196,7 @@ def get_job_opening_activity_log(job_opening):
     }
 
 
-# --------------------------------------------------
 # Custom Job Opening Controller
-# --------------------------------------------------
-
 class CustomJobOpening(JobOpening):
 
     def validate(self):

@@ -68,13 +68,30 @@ MANAGER_FIELDS = (
     "custom_manager_comments",
 )
 
+# custom_early_exit_requested is NOT listed here: the system sets it from the
+# employee's early exit request (see sync_early_exit_request).
 HR_FIELDS = (
-    "custom_early_exit_requested",
     "custom_early_exit_approval",
+    "custom_early_exit_payout_amount",
     "custom_notice_period_waiver",
     "custom_waived_notice_period_days",
     "custom_hr_comments",
     "custom_revised_last_working_date",
+)
+
+# HR's early exit decision. Cleared automatically when the employee changes or
+# withdraws the request while the resignation is still a Draft.
+EARLY_EXIT_DECISION_FIELDS = (
+    "custom_early_exit_approval",
+    "custom_early_exit_payout_amount",
+)
+
+# Employee fields locked once the resignation is raised
+EMPLOYEE_LOCKED_FIELDS = (
+    "custom_resignation_date",
+    "custom_notice_period",
+    "custom_request_for_early_leaving",
+    "custom_requested_early_exit_date",
 )
 
 ACTIVITY_FIELD = "custom_activity_history"
@@ -209,6 +226,7 @@ def _get_policy_notice_period(employment_type):
         frappe.db.get_single_value("Teceze Settings", field) or ""
     ).strip()
 
+
 def _add_notice_period(start_date, notice_period):
     """Supports Days, Weeks and Months."""
 
@@ -232,6 +250,7 @@ def _add_notice_period(start_date, notice_period):
 
     return add_days(start_date, value)
 
+
 def _load_history(value):
     try:
         history = json.loads(value or "[]")
@@ -239,8 +258,10 @@ def _load_history(value):
     except (ValueError, TypeError):
         return []
 
+
 def _user_full_name(user):
     return frappe.db.get_value("User", user, "full_name") or user
+
 
 @frappe.whitelist()
 def get_default_notice_period(employee=None):
@@ -270,6 +291,7 @@ def set_team_emails(doc, method=None):
 
     if doc.doctype == "Employee Separation":
         doc.custom_it_team_mail = it_email
+        doc.custom_hr_team_mail = hr_email
 
     elif doc.doctype == "IT Clearance":
         doc.it_team = it_email
@@ -307,6 +329,7 @@ def fetch_reporting_manager_email(doc, method=None):
         (manager.user_id or manager.company_email) if manager else None
     )
 
+
 def calculate_last_working_date(doc, method=None):
     """Calculate LWD based on employee employment type and company policy."""
 
@@ -338,9 +361,116 @@ def calculate_last_working_date(doc, method=None):
             _("Revised Last Working Date cannot be before the Resignation Date.")
         )
 
-    doc.custom_revised_lwd = (
-        doc.get("custom_revised_last_working_date") or None
-    )
+
+
+def _validate_early_exit_date(doc, date_value, label):
+    """The employee's requested early exit date: on or after the resignation date and
+    before the normal Last Working Date. Not used for HR's Revised Last Working Date."""
+    if not date_value:
+        return
+
+    if doc.custom_resignation_date and date_value < getdate(doc.custom_resignation_date):
+        frappe.throw(_("{0} cannot be before the Resignation Date.").format(label))
+
+    if doc.custom_last_working_date and date_value >= getdate(doc.custom_last_working_date):
+        frappe.throw(
+            _("{0} must be before the normal Last Working Date ({1}).").format(
+                label, getdate(doc.custom_last_working_date)
+            )
+        )
+
+
+def sync_early_exit_request(doc, method=None):
+    """
+    Employee: ticks the early exit request and selects a date (Draft only).
+    HR tab:   the request and date are copied across, and HR approves or rejects.
+    Approved: the Revised Last Working Date is the approved early exit date. It
+              defaults to the employee's date and HR can modify it.
+    Payout:   HR enters the payout amount once the request is approved.
+    """
+    old_doc = doc.get_doc_before_save()
+    state_before = (
+        old_doc.get(STATE_FIELD) if old_doc else doc.get(STATE_FIELD)
+    ) or "Draft"
+
+    requested = cint(doc.get("custom_request_for_early_leaving"))
+    requested_date = _to_date(doc.get("custom_requested_early_exit_date"))
+    lwd = _to_date(doc.get("custom_last_working_date"))
+
+    # 1. EMPLOYEE REQUEST (can be changed only while the resignation is a Draft)
+    if state_before == "Draft":
+        if requested:
+            if not requested_date:
+                frappe.throw(_("Please select the early exit date you are requesting."))
+
+            _validate_early_exit_date(doc, requested_date, _("Requested Early Exit Date"))
+        else:
+            doc.custom_requested_early_exit_date = None
+            requested_date = None
+
+        # A changed or withdrawn request makes an earlier HR decision invalid
+        old_date = (
+            _to_date(old_doc.get("custom_requested_early_exit_date")) if old_doc else None
+        )
+
+        if not requested or requested_date != old_date:
+            for field in EARLY_EXIT_DECISION_FIELDS:
+                doc.set(field, None)
+
+            # A Revised Last Working Date that came from the earlier request goes too
+            if old_date and _to_date(doc.get("custom_revised_last_working_date")) == old_date:
+                doc.custom_revised_last_working_date = None
+
+    # 2. COPY THE REQUEST TO THE HR TAB
+    doc.custom_early_exit_requested = requested
+    doc.custom_hr_requested_early_exit_date = requested_date if requested else None
+
+    # 3. HR DECISION
+    approval = doc.get("custom_early_exit_approval")
+
+    if requested and approval == "Approved":
+        # Approved early exit date = Revised Last Working Date.
+        # Defaults to the employee's date; HR can modify it.
+        revised = _to_date(doc.get("custom_revised_last_working_date"))
+
+        if not revised or revised == lwd:
+            doc.custom_revised_last_working_date = requested_date
+
+        # No upper limit here: the Revised Last Working Date is the final date and
+        # HR may set it before or after the normal Last Working Date. The only rule
+        # (not before the Resignation Date) is checked in calculate_last_working_date.
+
+        if flt(doc.get("custom_early_exit_payout_amount")) < 0:
+            frappe.throw(_("Early Exit Payout Amount cannot be negative."))
+
+    else:
+        # Switching away from Approved: remove the date that was copied from the request
+        old_approval = old_doc.get("custom_early_exit_approval") if old_doc else None
+
+        if (
+            old_approval == "Approved"
+            and requested_date
+            and _to_date(doc.get("custom_revised_last_working_date")) == requested_date
+        ):
+            doc.custom_revised_last_working_date = None
+
+        doc.custom_early_exit_payout_amount = 0
+
+    # HR must decide before approving the resignation
+    if requested and not approval and _moved(doc, "Pending HR Review", "Pending Exit Process"):
+        frappe.throw(_("Please approve or reject the Early Exit request."))
+
+    # 4. REVISED LAST WORKING DATE DEFAULTS TO THE LAST WORKING DATE
+    # It follows the calculated date until HR changes it.
+    old_lwd = _to_date(old_doc.get("custom_last_working_date")) if old_doc else None
+    revised = _to_date(doc.get("custom_revised_last_working_date"))
+
+    if lwd and (not revised or revised == old_lwd):
+        doc.custom_revised_last_working_date = lwd
+        revised = lwd
+
+    # The Details tab shows it only when it differs from the Last Working Date
+    doc.custom_revised_lwd = revised if revised and revised != lwd else None
 
 
 # MASTER EMPLOYEE SEPARATION VALIDATION
@@ -361,8 +491,9 @@ def validate_employee_separation(doc, method=None):
     set_team_emails(doc)
     fetch_reporting_manager_email(doc)
 
-    # 2. CALCULATE LAST WORKING DATE
+    # 2. CALCULATE LAST WORKING DATE AND COPY THE EARLY EXIT REQUEST
     calculate_last_working_date(doc)
+    sync_early_exit_request(doc)
 
     # 3. EMPLOYEE CAN CREATE ONLY OWN RESIGNATION
     if doc.is_new() and not _has_full_access(user, roles):
@@ -508,9 +639,9 @@ def validate_employee_separation(doc, method=None):
     is_hr = "HR Manager" in roles and not own_record
     is_manager = user == doc.custom_reporting_manager_user and not own_record
 
-    # Resignation date and notice period are locked once raised
+    # Resignation date, notice period and early exit request are locked once raised
     if (old_state or "Draft") != "Draft":
-        for field in ("custom_resignation_date", "custom_notice_period"):
+        for field in EMPLOYEE_LOCKED_FIELDS:
             if _changed(doc, old_doc, field):
                 frappe.throw(
                     _("{0} cannot be changed after the resignation is raised.").format(
@@ -522,12 +653,28 @@ def validate_employee_separation(doc, method=None):
         if not _changed(doc, old_doc, field):
             continue
 
+        # Filled by the system with the calculated Last Working Date until HR changes it
+        if (
+            field == "custom_revised_last_working_date"
+            and not old_doc.get(field)
+            and _to_date(doc.get(field)) == _to_date(doc.get("custom_last_working_date"))
+        ):
+            continue
+
         if field in MANAGER_FIELDS and not (is_manager or is_hr):
             frappe.throw(
                 _("You are not allowed to modify Reporting Manager Review fields.")
             )
 
         if field in HR_FIELDS and not is_hr:
+            # Cleared automatically when the employee changes or withdraws the request
+            if (
+                own_record
+                and (old_state or "Draft") == "Draft"
+                and field in EARLY_EXIT_DECISION_FIELDS + ("custom_revised_last_working_date",)
+            ):
+                continue
+
             frappe.throw(_("You are not allowed to modify HR Manager Review fields."))
 
     # Exit interview fields
@@ -602,6 +749,7 @@ def track_state_history(doc, method=None):
     )
 
     doc.set(ACTIVITY_FIELD, json.dumps(history))
+
 
 # CREATE IT AND FINANCE CLEARANCES
 
@@ -690,6 +838,7 @@ def push_clearance_values_to_separation(doc, method=None):
             update_modified=False,
         )
 
+
 # CLEARANCE COMPLETION TRACKING
 
 def track_clearance_completion(doc, method=None):
@@ -761,6 +910,7 @@ def track_clearance_completion(doc, method=None):
         update_modified=False,
     )
 
+
 # PREVENT EDITING COMPLETED CLEARANCES
 
 def prevent_completed_clearance_edit(doc, method=None):
@@ -773,6 +923,7 @@ def prevent_completed_clearance_edit(doc, method=None):
         frappe.throw(
             _("This clearance is already Completed. Further modifications are not allowed.")
         )
+
 
 # PERMISSION QUERY CONDITIONS
 
@@ -824,6 +975,7 @@ def get_permission_query_conditions(user=None):
             )
 
     return "(" + " or ".join(conditions) + ")"
+
 
 # DOCUMENT PERMISSIONS
 
@@ -879,6 +1031,7 @@ def has_employee_separation_permission(doc, ptype=None, user=None, **kwargs):
                 return True
 
     return False
+
 
 # ADMIN DELETE
 

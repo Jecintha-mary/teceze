@@ -67,6 +67,24 @@ frappe.ui.form.on("Job Requisition", {
                  }
              };
          });
+         // Filter Project based on selected Client
+        frm.set_query("custom_project", function () {
+            return {
+                filters: {
+                    project_type: "External",
+                    custom_client: frm.doc.custom_client || "",
+                    status: ["not in", ["Completed", "Cancelled"]]
+                }
+            };
+        });
+        // Filter Employment Type based on selected Work Type
+        frm.set_query("custom_job_type", function () {
+            return {
+                filters: {
+                    custom_work_type: frm.doc.custom_work_type || ""
+                }
+            };
+        });
     },
 
     // Set logged-in user in Requested By
@@ -122,7 +140,14 @@ frappe.ui.form.on("Job Requisition", {
     }
 
     await load_country_salary_ranges(frm);
-},
+    },
+    // Clear Project when Client changes
+    custom_client(frm) {
+        frm.set_value("custom_project", "");
+    },
+    custom_work_type(frm) {
+    frm.set_value("custom_job_type", "");
+    },
 
     // Override standard HRMS duplicate check
     handle_duplicate_check(frm) {
