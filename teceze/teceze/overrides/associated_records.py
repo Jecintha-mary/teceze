@@ -37,27 +37,39 @@ def get_recruitment_details(job_applicant):
         for transition in workflow_transitions
     ]
 
+    interviews = frappe.get_list(
+        "Interview",
+        filters={"job_applicant": job_applicant},
+        fields=[
+            "name",
+            "custom_interview_detail",
+            "scheduled_on",
+            "from_time",
+            "to_time",
+            "designation",
+            "status",
+            "average_rating",
+        ],
+        order_by="scheduled_on desc",
+    )
+
+    for row in interviews:
+        interview_doc = frappe.get_doc("Interview", row.name)
+
+        row["assigned_interviewers"] = [
+            frappe.db.get_value("User", detail.interviewer, "full_name")
+            or detail.interviewer
+            for detail in interview_doc.get("interview_details", [])
+            if detail.interviewer
+        ]
+
     return {
         "workflow": {
             "workflow_state": applicant.get("workflow_state"),
             "transitions": transitions,
         },
 
-        "interviews": frappe.get_list(
-            "Interview",
-            filters={"job_applicant": job_applicant},
-            fields=[
-                "name",
-                "custom_interview_detail",
-                "scheduled_on",
-                "from_time",
-                "to_time",
-                "designation",
-                "status",
-                "average_rating",
-            ],
-            order_by="scheduled_on desc",
-        ),
+        "interviews": interviews,
 
         "support_documents": frappe.get_list(
             "Support Documents",

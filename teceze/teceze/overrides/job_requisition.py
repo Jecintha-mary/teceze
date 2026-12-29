@@ -1,11 +1,10 @@
-
 import frappe
 from frappe import _
 from frappe.utils import get_link_to_form, now_datetime
 
 
 def create_job_opening(doc, method=None):
-    allowed_states = ("Approved","Job Created")
+    allowed_states = ("Approved", "Job Created")
 
     if doc.workflow_state not in allowed_states:
         return
@@ -22,7 +21,7 @@ def create_job_opening(doc, method=None):
     values = {
         "doctype": "Job Opening",
         "employment_type": doc.custom_job_type,
-        "custom_budget_range": doc.custom_budget_range,
+        "custom_budget_range": doc.custom_budgetrange,
         "custom_priority_": doc.custom_priority,
         "custom_number_of_positions": doc.no_of_positions,
         "custom_country": doc.custom_country,
@@ -46,6 +45,8 @@ def create_job_opening(doc, method=None):
     else:
         values["custom_department_external"] = doc.custom_department_external
         values["job_title"] = doc.custom_posting_title
+        values["custom_client"] = doc.custom_client
+        values["custom_project"] = doc.custom_project
 
     opening = frappe.get_doc(values)
     opening.insert()
@@ -57,39 +58,6 @@ def create_job_opening(doc, method=None):
         title=_("Job Opening Created"),
         indicator="green",
     )
-
-
-# def update_job_requisition_owner(doc, method=None):
-
-#     if not doc.job_requisition:
-#         return
-
-#     # Stop if Job Requisition has no owner table field
-#     if not frappe.get_meta("Job Requisition").has_field("custom_job_owner_copy"):
-#         return
-
-#     requisition = frappe.get_doc("Job Requisition", doc.job_requisition)
-
-#     new_owners = {
-#         row.job_owner
-#         for row in (doc.get("custom_job_owner_copy") or [])
-#         if row.job_owner
-#     }
-#     old_owners = {
-#         row.job_owner
-#         for row in (requisition.get("custom_job_owner_copy") or [])
-#         if row.job_owner
-#     }
-
-#     if new_owners == old_owners:
-#         return
-
-#     requisition.set("custom_job_owner_copy", [])
-#     for owner in new_owners:
-#         requisition.append("custom_job_owner_copy", {"job_owner": owner})
-
-#     requisition.save()
-
 
 @frappe.whitelist()
 def get_job_requisition_kpi_data():
@@ -137,31 +105,3 @@ def get_job_requisition_kpi_data():
         "openings_created": len(opening_names),
         "opening_requisitions": opening_names
     }
-
-@frappe.whitelist()
-def get_country_salary_ranges(country):
-    if not country:
-        return []
-
-    if not frappe.db.exists("Country", country):
-        return []
-
-    ranges = frappe.get_all(
-        "Country Salary Range",
-        filters={
-            "parent": country,
-            "parenttype": "Country",
-            "parentfield": "custom_salary_ranges"
-        },
-        fields=["range_label"],
-        order_by="idx asc"
-    )
-
-    return [
-        {
-            "label": row.range_label,
-            "value": row.range_label
-        }
-        for row in ranges
-        if row.range_label
-    ]

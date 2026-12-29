@@ -126,7 +126,6 @@ def validate_onboarding_checklist_before_joined(doc):
         required_fields = {
             "custom_supporting_docs_collected": "Supporting Docs Collected",
             "custom_signed_offercontract_received": "Signed Offer/Contract Received",
-            "custom_hr_induction": "HR Induction",
             "custom_microsoft_account_access": "Microsoft Account Access",
             "custom_pottu_account_creation": "Pottu Account Creation",
         }

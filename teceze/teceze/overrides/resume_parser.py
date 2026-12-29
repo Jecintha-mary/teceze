@@ -13,7 +13,11 @@ from teceze.teceze.overrides.job_applicant_ats_utils import (
 )
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
-
+SKILL_LABEL_RE = re.compile(
+    r"^(?:framework\s*&\s*practices|api\s*&\s*data|ci\s*/\s*cd\s*&\s*tools|"
+    r"automation(?=\s+playwright)|process(?=\s+agile))[\s:]*",
+    re.IGNORECASE,
+)
 # 10-15 digit numbers with optional +, spaces, dots, dashes, brackets
 PHONE_RE = re.compile(r"(?<![\w/])(\+?\d[\d\s().\-]{8,18}\d)(?!\w)")
 
@@ -51,6 +55,11 @@ EXP_STATED_RE = re.compile(
 )
 EXP_LABEL_RE = re.compile(
     r"experience\s*[:\-]\s*(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:years?|yrs?)",
+    re.IGNORECASE,
+)
+TECH_WORDS_RE = re.compile(
+    r"\b(?:qa|sdet|testing|test|automation|software|playwright|selenium|java|javascript|"
+    r"typescript|python|api|stack|devops|cloud|data)\b",
     re.IGNORECASE,
 )
 
@@ -387,7 +396,7 @@ def parse_resume(file_url, country=None):
 
     fields = {}
     extractors = {
-        "applicant_name": lambda: _extract_name(non_empty),
+        "applicant_name": lambda: _extract_name(non_empty, _extract_email(text)),
         "email_id": lambda: _extract_email(text),
         "skills": lambda: _extract_skills(lines),
         "link": lambda: _extract_link(text),
@@ -602,19 +611,31 @@ def _extract_email(text):
     return match.group(0).lower().rstrip(".") if match else ""
 
 
-def _extract_name(lines):
+def _extract_name(lines, email=""):
+    local = re.sub(r"[^a-z]", "", email.split("@")[0].lower())
+    fallback = ""
+
     for i, line in enumerate(lines[:10]):
         for part in re.split(r"\s*[|•·,–—]\s*|\s{2,}|\s+-\s+|\t", line):
             part = re.sub(r"^\s*(?:full\s+)?name\s*[:\-]\s*", "", part,
                           flags=re.IGNORECASE).strip(" :-")
-            if not part or NAME_SKIP_RE.search(part) or STRICT_TITLE_RE.search(part):
+            if len(part) < 3 or any(
+                rx.search(part) for rx in (NAME_SKIP_RE, STRICT_TITLE_RE, TECH_WORDS_RE)
+            ):
                 continue
-            words = part.split()
-            single = len(words) == 1 and i < 3 and len(part) >= 3
-            if (single or 2 <= len(words) <= 4) and all(NAME_WORD_RE.fullmatch(w) for w in words):
-                return " ".join(w.capitalize() if w.isupper() else w for w in words)
-    return ""
 
+            words = part.split()
+            if len(words) > 4 or not all(NAME_WORD_RE.fullmatch(w) for w in words):
+                continue
+            name = " ".join(w.capitalize() if w.isupper() else w for w in words)
+
+            # best match: a word of the name is also in the email
+            if any(len(w) >= 3 and w.lower().strip(".") in local for w in words):
+                return name
+            if not fallback and (len(words) >= 2 or i < 2):
+                fallback = name
+
+    return fallback
 
 def _extract_link(text):
     for pattern in (LINKEDIN_RE, GITHUB_RE):
@@ -647,8 +668,18 @@ def _extract_skills(lines):
             items.append(line)
             taken += 1
 
+    merged = []
+    for item in items:
+        item = SKILL_LABEL_RE.sub("", item).strip()
+        if not item:
+            continue
+        if merged and re.search(r"(?:\band|&|/)$", merged[-1]):
+            merged[-1] += " " + item
+        else:
+            merged.append(item)
+
     skills, seen = [], set()
-    for chunk in items:
+    for chunk in merged:
         if ":" in chunk:
             chunk = chunk.split(":", 1)[1]
         chunk = re.sub(r"\([^)]*\)", "", chunk)

@@ -1,11 +1,22 @@
 async function fill_from_applicant(frm) {
     if (!frm.doc.job_applicant) return;
 
+    const job_applicant = frm.doc.job_applicant;
+
     const a = await frappe.db.get_value(
         "Job Applicant",
         frm.doc.job_applicant,
-        ["resume_attachment", "job_title"]
+        [
+            "resume_attachment",
+            "job_title",
+            "designation",
+            "currency",
+            "lower_range",
+            "phone_number",
+            "custom_collected_document"
+        ]
     );
+    if (frm.doc.job_applicant !== job_applicant) return;
     const applicant = a.message || {};
 
     let description = "";
@@ -15,12 +26,18 @@ async function fill_from_applicant(frm) {
             applicant.job_title,
             "description"
         );
+        if (frm.doc.job_applicant !== job_applicant) return;
         description = frappe.utils.html2text((j.message || {}).description || "");
     }
 
     await frm.set_value({
         resume_attachment: applicant.resume_attachment || "",
-        job_description: description
+        job_description: description,
+        role: applicant.designation || "",
+        currency: applicant.currency || "",
+        salary: applicant.lower_range || "",
+        emergency_contact: applicant.phone_number || "",
+        support_document: applicant.custom_collected_document || ""
     });
 }
 
@@ -83,13 +100,11 @@ function open_revision_reason_dialog(frm) {
 
 frappe.ui.form.on("Offer Request", {
     refresh(frm) {
-        if (
-            frm.is_new() &&
-            frm.doc.job_applicant &&
-            !frm.doc.resume_attachment &&
-            !frm.doc.job_description
-        ) {
-            fill_from_applicant(frm);
+        if (frm.is_new() && frm.doc.job_applicant && frm._prefilled_for !== frm.doc.name) {
+            frm._prefilled_for = frm.doc.name;   // remember: already filled
+            if (!frm.doc.resume_attachment && !frm.doc.job_description) {
+                fill_from_applicant(frm);
+            }
         }
 
         // Red banner with the Lead's reason
@@ -105,7 +120,15 @@ frappe.ui.form.on("Offer Request", {
 
     job_applicant(frm) {
         if (!frm.doc.job_applicant) {
-            frm.set_value({ resume_attachment: "", job_description: "" });
+            frm.set_value({
+                job_description: "",
+                role: "",
+                resume_attachment: "",
+                currency: "",
+                salary: "",
+                emergency_contact: "",
+                support_document: ""
+            });
             return;
         }
         fill_from_applicant(frm);

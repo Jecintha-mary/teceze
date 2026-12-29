@@ -80,9 +80,9 @@ def calculate_ats_score(applicant) -> dict | None:
 
 
 def score_resume(resume_text: str, opening: dict) -> dict:
-	"""Points = weight x match / 100. The score is the total points."""
 	weights = get_weights()
 	resume = _prepare(resume_text)
+
 	parts = {
 		"skills": _score_skills(opening.get("skills"), resume),
 		"description": _score_description(opening.get("description"), resume),
@@ -90,12 +90,15 @@ def score_resume(resume_text: str, opening: dict) -> dict:
 	}
 	parts = {key: part for key, part in parts.items() if part}
 
+	total = sum(weights[key] for key in parts)
+
 	for key, part in parts.items():
-		part["weight"] = weights[key]
-		part["points"] = flt(weights[key] * part["score"] / 100, 2)
+		part["weight"] = flt(weights[key] * 100 / total, 2) if total else 0
+		part["points"] = flt(part["weight"] * part["score"] / 100, 2)
 
-	return {"score": flt(sum(p["points"] for p in parts.values()), 2), "breakdown": parts}
+	score = min(flt(sum(p["points"] for p in parts.values()), 2), 100)
 
+	return {"score": score, "breakdown": parts}
 
 def get_weights() -> dict:
 	"""Weights from Ats Score Configuration (cached by Frappe, refreshed when HR saves it)."""
@@ -121,7 +124,6 @@ def get_job_opening_details(job_opening: str) -> dict | None:
 
 
 def get_opening_skills(job_opening: str) -> str:
-	"""Skill names from any Job Opening table that links to Required Skills."""
 	doc = frappe.get_doc("Job Opening", job_opening)
 	names = []
 
@@ -199,13 +201,28 @@ def get_skill_rows(skills):
 
     return list(dict.fromkeys(names))
 
+def _is_spaced_out(text: str) -> bool:
+	words = text.split()
+	return bool(words) and sum(len(w) == 1 for w in words) / len(words) > 0.4
+
+
 def _read_pdf(path: str) -> str:
 	from pypdf import PdfReader
 
 	reader = PdfReader(path)
 	if reader.is_encrypted:
 		reader.decrypt("")
-	return "\n".join(page.extract_text() or "" for page in reader.pages[:MAX_PDF_PAGES])
+	text = "\n".join(page.extract_text() or "" for page in reader.pages[:MAX_PDF_PAGES])
+
+	if not _is_spaced_out(text):
+		return text
+
+	import pdfplumber
+
+	with pdfplumber.open(path) as pdf:
+		return "\n".join(
+			page.extract_text(x_tolerance=1.5) or "" for page in pdf.pages[:MAX_PDF_PAGES]
+		)
 
 
 def _read_docx(path: str) -> str:
@@ -324,26 +341,33 @@ def _score_experience(band: str | None, resume: dict) -> dict | None:
 
 
 def _experience_years(resume_text: str) -> float:
-	"""Years stated in the resume ("5 years of experience"), else summed from work date ranges."""
+	"""Higher of the stated years and the years from work dates (education section skipped)."""
 	stated = [flt(m.group(1) or m.group(2)) for m in EXPLICIT_YEARS.finditer(resume_text)]
-	stated = [y for y in stated if 0 < y <= 40]
-	if stated:
-		return max(stated)
+	stated = max((y for y in stated if 0 < y <= 40), default=0)
 
 	this_year = date.today().year
-	ranges = sorted(
-		(int(start), int(end) if end[:1].isdigit() else this_year)
-		for line in resume_text.splitlines()
-		if not EDUCATION.search(line)  # skip study periods
-		for start, end in YEAR_RANGE.findall(line)
-	)
+	ranges, in_education = [], False
+
+	for line in resume_text.splitlines():
+		heading = line.strip().rstrip(":").strip().lower()
+		if heading in ("education", "educational qualification", "academic details", "academics"):
+			in_education = True
+			continue
+		if heading in ("experience", "work experience", "professional experience",
+				"employment history", "skills", "technical skills", "projects", "certifications"):
+			in_education = False
+		if in_education or EDUCATION.search(line):
+			continue
+		for start, end in YEAR_RANGE.findall(line):
+			ranges.append((int(start), int(end) if end[:1].isdigit() else this_year))
 
 	total, covered_until = 0, 0
-	for start, end in ranges:
+	for start, end in sorted(ranges):
 		if end <= this_year:
 			total += max(0, end - max(start, covered_until))  # overlapping jobs counted once
 			covered_until = max(covered_until, end)
-	return float(min(total, 40))
+
+	return float(max(stated, min(total, 40)))
 
 
 # SCREENING CONFIGURATION AND CALCULATIONS
@@ -930,15 +954,8 @@ def get_ats_breakdown(job_applicant):
 	applicant.check_permission("read")
 
 	result = calculate_ats_score(applicant)
-	if not result:
-		return {}
+	return result["breakdown"] if result else {}
 
-	weights = get_weights()
-	parts = {key: part for key, part in result["breakdown"].items() if part}
-	for key, part in parts.items():
-		part["weight"] = weights[key]
-		part["points"] = flt(weights[key] * part["score"] / 100, 2)
-	return parts
 @frappe.whitelist()
 def get_resume_experience(resume_attachment):
 	frappe.has_permission("Job Applicant", "write", throw=True)

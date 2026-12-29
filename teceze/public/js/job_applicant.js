@@ -218,402 +218,10 @@ async function render_applicant_activity_log(frm) {
     //         frappe.new_doc("Offer Request", {
     //             job_applicant: frm.doc.name
     //         });
-    //     }).addClass("btn-primary");
+    //     }).addClass("btn-primary");ss
     // }
 
-
-    /* ---------------- Related Interviews HTML ---------------- */
-
-    async function render_related_interviews(frm) {
-        const field = frm.get_field(RELATED_INTERVIEWS_FIELD);
-
-        if (!field) {
-            console.warn("HTML field not found: " + RELATED_INTERVIEWS_FIELD);
-            return;
-        }
-
-        const $wrapper = field.$wrapper;
-
-        if (frm.is_new()) {
-            $wrapper.html(`
-                <div class="text-muted text-center">
-                    Save the Job Applicant to view related interviews.
-                </div>
-            `);
-            return;
-        }
-
-        frm._related_interviews_seq =
-            (frm._related_interviews_seq || 0) + 1;
-
-        const request_seq = frm._related_interviews_seq;
-
-        // Do not replace an already displayed table with a loading message.
-        if (!$wrapper.find(".related-interviews-content").length) {
-            $wrapper.html(`
-                <div class="related-interviews-content text-muted text-center">
-                    Loading related interviews...
-                </div>
-            `);
-        }
-
-        try {
-            const interviews = await frappe.db.get_list("Interview", {
-                filters: {
-                    job_applicant: frm.doc.name
-                },
-                fields: [
-                    "name",
-                    "interview_type",
-                    "scheduled_on",
-                    "status"
-                ],
-                order_by: "creation desc",
-                limit: 100
-            });
-
-            if (
-                request_seq !== frm._related_interviews_seq ||
-                !$(frm.wrapper).length
-            ) return;
-
-            if (!interviews.length) {
-                $wrapper.html(`
-                    <div class="related-interviews-content text-muted text-center">
-                        No related interviews found.
-                    </div>
-                `);
-                return;
-            }
-
-            const esc = frappe.utils.escape_html;
-
-            const rows = interviews.map(interview => {
-                const interview_name = esc(interview.name || "");
-                const interview_url =
-                    "/app/interview/" + encodeURIComponent(interview.name);
-
-                const scheduled_date = interview.scheduled_on
-                    ? esc(frappe.datetime.str_to_user(interview.scheduled_on))
-                    : "-";
-
-                return `
-                    <tr>
-                        <td>
-                            <a href="${interview_url}">
-                                ${interview_name}
-                            </a>
-                        </td>
-                        <td>${esc(interview.interview_type || "-")}</td>
-                        <td>${scheduled_date}</td>
-                        <td>${esc(interview.status || "-")}</td>
-                    </tr>
-                `;
-            }).join("");
-
-            $wrapper.html(`
-                <div class="related-interviews-content table-responsive">
-                    <table class="table table-bordered table-hover">
-                        <thead>
-                            <tr>
-                                <th>Interview ID</th>
-                                <th>Interview Type</th>
-                                <th>Scheduled On</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rows}</tbody>
-                    </table>
-                </div>
-            `);
-
-        } catch (error) {
-            if (request_seq !== frm._related_interviews_seq) return;
-
-            console.error("Related Interviews loading error:", error);
-
-            $wrapper.html(`
-                <div class="text-danger">
-                    Unable to load related interviews.
-                </div>
-            `);
-        }
-    }
-
-    const ic = inner => `
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
-
-    const DOC_PATH =
-        '<path d="M14 3v4a1 1 0 0 0 1 1h4"/>' +
-        '<path d="M17 21h-10a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/>';
-
-    const ICON = {
-        doc: ic(DOC_PATH + '<path d="M9 15l2 2l4-4"/>'),
-
-        file: ic(DOC_PATH + '<path d="M9 17h6"/><path d="M9 13h6"/>'),
-
-        link: ic(
-            '<path d="M9 15l6-6"/>' +
-            '<path d="M11 6l.463-.536a5 5 0 0 1 7.071 7.072l-.534.464"/>' +
-            '<path d="M13 18l-.397.534a5.068 5.068 0 0 1-7.127 0a4.972 4.972 0 0 1 0-7.071l.524-.463"/>'
-        ),
-
-        star: ic(
-            '<path d="M12 17.75l-6.172 3.245l1.179-6.873l-5-4.867l6.9-1l3.086-6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873z"/>'
-        ),
-
-        clip: ic(
-            '<path d="M9 5h-2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-12a2 2 0 0 0-2-2h-2"/>' +
-            '<path d="M9 3m0 2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z"/>' +
-            '<path d="M9 14l2 2l4-4"/>'
-        ),
-
-        mail: ic(
-            '<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-10z"/>' +
-            '<path d="M3 7l9 6l9-6"/>'
-        ),
-
-        send: ic(
-            '<path d="M10 14l11-11"/>' +
-            '<path d="M21 3l-6.5 18a.55.55 0 0 1-1 0l-3.5-7l-7-3.5a.55.55 0 0 1 0-1l18-6.5"/>'
-        ),
-
-        shield: ic(
-            '<path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1-8.5 15a12 12 0 0 1-8.5-15a12 12 0 0 0 8.5-3"/>' +
-            '<path d="M9 12l2 2l4-4"/>'
-        ),
-
-        search: ic(
-            '<path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 0 0-14 0"/>' +
-            '<path d="M21 21l-6-6"/>'
-        ),
-
-        user: ic(
-            '<path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0-8 0"/>' +
-            '<path d="M6 21v-2a4 4 0 0 1 4-4h4"/>' +
-            '<path d="M15 19l2 2l4-4"/>'
-        ),
-
-        x: ic('<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>')
-    };
-
-    const TICK = `
-        <span class="pa-tick">
-            <svg width="9" height="9" viewBox="0 0 24 24"
-                fill="none" stroke="#fff" stroke-width="4"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 12.5l4.5 4.5L19 7.5"/>
-            </svg>
-        </span>`;
-
-    const CAPTION = {
-        d: "Completed",
-        w: "Current",
-        r: "Rejected",
-        n: "Upcoming"
-    };
-
-
-    /* ---------------- Styles ---------------- */
-
-    frappe.dom.set_style(`
-        .pa-block {
-            flex: 1;
-            min-width: 0;
-            margin-left: 0;
-            user-select: none;
-            text-transform: none;
-            letter-spacing: normal;
-        }
-
-        .pa-navigation {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            width: 100%;
-        }
-
-        .pa-scroll {
-            flex: 1;
-            min-width: 0;
-            overflow-x: auto;
-            overflow-y: hidden;
-            padding: 4px 0 2px;
-            scrollbar-width: none;
-            -ms-overflow-style: none;
-            scroll-behavior: smooth;
-        }
-
-        .pa-scroll::-webkit-scrollbar {
-            display: none;
-        }
-
-        .pa-arrow {
-            width: 36px;
-            height: 36px;
-            min-width: 36px;
-            border: none;
-            border-radius: 8px;
-            background: #f3f4f6;
-            color: #374151;
-            font-size: 25px;
-            line-height: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: background .2s;
-        }
-
-        .pa-arrow:hover {
-            background: #e5e7eb;
-        }
-
-        .pa-track {
-            display: flex;
-        }
-
-        .pa-step {
-            position: relative;
-            flex: 1 1 0;
-            max-width: 120px;
-            text-align: center;
-            cursor: pointer;
-            min-width: 0;
-            padding: 0 3px;
-        }
-
-        .pa-step + .pa-step::before {
-            content: "";
-            position: absolute;
-            top: 19px;
-            left: -50%;
-            width: 100%;
-            height: 2px;
-            background: #d1d5db;
-        }
-
-        .pa-step.link::before {
-            background: #047857;
-        }
-
-        .pa-c {
-            position: relative;
-            z-index: 1;
-            width: 38px;
-            height: 38px;
-            margin: 0 auto 6px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: transform .15s;
-            background: #fff;
-            border: 1.5px solid #d1d5db;
-            color: #9ca3af;
-        }
-
-        .pa-step:hover .pa-c {
-            transform: scale(1.07);
-        }
-
-        .pa-step.d .pa-c {
-            background: #047857;
-            border-color: #047857;
-            color: #fff;
-        }
-
-        .pa-step.d .pa-k {
-            color: #047857;
-        }
-
-        .pa-step.w .pa-c {
-            background: #fff;
-            border: 2px solid #007ba7;
-            color: #87ceeb;
-            box-shadow: 0 0 0 4px #007ba71a;
-        }
-
-        .pa-step.w .pa-n,
-        .pa-step.w .pa-k {
-            color: #007ba7;
-        }
-
-        .pa-step.r .pa-c {
-            background: #fff;
-            border: 2px solid #dc2626;
-            color: #dc2626;
-        }
-
-        .pa-step.r .pa-n,
-        .pa-step.r .pa-k {
-            color: #dc2626;
-        }
-
-        .pa-step.n .pa-c {
-            background: #f9fafb;
-            border-color: #e5e7eb;
-            color: #c0c5cd;
-        }
-
-        .pa-step.n .pa-n {
-            color: #9ca3af;
-        }
-
-        .pa-step.n .pa-k {
-            color: #c0c5cd;
-        }
-
-        .pa-tick {
-            position: absolute;
-            right: -3px;
-            bottom: -3px;
-            width: 15px;
-            height: 15px;
-            border-radius: 50%;
-            background: #10b981;
-            border: 2px solid #fff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .pa-n {
-            font-size: 12px;
-            font-weight: 600;
-            color: #111827;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .pa-k {
-            font-size: 9.5px;
-            font-weight: 600;
-            letter-spacing: .06em;
-            text-transform: uppercase;
-            margin-top: 1px;
-            color: #6b7280;
-        }
-
-        .pa-pipeline-final {
-            margin-bottom: 8px;
-            min-height: 90px;
-        }
-
-        .pa-pipeline-loading {
-            min-height: 90px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #9ca3af;
-            font-size: 12px;
-        }
-    `, "pa-pipeline-css");
-
-
+ 
     /* ---------------- Pipeline container ---------------- */
 
     // function get_pipeline_tab(frm) {
@@ -1000,6 +608,7 @@ async function render_associated_records(frm) {
                 columns: [
                     ["Interview ID", "name"],
                     ["Interview Mode", "custom_interview_detail"],
+                    ["Interviewer", "assigned_interviewers"],
                     ["Scheduled On", "scheduled_on"],
                     ["From Time", "from_time"],
                     ["To Time", "to_time"],
@@ -1116,7 +725,7 @@ async function render_associated_records(frm) {
         function render_cell(record, section, column) {
             const fieldname = column[1];
             const value = record[fieldname];
-
+        
             if (fieldname === "name") {
                 return `
                     <td>
@@ -1127,15 +736,28 @@ async function render_associated_records(frm) {
                         </a>
                     </td>`;
             }
-
-            if (fieldname === "status" || fieldname === "workflow_state") {
-                return `<td>${value
-                    ? `<span class="ar-status ${get_status_class(value)}">${format_value(value)}</span>`
-                    : "-"}</td>`;
+        
+            if (fieldname === "assigned_interviewers") {
+                const interviewers = Array.isArray(value) ? value : [];
+        
+                return `
+                    <td>
+                        ${interviewers.length
+                            ? interviewers.map(name =>
+                                `<div>${format_value(name)}</div>`
+                            ).join("")
+                            : "-"}
+                    </td>`;
             }
 
-            return `<td>${format_value(value)}</td>`;
-        }
+    if (fieldname === "status" || fieldname === "workflow_state") {
+        return `<td>${value
+            ? `<span class="ar-status ${get_status_class(value)}">${format_value(value)}</span>`
+            : "-"}</td>`;
+    }
+
+    return `<td>${format_value(value)}</td>`;
+}
 
         function can_create(action, records) {
             if (action === "create_interview") return can_create_interview;
@@ -1980,7 +1602,6 @@ after_workflow_action(frm) {
             //     load_applicant_progress(frm);
             // }, 80);
 
-            render_related_interviews(frm);
             render_applicant_activity_log(frm);
             render_associated_records(frm);
             render_ats_breakdown(frm);         
@@ -2991,399 +2612,6 @@ async function render_applicant_activity_log(frm) {
     //     }).addClass("btn-primary");
     // }
 
-
-    /* ---------------- Related Interviews HTML ---------------- */
-
-    async function render_related_interviews(frm) {
-        const field = frm.get_field(RELATED_INTERVIEWS_FIELD);
-
-        if (!field) {
-            console.warn("HTML field not found: " + RELATED_INTERVIEWS_FIELD);
-            return;
-        }
-
-        const $wrapper = field.$wrapper;
-
-        if (frm.is_new()) {
-            $wrapper.html(`
-                <div class="text-muted text-center">
-                    Save the Job Applicant to view related interviews.
-                </div>
-            `);
-            return;
-        }
-
-        frm._related_interviews_seq =
-            (frm._related_interviews_seq || 0) + 1;
-
-        const request_seq = frm._related_interviews_seq;
-
-        // Do not replace an already displayed table with a loading message.
-        if (!$wrapper.find(".related-interviews-content").length) {
-            $wrapper.html(`
-                <div class="related-interviews-content text-muted text-center">
-                    Loading related interviews...
-                </div>
-            `);
-        }
-
-        try {
-            const interviews = await frappe.db.get_list("Interview", {
-                filters: {
-                    job_applicant: frm.doc.name
-                },
-                fields: [
-                    "name",
-                    "interview_type",
-                    "scheduled_on",
-                    "status"
-                ],
-                order_by: "creation desc",
-                limit: 100
-            });
-
-            if (
-                request_seq !== frm._related_interviews_seq ||
-                !$(frm.wrapper).length
-            ) return;
-
-            if (!interviews.length) {
-                $wrapper.html(`
-                    <div class="related-interviews-content text-muted text-center">
-                        No related interviews found.
-                    </div>
-                `);
-                return;
-            }
-
-            const esc = frappe.utils.escape_html;
-
-            const rows = interviews.map(interview => {
-                const interview_name = esc(interview.name || "");
-                const interview_url =
-                    "/app/interview/" + encodeURIComponent(interview.name);
-
-                const scheduled_date = interview.scheduled_on
-                    ? esc(frappe.datetime.str_to_user(interview.scheduled_on))
-                    : "-";
-
-                return `
-                    <tr>
-                        <td>
-                            <a href="${interview_url}">
-                                ${interview_name}
-                            </a>
-                        </td>
-                        <td>${esc(interview.interview_type || "-")}</td>
-                        <td>${scheduled_date}</td>
-                        <td>${esc(interview.status || "-")}</td>
-                    </tr>
-                `;
-            }).join("");
-
-            $wrapper.html(`
-                <div class="related-interviews-content table-responsive">
-                    <table class="table table-bordered table-hover">
-                        <thead>
-                            <tr>
-                                <th>Interview ID</th>
-                                <th>Interview Type</th>
-                                <th>Scheduled On</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rows}</tbody>
-                    </table>
-                </div>
-            `);
-
-        } catch (error) {
-            if (request_seq !== frm._related_interviews_seq) return;
-
-            console.error("Related Interviews loading error:", error);
-
-            $wrapper.html(`
-                <div class="text-danger">
-                    Unable to load related interviews.
-                </div>
-            `);
-        }
-    }
-
-    const ic = inner => `
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
-
-    const DOC_PATH =
-        '<path d="M14 3v4a1 1 0 0 0 1 1h4"/>' +
-        '<path d="M17 21h-10a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/>';
-
-    const ICON = {
-        doc: ic(DOC_PATH + '<path d="M9 15l2 2l4-4"/>'),
-
-        file: ic(DOC_PATH + '<path d="M9 17h6"/><path d="M9 13h6"/>'),
-
-        link: ic(
-            '<path d="M9 15l6-6"/>' +
-            '<path d="M11 6l.463-.536a5 5 0 0 1 7.071 7.072l-.534.464"/>' +
-            '<path d="M13 18l-.397.534a5.068 5.068 0 0 1-7.127 0a4.972 4.972 0 0 1 0-7.071l.524-.463"/>'
-        ),
-
-        star: ic(
-            '<path d="M12 17.75l-6.172 3.245l1.179-6.873l-5-4.867l6.9-1l3.086-6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873z"/>'
-        ),
-
-        clip: ic(
-            '<path d="M9 5h-2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-12a2 2 0 0 0-2-2h-2"/>' +
-            '<path d="M9 3m0 2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z"/>' +
-            '<path d="M9 14l2 2l4-4"/>'
-        ),
-
-        mail: ic(
-            '<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-10z"/>' +
-            '<path d="M3 7l9 6l9-6"/>'
-        ),
-
-        send: ic(
-            '<path d="M10 14l11-11"/>' +
-            '<path d="M21 3l-6.5 18a.55.55 0 0 1-1 0l-3.5-7l-7-3.5a.55.55 0 0 1 0-1l18-6.5"/>'
-        ),
-
-        shield: ic(
-            '<path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1-8.5 15a12 12 0 0 1-8.5-15a12 12 0 0 0 8.5-3"/>' +
-            '<path d="M9 12l2 2l4-4"/>'
-        ),
-
-        search: ic(
-            '<path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 0 0-14 0"/>' +
-            '<path d="M21 21l-6-6"/>'
-        ),
-
-        user: ic(
-            '<path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0-8 0"/>' +
-            '<path d="M6 21v-2a4 4 0 0 1 4-4h4"/>' +
-            '<path d="M15 19l2 2l4-4"/>'
-        ),
-
-        x: ic('<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>')
-    };
-
-    const TICK = `
-        <span class="pa-tick">
-            <svg width="9" height="9" viewBox="0 0 24 24"
-                fill="none" stroke="#fff" stroke-width="4"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 12.5l4.5 4.5L19 7.5"/>
-            </svg>
-        </span>`;
-
-    const CAPTION = {
-        d: "Completed",
-        w: "Current",
-        r: "Rejected",
-        n: "Upcoming"
-    };
-
-
-    /* ---------------- Styles ---------------- */
-
-    frappe.dom.set_style(`
-        .pa-block {
-            flex: 1;
-            min-width: 0;
-            margin-left: 0;
-            user-select: none;
-            text-transform: none;
-            letter-spacing: normal;
-        }
-
-        .pa-navigation {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            width: 100%;
-        }
-
-        .pa-scroll {
-            flex: 1;
-            min-width: 0;
-            overflow-x: auto;
-            overflow-y: hidden;
-            padding: 4px 0 2px;
-            scrollbar-width: none;
-            -ms-overflow-style: none;
-            scroll-behavior: smooth;
-        }
-
-        .pa-scroll::-webkit-scrollbar {
-            display: none;
-        }
-
-        .pa-arrow {
-            width: 36px;
-            height: 36px;
-            min-width: 36px;
-            border: none;
-            border-radius: 8px;
-            background: #f3f4f6;
-            color: #374151;
-            font-size: 25px;
-            line-height: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: background .2s;
-        }
-
-        .pa-arrow:hover {
-            background: #e5e7eb;
-        }
-
-        .pa-track {
-            display: flex;
-        }
-
-        .pa-step {
-            position: relative;
-            flex: 1 1 0;
-            max-width: 120px;
-            text-align: center;
-            cursor: pointer;
-            min-width: 0;
-            padding: 0 3px;
-        }
-
-        .pa-step + .pa-step::before {
-            content: "";
-            position: absolute;
-            top: 19px;
-            left: -50%;
-            width: 100%;
-            height: 2px;
-            background: #d1d5db;
-        }
-
-        .pa-step.link::before {
-            background: #047857;
-        }
-
-        .pa-c {
-            position: relative;
-            z-index: 1;
-            width: 38px;
-            height: 38px;
-            margin: 0 auto 6px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: transform .15s;
-            background: #fff;
-            border: 1.5px solid #d1d5db;
-            color: #9ca3af;
-        }
-
-        .pa-step:hover .pa-c {
-            transform: scale(1.07);
-        }
-
-        .pa-step.d .pa-c {
-            background: #047857;
-            border-color: #047857;
-            color: #fff;
-        }
-
-        .pa-step.d .pa-k {
-            color: #047857;
-        }
-
-        .pa-step.w .pa-c {
-            background: #fff;
-            border: 2px solid #007ba7;
-            color: #87ceeb;
-            box-shadow: 0 0 0 4px #007ba71a;
-        }
-
-        .pa-step.w .pa-n,
-        .pa-step.w .pa-k {
-            color: #007ba7;
-        }
-
-        .pa-step.r .pa-c {
-            background: #fff;
-            border: 2px solid #dc2626;
-            color: #dc2626;
-        }
-
-        .pa-step.r .pa-n,
-        .pa-step.r .pa-k {
-            color: #dc2626;
-        }
-
-        .pa-step.n .pa-c {
-            background: #f9fafb;
-            border-color: #e5e7eb;
-            color: #c0c5cd;
-        }
-
-        .pa-step.n .pa-n {
-            color: #9ca3af;
-        }
-
-        .pa-step.n .pa-k {
-            color: #c0c5cd;
-        }
-
-        .pa-tick {
-            position: absolute;
-            right: -3px;
-            bottom: -3px;
-            width: 15px;
-            height: 15px;
-            border-radius: 50%;
-            background: #10b981;
-            border: 2px solid #fff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .pa-n {
-            font-size: 12px;
-            font-weight: 600;
-            color: #111827;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .pa-k {
-            font-size: 9.5px;
-            font-weight: 600;
-            letter-spacing: .06em;
-            text-transform: uppercase;
-            margin-top: 1px;
-            color: #6b7280;
-        }
-
-        .pa-pipeline-final {
-            margin-bottom: 8px;
-            min-height: 90px;
-        }
-
-        .pa-pipeline-loading {
-            min-height: 90px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #9ca3af;
-            font-size: 12px;
-        }
-    `, "pa-pipeline-css");
-
-
     /* ---------------- Pipeline container ---------------- */
 
     // function get_pipeline_tab(frm) {
@@ -3771,6 +2999,7 @@ async function render_associated_records(frm) {
                     ["Interview ID", "name"],
                     ["Interview Mode", "custom_interview_detail"],
                     ["Scheduled On", "scheduled_on"],
+                    ["Interviewer", "assigned_interviewers"],
                     ["From Time", "from_time"],
                     ["To Time", "to_time"],
                     ["Designation", "designation"],
@@ -4748,7 +3977,6 @@ after_workflow_action(frm) {
             //     load_applicant_progress(frm);
             // }, 80);
 
-            render_related_interviews(frm);
             render_applicant_activity_log(frm);
             render_associated_records(frm);           
 
@@ -5176,7 +4404,7 @@ function open_interview_dialog(frm, action, workflow_mode = true) {
                     fieldname: "interview_type",
                     fieldtype: "Link",
                     options: "Interview Type",
-                    label: __("Interview Name"),
+                    label: __("Interview Round"),
                     reqd: 1,
                 },
                 {
@@ -5235,6 +4463,10 @@ function open_interview_dialog(frm, action, workflow_mode = true) {
                             label: __("Interviewer"),
                             in_list_view: 1,
                             reqd: 1,
+                            only_select:1,
+                            get_query: () => ({
+                                query: "hrms.hr.doctype.interview.interview.get_interviewer_list",
+                            })
                         },
                     ],
                     data: [],

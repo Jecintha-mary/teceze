@@ -16,7 +16,7 @@ OFFER_MAIL = """
 <p>Your <b>Total CTC / Annual compensation package including all benefits will be {{ frappe.utils.fmt_money(doc.ctc, precision=2, currency="INR") }}</b> per Annum.</p>
 <p>Please find attached your CTC Offer Letter for your reference.</p>
 <p>Regards,</p>
-<p><b>HR Team</b><br>Teceze Consultancy Pvt. Ltd.</p>
+<p><b>HR Team</b><br>Teceze Consultancy Services Private Limited</p>
 """
 
 class SalaryApproval(Document):

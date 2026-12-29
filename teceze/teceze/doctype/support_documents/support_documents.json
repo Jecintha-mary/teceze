@@ -37,7 +37,6 @@
   "bank_details",
   "remarks",
   "aadhaar_back",
-  "permanent_address_proof",
   "section_break_vrqz",
   "candidate_name",
   "personal_email",
@@ -53,7 +52,8 @@
   "visa",
   "local_id_proof",
   "bank",
-  "mobile_number"
+  "mobile_number",
+  "visa_validity"
  ],
  "fields": [
   {
@@ -142,11 +142,6 @@
    "fieldtype": "Attach",
    "in_list_view": 1,
    "label": "Passport"
-  },
-  {
-   "fieldname": "permanent_address_proof",
-   "fieldtype": "Attach",
-   "label": "Permanent Address Proof"
   },
   {
    "fieldname": "job_applicant",
@@ -318,12 +313,17 @@
    "fieldname": "mobile_number",
    "fieldtype": "Phone",
    "label": "Contact Number"
+  },
+  {
+   "fieldname": "visa_validity",
+   "fieldtype": "Date",
+   "label": "Visa Validity"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-18 14:27:33.624674",
+ "modified": "2026-12-29 15:42:30.791055",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Support Documents",

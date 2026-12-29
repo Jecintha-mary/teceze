@@ -14,17 +14,15 @@
   "contract_duration",
   "salary",
   "visa",
+  "visa_validity",
   "start_date",
   "currency",
   "payment_terms",
   "emergency_contact",
-  "taxation",
   "status",
   "job_applicant",
   "resume_attachment",
   "job_description",
-  "bank_details",
-  "id_proof",
   "support_document",
   "reason_for_revision"
  ],
@@ -74,8 +72,7 @@
   {
    "fieldname": "visa",
    "fieldtype": "Data",
-   "label": "Visa & Validity",
-   "reqd": 1
+   "label": "Visa Type"
   },
   {
    "fieldname": "start_date",
@@ -86,19 +83,12 @@
   {
    "fieldname": "payment_terms",
    "fieldtype": "Data",
-   "label": "Payment Terms",
-   "reqd": 1
+   "label": "Payroll Requirement"
   },
   {
    "fieldname": "emergency_contact",
    "fieldtype": "Data",
-   "label": "Emergency Contact",
-   "reqd": 1
-  },
-  {
-   "fieldname": "taxation",
-   "fieldtype": "Data",
-   "label": "Taxation",
+   "label": "Phone Number",
    "reqd": 1
   },
   {
@@ -132,17 +122,6 @@
    "label": "Job Description"
   },
   {
-   "fieldname": "bank_details",
-   "fieldtype": "Data",
-   "label": "Bank Details",
-   "reqd": 1
-  },
-  {
-   "fieldname": "id_proof",
-   "fieldtype": "Attach",
-   "label": "Id Proof"
-  },
-  {
    "fetch_from": "job_applicant.custom_collected_document",
    "fieldname": "support_document",
    "fieldtype": "Link",
@@ -153,12 +132,17 @@
    "fieldname": "reason_for_revision",
    "fieldtype": "Small Text",
    "label": "Reason For Revision"
+  },
+  {
+   "fieldname": "visa_validity",
+   "fieldtype": "Date",
+   "label": "Visa Validity"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-21 00:18:09.677752",
+ "modified": "2026-12-29 16:07:53.840323",
  "modified_by": "Administrator",
  "module": "Teceze",
  "name": "Offer Request",

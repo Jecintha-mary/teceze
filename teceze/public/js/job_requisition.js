@@ -1,52 +1,39 @@
-    async function load_country_currency(frm) {
-        frm._country_currency = "";
-    
-        if (!frm.doc.custom_country) return;
-    
-        const response = await frappe.db.get_value(
-            "Country",
-            frm.doc.custom_country,
-            "custom_currency"
-        );
-    
-        frm._country_currency = response.message?.custom_currency || "";
-    }
+async function load_country_currency(frm) {
+    frm._country_currency = "";
 
-async function load_country_salary_ranges(frm, clear_value = false) {
-    if (clear_value) {
-        await frm.set_value("custom_budget_range", "");
-    }
+    if (!frm.doc.custom_country) return;
 
-    if (!frm.doc.custom_country) {
-        frm.set_df_property("custom_budget_range", "options", "");
-        frm.refresh_field("custom_budget_range");
+    const response = await frappe.db.get_value(
+        "Country",
+        frm.doc.custom_country,
+        "custom_currency"
+    );
+
+    frm._country_currency = response.message?.custom_currency || "";
+}
+
+async function set_work_type_by_role(frm) {
+    if (!frm.is_new()) return;
+
+    const roles = frappe.user_roles || [];
+
+    // Admin can select Work Type manually
+    if (roles.includes("System Manager")) {
+        frm.set_df_property("custom_work_type", "read_only", 0);
         return;
     }
 
-    const response = await frappe.call({
-        method: "teceze.teceze.overrides.job_requisition.get_country_salary_ranges",
-        args: {
-            country: frm.doc.custom_country
-        }
-    });
+    if (roles.includes("SDM")) {
+        await frm.set_value("custom_work_type", "External");
+        frm.set_df_property("custom_work_type", "read_only", 1);
 
-    const ranges = response.message || [];
-    const options = ranges.map(row => row.value);
+    } else if (roles.includes("Department Manager")) {
+        await frm.set_value("custom_work_type", "Internal");
+        frm.set_df_property("custom_work_type", "read_only", 1);
 
-    frm.set_df_property(
-        "custom_budget_range",
-        "options",
-        ["", ...options].join("\n")
-    );
-
-    if (
-        frm.doc.custom_budget_range &&
-        !options.includes(frm.doc.custom_budget_range)
-    ) {
-        await frm.set_value("custom_budget_range", "");
+    } else {
+        frm.set_df_property("custom_work_type", "read_only", 0);
     }
-
-    frm.refresh_field("custom_budget_range");
 }
 
 frappe.ui.form.on("Job Requisition", {
@@ -85,20 +72,39 @@ frappe.ui.form.on("Job Requisition", {
                 }
             };
         });
+        // Filter Department based on selected Work Type
+        frm.set_query("department", function () {
+            return {
+                filters: {
+                    custom_work_type: frm.doc.custom_work_type || ""
+                }
+            };
+        });
     },
 
     // Set logged-in user in Requested By
+
     async onload(frm) {
         await load_country_currency(frm);
     
-        if (frm.is_new() && !frm.doc.custom_request_owner) {
-            frm.set_value("custom_request_owner", frappe.session.user);
+        if (frm.is_new()) {
+            if (!frm.doc.custom_request_owner) {
+                await frm.set_value(
+                    "custom_request_owner",
+                    frappe.session.user
+                );
+            }
+    
+            await set_work_type_by_role(frm);
         }
     },
 
-    // Control Job Owner visibility and attachment restrictions
-    refresh(frm) {
-        load_country_salary_ranges(frm);
+
+    async refresh(frm) {
+        if (frm.is_new()) {
+            await set_work_type_by_role(frm);
+        }
+    
 
         // Restrict attachment file types
         const resume_field = frm.fields_dict.custom_attach;
@@ -131,22 +137,21 @@ frappe.ui.form.on("Job Requisition", {
     // Clear City, Currency and Budget Range when Country changes
     await frm.set_value("custom_city", "");
     await frm.set_value("custom_currency", "");
-    await frm.set_value("custom_budget_range", "");
+    await frm.set_value("custom_budgetrange", "");
 
     await load_country_currency(frm);
 
     if (frm._country_currency) {
         await frm.set_value("custom_currency", frm._country_currency);
     }
-
-    await load_country_salary_ranges(frm);
     },
     // Clear Project when Client changes
     custom_client(frm) {
         frm.set_value("custom_project", "");
     },
-    custom_work_type(frm) {
-    frm.set_value("custom_job_type", "");
+    async custom_work_type(frm) {
+        await frm.set_value("department", "");
+        await frm.set_value("custom_job_type", "");
     },
 
     // Override standard HRMS duplicate check

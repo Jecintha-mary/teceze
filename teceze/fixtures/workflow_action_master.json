@@ -849,13 +849,6 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "modified": "2026-11-25 16:06:49.741061",
-  "name": "Send For Approval",
-  "workflow_action_name": "Send For Approval"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
   "modified": "2026-12-21 12:08:54.076681",
   "name": "Initiate CTC Discussion",
   "workflow_action_name": "Initiate CTC Discussion"
@@ -880,6 +873,13 @@
   "modified": "2026-12-19 12:57:46.465516",
   "name": "Onboarding",
   "workflow_action_name": "Onboarding"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-11-25 16:06:49.741061",
+  "name": "Send For Approval",
+  "workflow_action_name": "Send For Approval"
  },
  {
   "docstatus": 0,

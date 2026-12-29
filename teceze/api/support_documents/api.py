@@ -16,7 +16,7 @@ MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 MAX_TEXT_LENGTH = 500
 
 ATTACH_FIELD_TYPES = ("Attach", "Attach Image")
-TEXT_FIELD_TYPES = ("Data", "Small Text", "Phone")
+TEXT_FIELD_TYPES = ("Data", "Small Text", "Phone","Date")
 
 
 # ---------------------------------------------------------------------------
@@ -48,6 +48,7 @@ FIELDS_BY_WORK_TYPE = {
             "current_living_address",
             "mention_nationality",
             "visa_type",
+            "visa_validity"
         ],
         "bank_details": False,
         "other_documents": False,
